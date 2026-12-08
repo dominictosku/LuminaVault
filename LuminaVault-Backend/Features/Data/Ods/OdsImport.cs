@@ -71,18 +71,29 @@ internal static class OdsImport
                 return account;
             });
 
+    private static async Task<Dictionary<string, T>> ToCaseInsensitiveMapAsync<T>(
+        IQueryable<T> query,
+        Func<T, string> keySelector) where T : class
+    {
+        var items = await query.ToListAsync();
+        var map = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+            map.TryAdd(keySelector(item), item);
+        return map;
+    }
+
     public static async Task<int> Transactions(Dictionary<string, List<List<string>>> tables, AppDbContext db, List<string> warnings)
     {
         if (!TryGetByAlias(tables, "Transactions", out var rows)) return 0;
 
         var (headers, data) = SplitHeader(rows);
-        var accounts = await db.FinanceAccounts.ToDictionaryAsync(a => a.Name.ToLowerInvariant());
-        var financeCategories = await db.FinanceCategories.ToDictionaryAsync(c => c.Name.ToLowerInvariant());
+        var accounts = await ToCaseInsensitiveMapAsync(db.FinanceAccounts, a => a.Name);
+        var financeCategories = await ToCaseInsensitiveMapAsync(db.FinanceCategories, c => c.Name);
         var count = 0;
         foreach (var row in data)
         {
             var accountName = Get(row, headers, "Account");
-            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName.ToLowerInvariant(), out var account))
+            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName, out var account))
             {
                 warnings.Add($"Skipped transaction without a matching account: {Get(row, headers, "Payee")}");
                 continue;
@@ -91,10 +102,10 @@ internal static class OdsImport
             FinanceAccount? transferAccount = null;
             var transferName = Get(row, headers, "Transfer account");
             if (!string.IsNullOrWhiteSpace(transferName))
-                accounts.TryGetValue(transferName.ToLowerInvariant(), out transferAccount);
+                accounts.TryGetValue(transferName, out transferAccount);
 
             var category = EmptyToNull(Get(row, headers, "Category")) ?? "General";
-            if (!financeCategories.ContainsKey(category.ToLowerInvariant()))
+            if (!financeCategories.ContainsKey(category))
             {
                 var financeCategory = new FinanceCategory
                 {
@@ -103,7 +114,7 @@ internal static class OdsImport
                     SortOrder = financeCategories.Count,
                 };
                 db.FinanceCategories.Add(financeCategory);
-                financeCategories[financeCategory.Name.ToLowerInvariant()] = financeCategory;
+                financeCategories[financeCategory.Name] = financeCategory;
             }
 
             var kind = ParseEnum(Get(row, headers, "Kind"), FinanceTransactionKind.Expense);
@@ -196,18 +207,18 @@ internal static class OdsImport
         if (!TryGetByAlias(tables, "Holdings", out var rows)) return 0;
 
         var (headers, data) = SplitHeader(rows);
-        var accounts = await db.FinanceAccounts.ToDictionaryAsync(a => a.Name.ToLowerInvariant());
+        var accounts = await ToCaseInsensitiveMapAsync(db.FinanceAccounts, a => a.Name);
         var existing = await db.Holdings.ToListAsync();
-        var byKey = existing.ToDictionary(
-            h => $"{h.AccountId}:{h.Symbol.ToUpperInvariant()}",
-            StringComparer.OrdinalIgnoreCase);
+        var byKey = new Dictionary<string, Holding>(StringComparer.OrdinalIgnoreCase);
+        foreach (var h in existing)
+            byKey.TryAdd($"{h.AccountId}:{h.Symbol.ToUpperInvariant()}", h);
         var count = 0;
 
         foreach (var row in data)
         {
             var accountName = Get(row, headers, "Account", "Konto");
             var symbol = EmptyToNull(Get(row, headers, "Symbol"))?.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName.ToLowerInvariant(), out var account))
+            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName, out var account))
             {
                 warnings.Add($"Skipped holding without a matching account: {symbol ?? "(missing symbol)"}");
                 continue;
@@ -251,7 +262,7 @@ internal static class OdsImport
         if (!TryGetByAlias(tables, "Monthly summaries", out var rows)) return 0;
 
         var (headers, data) = SplitHeader(rows);
-        var accounts = await db.FinanceAccounts.ToDictionaryAsync(a => a.Name.ToLowerInvariant());
+        var accounts = await ToCaseInsensitiveMapAsync(db.FinanceAccounts, a => a.Name);
         var existing = await db.MonthlyAccountSummaries
             .Select(s => new { s.AccountId, s.Month })
             .ToListAsync();
@@ -261,7 +272,7 @@ internal static class OdsImport
         foreach (var row in data)
         {
             var accountName = Get(row, headers, "Account", "Konto");
-            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName.ToLowerInvariant(), out var account))
+            if (string.IsNullOrWhiteSpace(accountName) || !accounts.TryGetValue(accountName, out var account))
             {
                 warnings.Add($"Skipped monthly summary without a matching account: {accountName}");
                 continue;
@@ -293,17 +304,17 @@ internal static class OdsImport
         // (the legacy German budget sheet), the importer forces AutoRenew=true regardless
         // of the cell value, because old sheets didn't include the column at all.
         var isBudgetSheet = !tables.ContainsKey("Subscriptions") && tables.ContainsKey("Abos");
-        var accounts = await db.FinanceAccounts.ToDictionaryAsync(a => a.Name.ToLowerInvariant());
-        var financeCategories = await db.FinanceCategories.ToDictionaryAsync(c => c.Name.ToLowerInvariant());
+        var accounts = await ToCaseInsensitiveMapAsync(db.FinanceAccounts, a => a.Name);
+        var financeCategories = await ToCaseInsensitiveMapAsync(db.FinanceCategories, c => c.Name);
 
         return await ImportByName(tables, db, warnings, "Subscriptions", db.Subscriptions, s => s.Name,
             ["Name", "Leistung"],
             (row, headers, name, w) =>
             {
                 var accountName = Get(row, headers, "Account", "Konto");
-                accounts.TryGetValue((accountName ?? "").ToLowerInvariant(), out var account);
+                accounts.TryGetValue(accountName ?? "", out var account);
                 var category = EmptyToNull(Get(row, headers, "Category", "Kategorie")) ?? "Subscriptions";
-                if (!financeCategories.ContainsKey(category.ToLowerInvariant()))
+                if (!financeCategories.ContainsKey(category))
                 {
                     var financeCategory = new FinanceCategory
                     {
@@ -312,7 +323,7 @@ internal static class OdsImport
                         SortOrder = financeCategories.Count,
                     };
                     db.FinanceCategories.Add(financeCategory);
-                    financeCategories[financeCategory.Name.ToLowerInvariant()] = financeCategory;
+                    financeCategories[financeCategory.Name] = financeCategory;
                 }
 
                 var interval = ParseDecimal(Get(row, headers, "Interval days", "Intervall in Tagen"));
@@ -380,14 +391,14 @@ internal static class OdsImport
 
     public static async Task<int> Loans(Dictionary<string, List<List<string>>> tables, AppDbContext db, List<string> warnings)
     {
-        var accounts = await db.FinanceAccounts.ToDictionaryAsync(a => a.Name.ToLowerInvariant());
+        var accounts = await ToCaseInsensitiveMapAsync(db.FinanceAccounts, a => a.Name);
         return await ImportByName(tables, db, warnings, "Loans", db.Loans, l => l.Name, ["Name"],
             (row, headers, name, w) =>
             {
                 FinanceAccount? account = null;
                 var accountName = Get(row, headers, "Account");
                 if (!string.IsNullOrWhiteSpace(accountName))
-                    accounts.TryGetValue(accountName.ToLowerInvariant(), out account);
+                    accounts.TryGetValue(accountName, out account);
 
                 var principal = Math.Abs(ParseDecimal(Get(row, headers, "Principal")));
                 if (principal <= 0)
@@ -396,7 +407,8 @@ internal static class OdsImport
                     return null;
                 }
                 var termRaw = ParseDecimal(Get(row, headers, "Term months", "Term"));
-                var term = (int)Math.Round(termRaw <= 0 ? 1 : termRaw);
+                var term = Math.Clamp((int)Math.Round(termRaw <= 0 ? 1 : termRaw), 1, LoanEndpoints.MaxTermMonths);
+                var rate = Math.Clamp(ParseDecimal(Get(row, headers, "Annual interest rate", "Interest rate", "Rate")), 0m, LoanEndpoints.MaxAnnualInterestRate);
                 return new Loan
                 {
                     Name = name.Trim(),
@@ -404,7 +416,7 @@ internal static class OdsImport
                     AccountId = account?.Id,
                     Currency = (EmptyToNull(Get(row, headers, "Currency")) ?? "CHF").ToUpperInvariant(),
                     Principal = principal,
-                    AnnualInterestRate = Math.Max(0m, ParseDecimal(Get(row, headers, "Annual interest rate", "Interest rate", "Rate"))),
+                    AnnualInterestRate = rate,
                     TermMonths = term,
                     StartDate = ParseDate(Get(row, headers, "Start date", "Started on")) ?? DateTime.UtcNow.Date,
                     ExtraMonthlyPayment = Math.Max(0m, ParseDecimal(Get(row, headers, "Extra monthly payment", "Extra payment"))),
@@ -416,13 +428,13 @@ internal static class OdsImport
 
     public static async Task<int> Assets(Dictionary<string, List<List<string>>> tables, AppDbContext db, List<string> warnings)
     {
-        var categories = await db.AssetCategories.ToDictionaryAsync(c => c.Name.ToLowerInvariant());
+        var categories = await ToCaseInsensitiveMapAsync(db.AssetCategories, c => c.Name);
         return await ImportByName(tables, db, warnings, "Assets", db.Items, i => i.Name,
             ["Name", "Bezeichnung"],
             (row, headers, name, _) =>
             {
                 var category = Get(row, headers, "Category", "Kategorie");
-                if (!string.IsNullOrWhiteSpace(category) && !categories.ContainsKey(category.ToLowerInvariant()))
+                if (!string.IsNullOrWhiteSpace(category) && !categories.ContainsKey(category))
                 {
                     var assetCategory = new AssetCategory
                     {
@@ -431,7 +443,7 @@ internal static class OdsImport
                         SortOrder = categories.Count,
                     };
                     db.AssetCategories.Add(assetCategory);
-                    categories[assetCategory.Name.ToLowerInvariant()] = assetCategory;
+                    categories[assetCategory.Name] = assetCategory;
                 }
                 var tags = EmptyToNull(Get(row, headers, "Tags")) ?? category ?? "";
                 var quantityRaw = ParseDecimal(Get(row, headers, "Quantity"));

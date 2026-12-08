@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LuminaVault.Data;
 using LuminaVault.Validation;
 using Microsoft.AspNetCore.Mvc;
@@ -23,50 +24,53 @@ public record OdsPreviewSheet(string Name, string[] Headers, string[][] SampleRo
 public record OdsPreviewResult(OdsPreviewSheet[] Sheets);
 public record OdsMappedImportRequest(string SheetName, string Target, Dictionary<string, string> Columns);
 
-/// Thin orchestrator. Per-entity mappers, the .ods reader/writer, parsing primitives,
-/// and balance recompute all live under Endpoints/Ods/.
+/// Thin orchestrator. Per-entity mappers, the .ods reader/writer, and parsing primitives
+/// live under Features/Data/Ods/.
 public static class OdsEndpoints
 {
+    private static readonly JsonSerializerOptions MappedImportJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public static IEndpointRouteBuilder MapOdsData(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/data").RequireAuthorization().WithTags("Data");
 
-        g.MapGet("/export/ods", async (AppDbContext db) =>
+        g.MapGet("/export/ods", async (AppDbContext db, CancellationToken ct) =>
         {
-            await OdsBalances.Recalculate(db);
-
-            var accounts = await db.FinanceAccounts.OrderBy(a => a.Name).ToListAsync();
-            var transactions = await db.FinanceTransactions
+            var accounts = await db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct);
+            var transactions = await db.FinanceTransactions.AsNoTracking()
                 .Include(t => t.Account).Include(t => t.TransferAccount).Include(t => t.Splits)
                 .OrderByDescending(t => t.OccurredOn).ThenByDescending(t => t.Id)
-                .ToListAsync();
-            var holdings = await db.Holdings
+                .ToListAsync(ct);
+            var holdings = await db.Holdings.AsNoTracking()
                 .Include(h => h.Account)
                 .OrderBy(h => h.Account!.Name).ThenBy(h => h.Symbol)
-                .ToListAsync();
-            var monthlySummaries = await db.MonthlyAccountSummaries
+                .ToListAsync(ct);
+            var monthlySummaries = await db.MonthlyAccountSummaries.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderByDescending(s => s.Month).ThenBy(s => s.Account!.Name)
-                .ToListAsync();
-            var budgets = await db.FinanceBudgets
+                .ToListAsync(ct);
+            var budgets = await db.FinanceBudgets.AsNoTracking()
                 .OrderByDescending(b => b.Month).ThenBy(b => b.Category)
-                .ToListAsync();
-            var balanceSnapshots = await db.AccountBalanceSnapshots
+                .ToListAsync(ct);
+            var balanceSnapshots = await db.AccountBalanceSnapshots.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderByDescending(s => s.SnapshotDate).ThenBy(s => s.Account!.Name)
-                .ToListAsync();
-            var subscriptions = await db.Subscriptions
+                .ToListAsync(ct);
+            var subscriptions = await db.Subscriptions.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderBy(s => s.NextDueOn)
-                .ToListAsync();
-            var assetCategories = await db.AssetCategories
+                .ToListAsync(ct);
+            var assetCategories = await db.AssetCategories.AsNoTracking()
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-                .ToListAsync();
-            var financeCategories = await db.FinanceCategories
+                .ToListAsync(ct);
+            var financeCategories = await db.FinanceCategories.AsNoTracking()
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-                .ToListAsync();
-            var assets = await db.Items.OrderBy(i => i.Name).ToListAsync();
-            var loans = await db.Loans.Include(l => l.Account).OrderBy(l => l.Name).ToListAsync();
+                .ToListAsync(ct);
+            var assets = await db.Items.AsNoTracking().OrderBy(i => i.Name).ToListAsync(ct);
+            var loans = await db.Loans.AsNoTracking().Include(l => l.Account).OrderBy(l => l.Name).ToListAsync(ct);
 
             var bytes = OdsWriter.Build(new[]
             {
@@ -99,8 +103,9 @@ public static class OdsEndpoints
             var warnings = new List<string>();
 
             // Order matters: accounts first (others FK to them), then categories,
-            // then dependent entities. Save between accounts and the rest so newly-added
-            // accounts have Ids the dependent imports can reference.
+            // then dependent entities. Wrap all steps in a transaction so an error
+            // mid-import rolls back cleanly instead of leaving partial data.
+            await using var tx = await db.Database.BeginTransactionAsync();
             var accountCount = await OdsImport.Accounts(tables, db, warnings);
             await db.SaveChangesAsync();
             var financeCategoryCount = await OdsImport.FinanceCategories(tables, db, warnings);
@@ -110,11 +115,12 @@ public static class OdsEndpoints
             var monthlySummaryCount = await OdsImport.MonthlySummaries(tables, db, warnings);
             var transactionCount = await OdsImport.Transactions(tables, db, warnings);
             await db.SaveChangesAsync();
-            await OdsBalances.Recalculate(db);
+            await FinanceHelpers.RecalculateBalances(db);
             await RecalculateImportedHoldings(db);
             var holdingCount = await OdsImport.Holdings(tables, db, warnings);
             var loanCount = await OdsImport.Loans(tables, db, warnings);
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
 
             return Results.Ok(new OdsImportResult(
                 accountCount, transactionCount, holdingCount, monthlySummaryCount, subscriptionCount,
@@ -131,8 +137,10 @@ public static class OdsEndpoints
             var sheets = tables.Select(kv =>
             {
                 var (headers, data) = SplitHeader(kv.Value);
-                var orderedHeaders = headers.OrderBy(h => h.Value).Select(h =>
-                    kv.Value.First(r => r.Count(c => !string.IsNullOrWhiteSpace(c)) >= 2)[h.Value]).ToArray();
+                var headerRow = kv.Value.FirstOrDefault(r => r.Count(c => !string.IsNullOrWhiteSpace(c)) >= 2);
+                var orderedHeaders = headerRow is null
+                    ? Array.Empty<string>()
+                    : headers.OrderBy(h => h.Value).Select(h => h.Value < headerRow.Count ? headerRow[h.Value] : "").ToArray();
                 return new OdsPreviewSheet(
                     kv.Key,
                     orderedHeaders,
@@ -147,10 +155,19 @@ public static class OdsEndpoints
             if (FormFileValidation.RequireExtension(file, ".ods", "Choose an ODS file.",
                     "Only .ods files are supported.") is { } fileFailure)
                 return fileFailure;
-            var mapping = System.Text.Json.JsonSerializer.Deserialize<OdsMappedImportRequest>(mappingJson,
-                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            OdsMappedImportRequest? mapping;
+            try
+            {
+                mapping = JsonSerializer.Deserialize<OdsMappedImportRequest>(mappingJson, MappedImportJsonOptions);
+            }
+            catch (JsonException)
+            {
+                return Problem.BadRequest("Invalid column mapping JSON.");
+            }
             if (mapping is null || string.IsNullOrWhiteSpace(mapping.SheetName) || string.IsNullOrWhiteSpace(mapping.Target))
                 return Problem.BadRequest("Choose a sheet and target.");
+            if (mapping.Columns is null)
+                return Problem.BadRequest("Column mapping is required.");
 
             using var stream = file.OpenReadStream();
             var tables = OdsReader.ReadTables(stream);
@@ -165,6 +182,7 @@ public static class OdsEndpoints
             var warnings = new List<string>();
             var counts = new ImportCounts();
 
+            await using var tx = await db.Database.BeginTransactionAsync();
             switch (Normalize(mapping.Target))
             {
                 case "accounts":
@@ -199,9 +217,10 @@ public static class OdsEndpoints
             }
 
             await db.SaveChangesAsync();
-            await OdsBalances.Recalculate(db);
+            await FinanceHelpers.RecalculateBalances(db);
             if (counts.Transactions > 0)
                 await RecalculateImportedHoldings(db);
+            await tx.CommitAsync();
             return Results.Ok(new OdsImportResult(
                 counts.Accounts, counts.Transactions, counts.Holdings, counts.MonthlySummaries, counts.Subscriptions,
                 counts.FinanceCategories, counts.AssetCategories, counts.Assets, counts.Loans, warnings.ToArray()));

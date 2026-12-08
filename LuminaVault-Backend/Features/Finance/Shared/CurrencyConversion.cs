@@ -7,9 +7,15 @@ internal static class CurrencyConversion
 {
     public const string BaseCurrency = "CHF";
 
-    public static async Task<Dictionary<string, decimal>> LoadRates(AppDbContext db)
+    public static async Task<Dictionary<string, decimal>> LoadRates(AppDbContext db, CancellationToken ct = default)
     {
-        var rateHistory = await LoadRateHistory(db);
+        var rateHistory = await LoadRateHistory(db, ct);
+        return LatestRatesFrom(rateHistory);
+    }
+
+    public static Dictionary<string, decimal> LatestRatesFrom(
+        IReadOnlyDictionary<string, List<ExchangeRatePoint>> rateHistory)
+    {
         var rates = rateHistory.ToDictionary(
             kv => kv.Key,
             kv => kv.Value.OrderByDescending(r => r.EffectiveDate).First().RateToBase,
@@ -18,13 +24,16 @@ internal static class CurrencyConversion
         return rates;
     }
 
-    public static async Task<Dictionary<string, List<ExchangeRatePoint>>> LoadRateHistory(AppDbContext db)
+    public static async Task<Dictionary<string, List<ExchangeRatePoint>>> LoadRateHistory(
+        AppDbContext db,
+        CancellationToken ct = default)
     {
         var rows = await db.ExchangeRates
+            .AsNoTracking()
             .OrderBy(r => r.Currency)
             .ThenBy(r => r.EffectiveDate)
             .Select(r => new ExchangeRatePoint(Normalize(r.Currency), r.EffectiveDate, r.RateToBase))
-            .ToListAsync();
+            .ToListAsync(ct);
         var result = rows
             .GroupBy(r => r.Currency, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);

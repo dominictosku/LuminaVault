@@ -148,6 +148,7 @@ internal static class TransactionEndpoints
                 return Problem.BadRequest("Bulk operations are capped at 500 rows per request.");
 
             var rows = await db.FinanceTransactions
+                .Include(t => t.Splits)
                 .Where(t => input.Ids.Contains(t.Id))
                 .ToListAsync();
             if (rows.Count == 0) return Results.Ok(new { matched = 0, updated = 0 });
@@ -157,6 +158,7 @@ internal static class TransactionEndpoints
             // but the set is the right unit to track if we add `set-account` later).
             var touchedAccounts = new HashSet<int>(rows.Select(r => r.AccountId));
 
+            var statusChangedToOrFromPending = false;
             switch (input.Operation)
             {
                 case "delete":
@@ -170,6 +172,8 @@ internal static class TransactionEndpoints
                         foreach (var t in rows)
                         {
                             t.Category = category;
+                            if (t.Splits.Count > 0)
+                                t.Splits.Clear();
                             t.UpdatedAt = DateTime.UtcNow;
                         }
                         break;
@@ -180,6 +184,8 @@ internal static class TransactionEndpoints
                         if (input.Status is null) return Problem.BadRequest("Status is required.");
                         foreach (var t in rows)
                         {
+                            if ((t.Status == FinanceTransactionStatus.Pending) != (input.Status.Value == FinanceTransactionStatus.Pending))
+                                statusChangedToOrFromPending = true;
                             t.Status = input.Status.Value;
                             t.UpdatedAt = DateTime.UtcNow;
                         }
@@ -190,13 +196,11 @@ internal static class TransactionEndpoints
                     return Problem.BadRequest($"Unknown operation '{input.Operation}'. Expected delete, set-category, or set-status.");
             }
 
-            // Status/category changes don't affect cash balances or holdings, but delete
-            // does — and the helper is cheap enough that calling it unconditionally keeps
-            // the code simpler than splitting paths. RecalculateBalances walks all accounts;
-            // we still recompute holdings per touched account for delete-of-trades.
+            // Deletes and transitions into/out of Pending both affect cached account balances
+            // and holdings (Pending transactions are excluded from both).
             await using var tx = await db.Database.BeginTransactionAsync();
             await db.SaveChangesAsync();
-            if (input.Operation == "delete")
+            if (input.Operation == "delete" || statusChangedToOrFromPending)
             {
                 foreach (var accountId in touchedAccounts)
                     await RecalculateHoldings(db, accountId);

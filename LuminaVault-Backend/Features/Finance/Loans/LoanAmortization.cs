@@ -51,16 +51,17 @@ internal static class LoanAmortization
             var interest = Math.Round(balance * monthlyRate, 2, MidpointRounding.AwayFromZero);
             var principalPortion = Math.Round(basePayment - interest, 2, MidpointRounding.AwayFromZero);
             var extraPortion = extra;
-            // Final payment: don't overshoot.
-            if (principalPortion + extraPortion > balance)
+            // Final payment: credit regular principal first, then any extra principal up to the remaining balance.
+            if (principalPortion < 0m) principalPortion = 0m;
+            if (principalPortion >= balance)
             {
-                principalPortion = Math.Max(0m, balance - extraPortion);
-                if (principalPortion + extraPortion > balance)
-                {
-                    extraPortion = balance - principalPortion;
-                }
+                principalPortion = balance;
+                extraPortion = 0m;
             }
-            if (principalPortion < 0m) { extraPortion += principalPortion; principalPortion = 0m; }
+            else if (principalPortion + extraPortion > balance)
+            {
+                extraPortion = balance - principalPortion;
+            }
             var payment = principalPortion + interest + extraPortion;
             balance = Math.Round(balance - principalPortion - extraPortion, 2, MidpointRounding.AwayFromZero);
             if (balance < 0.005m) balance = 0m;
@@ -88,24 +89,20 @@ internal static class LoanAmortization
             Rows: rows.ToArray());
     }
 
-    /// Standard amortisation formula: P · r(1+r)^n / ((1+r)^n - 1).
-    /// At 0% interest this collapses to P/n, which the branch handles directly.
+    /// Standard amortisation formula: P · r / (1 - (1+r)^(-n)).
+    /// Using the negative-exponent form avoids decimal overflow for large terms/rates
+    /// since (1+r)^(-n) always stays in (0, 1). At 0% interest this collapses to P/n.
     public static decimal MonthlyPayment(decimal principal, decimal monthlyRate, int termMonths)
     {
         if (termMonths <= 0) return principal;
         if (monthlyRate <= 0m) return Math.Round(principal / termMonths, 2, MidpointRounding.AwayFromZero);
-        var pow = Pow(1m + monthlyRate, termMonths);
-        var payment = principal * (monthlyRate * pow) / (pow - 1m);
+        var r = (double)monthlyRate;
+        var discount = Math.Pow(1.0 + r, -termMonths);
+        var denominator = 1.0 - discount;
+        if (denominator <= 0.0 || double.IsNaN(denominator) || double.IsInfinity(denominator))
+            return Math.Round(principal * monthlyRate, 2, MidpointRounding.AwayFromZero);
+        var payment = (decimal)((double)principal * r / denominator);
         return Math.Round(payment, 2, MidpointRounding.AwayFromZero);
-    }
-
-    /// Decimal-domain integer exponent; avoids the double conversion in Math.Pow
-    /// which would lose precision for the small monthly rates we deal with.
-    static decimal Pow(decimal value, int exponent)
-    {
-        var result = 1m;
-        for (var i = 0; i < exponent; i++) result *= value;
-        return result;
     }
 
     /// First payment is conventionally one period after origination. Stay on the same

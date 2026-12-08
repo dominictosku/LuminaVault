@@ -55,6 +55,7 @@ internal static class FinanceHelpers
         if (accounts.Count == 0) return;
 
         var snapshots = await db.AccountBalanceSnapshots
+            .AsNoTracking()
             .Where(s => s.IsReconciled)
             .ToListAsync();
         var latestSnapshots = snapshots
@@ -66,10 +67,27 @@ internal static class FinanceHelpers
             a => latestSnapshots.TryGetValue(a.Id, out var snapshot)
                 ? snapshot.ActualBalance
                 : a.StartingBalance);
-        var summaries = await db.MonthlyAccountSummaries.ToListAsync();
-        var summaryKeys = summaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
+        var summaries = await db.MonthlyAccountSummaries
+            .AsNoTracking()
+            .ToListAsync();
+        // Only suppress transactions for monthly summaries that are actually applied
+        // (i.e. after the account's latest reconciled snapshot). Otherwise a mid-month
+        // reconciled snapshot skips both the earlier-dated summary and post-snapshot rows.
+        var activeSummaries = summaries
+            .Where(s => balances.ContainsKey(s.AccountId) && IsAfterLatestSnapshot(s.AccountId, s.Month, latestSnapshots))
+            .ToList();
+        var summaryKeys = activeSummaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
         var tx = await db.FinanceTransactions
+            .AsNoTracking()
             .Where(t => t.Status != FinanceTransactionStatus.Pending)
+            .Select(t => new
+            {
+                t.AccountId,
+                t.TransferAccountId,
+                t.Kind,
+                t.OccurredOn,
+                t.Amount
+            })
             .ToListAsync();
         foreach (var t in tx)
         {
@@ -77,7 +95,7 @@ internal static class FinanceHelpers
                 IsAfterLatestSnapshot(t.AccountId, t.OccurredOn, latestSnapshots) &&
                 !HasSummaryFor(t.AccountId, t.OccurredOn, summaryKeys))
             {
-                balances[t.AccountId] += SignedAmountForPrimaryAccount(t);
+                balances[t.AccountId] += SignedAmountForPrimaryAccount(t.Kind, t.Amount);
             }
 
             if (t.Kind == FinanceTransactionKind.Transfer &&
@@ -89,13 +107,9 @@ internal static class FinanceHelpers
                 balances[t.TransferAccountId.Value] += t.Amount;
             }
         }
-        foreach (var s in summaries)
+        foreach (var s in activeSummaries)
         {
-            if (balances.ContainsKey(s.AccountId) &&
-                IsAfterLatestSnapshot(s.AccountId, s.Month, latestSnapshots))
-            {
-                balances[s.AccountId] += s.Income - s.Expenses;
-            }
+            balances[s.AccountId] += s.Income - s.Expenses;
         }
 
         foreach (var account in accounts)
@@ -105,15 +119,18 @@ internal static class FinanceHelpers
     }
 
     public static decimal SignedAmountForPrimaryAccount(FinanceTransaction transaction) =>
-        transaction.Kind switch
+        SignedAmountForPrimaryAccount(transaction.Kind, transaction.Amount);
+
+    public static decimal SignedAmountForPrimaryAccount(FinanceTransactionKind kind, decimal amount) =>
+        kind switch
         {
-            FinanceTransactionKind.Income => transaction.Amount,
-            FinanceTransactionKind.Dividend => transaction.Amount,
-            FinanceTransactionKind.Sell => transaction.Amount,
-            FinanceTransactionKind.Expense => -transaction.Amount,
-            FinanceTransactionKind.Buy => -transaction.Amount,
-            FinanceTransactionKind.Fee => -transaction.Amount,
-            FinanceTransactionKind.Transfer => -transaction.Amount,
+            FinanceTransactionKind.Income => amount,
+            FinanceTransactionKind.Dividend => amount,
+            FinanceTransactionKind.Sell => amount,
+            FinanceTransactionKind.Expense => -amount,
+            FinanceTransactionKind.Buy => -amount,
+            FinanceTransactionKind.Fee => -amount,
+            FinanceTransactionKind.Transfer => -amount,
             _ => 0m
         };
 
@@ -129,6 +146,7 @@ internal static class FinanceHelpers
     public static async Task RecalculateHoldings(AppDbContext db, int accountId)
     {
         var trades = await db.FinanceTransactions
+            .AsNoTracking()
             .Where(t => t.AccountId == accountId)
             .Where(t => t.Kind == FinanceTransactionKind.Buy || t.Kind == FinanceTransactionKind.Sell)
             .Where(t => t.Status != FinanceTransactionStatus.Pending)
@@ -141,37 +159,16 @@ internal static class FinanceHelpers
         var existingBySymbol = existing.ToDictionary(h => h.Symbol, StringComparer.OrdinalIgnoreCase);
 
         var seenSymbols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in trades.GroupBy(t => t.Symbol!, StringComparer.OrdinalIgnoreCase))
+        foreach (var group in trades.GroupBy(t => t.Symbol!.Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase))
         {
             var symbol = group.Key;
             seenSymbols.Add(symbol);
-            decimal qty = 0m, avgCost = 0m;
-            foreach (var t in group)
-            {
-                var tradeQty = t.Quantity ?? 0m;
-                var tradePrice = t.PricePerUnit ?? 0m;
-                if (tradeQty <= 0) continue;
-                if (t.Kind == FinanceTransactionKind.Buy)
-                {
-                    var newQty = qty + tradeQty;
-                    avgCost = newQty > 0 ? (qty * avgCost + tradeQty * tradePrice) / newQty : 0m;
-                    qty = newQty;
-                }
-                else if (t.Kind == FinanceTransactionKind.Sell)
-                {
-                    qty -= tradeQty;
-                    if (qty <= 0)
-                    {
-                        qty = 0m;
-                        avgCost = 0m;
-                    }
-                }
-            }
+            var state = HoldingsLedger.Replay(group);
 
             if (existingBySymbol.TryGetValue(symbol, out var holding))
             {
-                holding.Quantity = qty;
-                holding.AverageCost = avgCost;
+                holding.Quantity = state.Quantity;
+                holding.AverageCost = state.AverageCost;
                 holding.UpdatedAt = DateTime.UtcNow;
             }
             else
@@ -180,8 +177,8 @@ internal static class FinanceHelpers
                 {
                     AccountId = accountId,
                     Symbol = symbol,
-                    Quantity = qty,
-                    AverageCost = avgCost,
+                    Quantity = state.Quantity,
+                    AverageCost = state.AverageCost,
                 });
             }
         }
@@ -201,71 +198,206 @@ internal static class FinanceHelpers
         Dictionary<int, AccountBalanceSnapshot> latestSnapshots) =>
         !latestSnapshots.TryGetValue(accountId, out var snapshot) || date.Date > snapshot.SnapshotDate.Date;
 
+    /// Batches expected closing balance calculation across all provided summaries in 4
+    /// queries total instead of 4 * N queries.
     public static async Task<Dictionary<int, decimal>> ExpectedClosingBalances(
         AppDbContext db,
-        IEnumerable<MonthlyAccountSummary> summaries)
+        IEnumerable<MonthlyAccountSummary> summaries,
+        CancellationToken ct = default)
     {
-        var result = new Dictionary<int, decimal>();
-        foreach (var summary in summaries)
-            result[summary.Id] = await ExpectedBalanceAt(db, summary.AccountId, MonthEnd(summary.Month));
+        var list = summaries.ToList();
+        var result = new Dictionary<int, decimal>(list.Count);
+        if (list.Count == 0) return result;
+
+        var accountIds = list.Select(s => s.AccountId).Distinct().ToList();
+        var maxDate = list.Max(s => MonthEnd(s.Month));
+
+        var accounts = await db.FinanceAccounts.AsNoTracking()
+            .Where(a => accountIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, ct);
+        var snapshots = await db.AccountBalanceSnapshots.AsNoTracking()
+            .Where(s => accountIds.Contains(s.AccountId) && s.IsReconciled && s.SnapshotDate < maxDate)
+            .ToListAsync(ct);
+        var allSummaries = await db.MonthlyAccountSummaries.AsNoTracking()
+            .Where(s => accountIds.Contains(s.AccountId) && s.Month <= maxDate)
+            .ToListAsync(ct);
+        var allTx = await db.FinanceTransactions.AsNoTracking()
+            .Where(t => (accountIds.Contains(t.AccountId) || (t.TransferAccountId.HasValue && accountIds.Contains(t.TransferAccountId.Value)))
+                        && t.OccurredOn <= maxDate
+                        && t.Status != FinanceTransactionStatus.Pending)
+            .Select(t => new BalanceTxRow(t.AccountId, t.TransferAccountId, t.Kind, t.OccurredOn, t.Amount))
+            .ToListAsync(ct);
+
+        var snapshotsByAccount = snapshots.GroupBy(s => s.AccountId).ToDictionary(g => g.Key, g => g.ToList());
+        var summariesByAccount = allSummaries.GroupBy(s => s.AccountId).ToDictionary(g => g.Key, g => g.ToList());
+        var txByAccount = GroupTransactionsByAccount(allTx, accountIds);
+
+        foreach (var summary in list)
+        {
+            if (!accounts.TryGetValue(summary.AccountId, out var account))
+            {
+                result[summary.Id] = 0m;
+                continue;
+            }
+            var targetDate = MonthEnd(summary.Month);
+            result[summary.Id] = ComputeBalanceAt(
+                account,
+                targetDate,
+                snapshotsByAccount.GetValueOrDefault(account.Id) ?? [],
+                summariesByAccount.GetValueOrDefault(account.Id) ?? [],
+                txByAccount.GetValueOrDefault(account.Id) ?? []);
+        }
         return result;
     }
 
-    public static async Task<decimal> ExpectedBalanceAt(AppDbContext db, int accountId, DateTime date)
+    /// Batches expected balances at a single target date for a set of accounts (e.g. tax export).
+    public static async Task<Dictionary<int, decimal>> ExpectedBalancesAt(
+        AppDbContext db,
+        IReadOnlyList<FinanceAccount> accounts,
+        DateTime date,
+        CancellationToken ct = default)
     {
-        var account = await db.FinanceAccounts.FindAsync(accountId);
-        if (account is null) return 0;
+        var result = new Dictionary<int, decimal>(accounts.Count);
+        if (accounts.Count == 0) return result;
 
-        var previousSnapshot = await db.AccountBalanceSnapshots
-            .Where(s => s.AccountId == accountId && s.IsReconciled && s.SnapshotDate < date.Date)
+        var targetDate = date.Date;
+        var accountIds = accounts.Select(a => a.Id).ToList();
+        var snapshots = await db.AccountBalanceSnapshots.AsNoTracking()
+            .Where(s => accountIds.Contains(s.AccountId) && s.IsReconciled && s.SnapshotDate < targetDate)
+            .ToListAsync(ct);
+        var allSummaries = await db.MonthlyAccountSummaries.AsNoTracking()
+            .Where(s => accountIds.Contains(s.AccountId) && s.Month <= targetDate)
+            .ToListAsync(ct);
+        var allTx = await db.FinanceTransactions.AsNoTracking()
+            .Where(t => (accountIds.Contains(t.AccountId) || (t.TransferAccountId.HasValue && accountIds.Contains(t.TransferAccountId.Value)))
+                        && t.OccurredOn <= targetDate
+                        && t.Status != FinanceTransactionStatus.Pending)
+            .Select(t => new BalanceTxRow(t.AccountId, t.TransferAccountId, t.Kind, t.OccurredOn, t.Amount))
+            .ToListAsync(ct);
+
+        var snapshotsByAccount = snapshots.GroupBy(s => s.AccountId).ToDictionary(g => g.Key, g => g.ToList());
+        var summariesByAccount = allSummaries.GroupBy(s => s.AccountId).ToDictionary(g => g.Key, g => g.ToList());
+        var txByAccount = GroupTransactionsByAccount(allTx, accountIds);
+
+        foreach (var account in accounts)
+        {
+            result[account.Id] = ComputeBalanceAt(
+                account,
+                targetDate,
+                snapshotsByAccount.GetValueOrDefault(account.Id) ?? [],
+                summariesByAccount.GetValueOrDefault(account.Id) ?? [],
+                txByAccount.GetValueOrDefault(account.Id) ?? []);
+        }
+        return result;
+    }
+
+    public static async Task<decimal> ExpectedBalanceAt(AppDbContext db, int accountId, DateTime date, CancellationToken ct = default)
+    {
+        var account = await db.FinanceAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId, ct);
+        if (account is null) return 0m;
+        var map = await ExpectedBalancesAt(db, [account], date, ct);
+        return map.GetValueOrDefault(accountId, 0m);
+    }
+
+    private readonly record struct BalanceTxRow(
+        int AccountId,
+        int? TransferAccountId,
+        FinanceTransactionKind Kind,
+        DateTime OccurredOn,
+        decimal Amount);
+
+    private static Dictionary<int, List<BalanceTxRow>> GroupTransactionsByAccount(
+        List<BalanceTxRow> transactions,
+        IReadOnlyCollection<int> accountIds)
+    {
+        var allowed = accountIds.ToHashSet();
+        var map = new Dictionary<int, List<BalanceTxRow>>();
+        foreach (var t in transactions)
+        {
+            if (allowed.Contains(t.AccountId))
+            {
+                if (!map.TryGetValue(t.AccountId, out var list))
+                    map[t.AccountId] = list = new List<BalanceTxRow>();
+                list.Add(t);
+            }
+            if (t.Kind == FinanceTransactionKind.Transfer &&
+                t.TransferAccountId is { } targetId &&
+                targetId != t.AccountId &&
+                allowed.Contains(targetId))
+            {
+                if (!map.TryGetValue(targetId, out var list))
+                    map[targetId] = list = new List<BalanceTxRow>();
+                list.Add(t);
+            }
+        }
+        return map;
+    }
+
+    private static decimal ComputeBalanceAt(
+        FinanceAccount account,
+        DateTime targetDate,
+        List<AccountBalanceSnapshot> accountSnapshots,
+        List<MonthlyAccountSummary> accountSummaries,
+        List<BalanceTxRow> accountTx)
+    {
+        var previousSnapshot = accountSnapshots
+            .Where(s => s.SnapshotDate.Date < targetDate.Date)
             .OrderByDescending(s => s.SnapshotDate)
-            .FirstOrDefaultAsync();
+            .FirstOrDefault();
         var balance = previousSnapshot?.ActualBalance ?? account.StartingBalance;
         var fromDate = previousSnapshot?.SnapshotDate.Date;
-        var summaries = await db.MonthlyAccountSummaries
-            .Where(s => s.AccountId == accountId && s.Month <= date.Date)
-            .ToListAsync();
-        if (fromDate.HasValue)
-            summaries = summaries.Where(s => s.Month > fromDate.Value).ToList();
-        var summaryKeys = summaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
 
-        var tx = await db.FinanceTransactions
-            .Where(t => (t.AccountId == accountId || t.TransferAccountId == accountId) && t.OccurredOn <= date.Date)
-            .Where(t => t.Status != FinanceTransactionStatus.Pending)
-            .ToListAsync();
-        if (fromDate.HasValue)
-            tx = tx.Where(t => t.OccurredOn > fromDate.Value).ToList();
+        var activeSummaries = accountSummaries
+            .Where(s => s.Month.Date <= targetDate.Date && (!fromDate.HasValue || s.Month.Date > fromDate.Value))
+            .ToList();
+        var summaryKeys = activeSummaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
 
-        foreach (var t in tx)
+        foreach (var t in accountTx)
         {
-            if (t.AccountId == accountId && !HasSummaryFor(accountId, t.OccurredOn, summaryKeys))
-                balance += SignedAmountForPrimaryAccount(t);
-            if (t.Kind == FinanceTransactionKind.Transfer &&
-                t.TransferAccountId == accountId &&
-                !HasSummaryFor(accountId, t.OccurredOn, summaryKeys))
+            if (t.OccurredOn.Date > targetDate.Date) continue;
+            if (fromDate.HasValue && t.OccurredOn.Date <= fromDate.Value) continue;
+            if (HasSummaryFor(account.Id, t.OccurredOn, summaryKeys)) continue;
+
+            if (t.AccountId == account.Id)
+                balance += SignedAmountForPrimaryAccount(t.Kind, t.Amount);
+            if (t.Kind == FinanceTransactionKind.Transfer && t.TransferAccountId == account.Id)
                 balance += t.Amount;
         }
-        foreach (var s in summaries) balance += s.Income - s.Expenses;
+        foreach (var s in activeSummaries)
+            balance += s.Income - s.Expenses;
         return balance;
     }
 
-    public static async Task<Dictionary<string, decimal>> CategorySpending(AppDbContext db, DateTime month)
+    public static async Task<Dictionary<string, decimal>> CategorySpending(
+        AppDbContext db,
+        DateTime month,
+        CancellationToken ct = default)
     {
         var start = MonthStart(month);
         var end = start.AddMonths(1);
-        var summaries = await db.MonthlyAccountSummaries.Where(s => s.Month == start).ToListAsync();
+        var rateHistory = await CurrencyConversion.LoadRateHistory(db, ct);
+        var summaries = await db.MonthlyAccountSummaries
+            .AsNoTracking()
+            .Include(s => s.Account)
+            .Where(s => s.Month == start)
+            .ToListAsync(ct);
         var summaryKeys = summaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
         var tx = await db.FinanceTransactions
+            .AsNoTracking()
+            .Include(t => t.Account)
             .Include(t => t.Splits)
             .Where(t => t.Kind == FinanceTransactionKind.Expense && t.OccurredOn >= start && t.OccurredOn < end)
             .Where(t => t.Status != FinanceTransactionStatus.Pending)
-            .ToListAsync();
+            .ToListAsync(ct);
         var result = tx
             .Where(t => !HasSummaryFor(t.AccountId, t.OccurredOn, summaryKeys))
-            .SelectMany(ExpandCategoryAmounts)
+            .SelectMany(t => ExpandCategoryAmounts(t).Select(x => (
+                x.Category,
+                Amount: CurrencyConversion.ToBase(x.Amount, t.Account?.Currency, t.OccurredOn, rateHistory))))
             .GroupBy(x => x.Category)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
-        var summaryAmount = summaries.Sum(s => s.Expenses);
+        var summaryAmount = summaries.Sum(s =>
+            CurrencyConversion.ToBase(s.Expenses, s.Account?.Currency, s.Month, rateHistory));
         if (summaryAmount > 0) result["Bank summaries"] = result.GetValueOrDefault("Bank summaries") + summaryAmount;
         return result;
     }

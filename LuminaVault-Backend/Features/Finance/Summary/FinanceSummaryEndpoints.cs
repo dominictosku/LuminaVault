@@ -22,8 +22,8 @@ internal static class FinanceSummaryEndpoints
             var monthStart = new DateTime(now.Year, now.Month, 1);
             var nextMonth = monthStart.AddMonths(1);
             var seriesStart = monthStart.AddMonths(-5);
-            var rates = await CurrencyConversion.LoadRates(db);
             var rateHistory = await CurrencyConversion.LoadRateHistory(db);
+            var rates = CurrencyConversion.LatestRatesFrom(rateHistory);
             // /summary is a read-only dashboard fetch — AsNoTracking on every load
             // skips the change-tracker entries we'd otherwise build and immediately discard.
             var activeAccounts = await db.FinanceAccounts.AsNoTracking().Where(a => !a.IsArchived).ToListAsync();
@@ -76,15 +76,11 @@ internal static class FinanceSummaryEndpoints
             var cashFlow = income - expenses;
             var recurringMonthly = activeSubscriptions.Sum(s =>
                 CurrencyConversion.ToBase(ToMonthlyAmount(s), s.Currency, rates));
-            var accountNetWorth = activeAccounts.Sum(a => CurrencyConversion.ToBase(a.Balance, a.Currency, rates));
             var assetValue = inventoryValue.Sum(i => (i.Value ?? 0m) * i.Quantity);
-            var holdingsMarketValue = holdings.Sum(h =>
-                CurrencyConversion.ToBase(
-                    h.LastPrice.HasValue ? h.Quantity * h.LastPrice.Value : h.Quantity * h.AverageCost,
-                    h.Account?.Currency,
-                    rates));
-            var holdingsCostBasis = holdings.Sum(h =>
-                CurrencyConversion.ToBase(h.Quantity * h.AverageCost, h.Account?.Currency, rates));
+            var nw = NetWorthCalculator.Compute(activeAccounts, holdings, assetValue, rates);
+            var accountNetWorth = nw.AccountNetWorth;
+            var holdingsMarketValue = nw.HoldingsMarketValue;
+            var holdingsCostBasis = nw.HoldingsCostBasis;
 
             var series = MonthlyIncomeExpenseSeries(monthStart, 6, windowedTransactions, windowedSummaries, rateHistory)
                 .Select(p => new
@@ -160,8 +156,8 @@ internal static class FinanceSummaryEndpoints
             var currentMonth = MonthStart(today);
             var fromMonth = currentMonth.AddMonths(-11);
             var nextMonth = currentMonth.AddMonths(1);
-            var rates = await CurrencyConversion.LoadRates(db);
             var rateHistory = await CurrencyConversion.LoadRateHistory(db);
+            var rates = CurrencyConversion.LatestRatesFrom(rateHistory);
 
             // Pure read endpoint — see the matching AsNoTracking pass on /summary above.
             var accounts = await db.FinanceAccounts
@@ -192,6 +188,7 @@ internal static class FinanceSummaryEndpoints
                 .Where(s => s.Status == SubscriptionStatus.Active)
                 .ToListAsync();
             var assets = await db.Items.AsNoTracking().ToListAsync();
+            var holdings = await db.Holdings.AsNoTracking().Include(h => h.Account).ToListAsync();
 
             var assetCategoryBreakdown = assets
                 .GroupBy(i => string.IsNullOrWhiteSpace(i.Category) ? "Uncategorized" : i.Category!)
@@ -256,7 +253,9 @@ internal static class FinanceSummaryEndpoints
             var totalMonthlySubscriptions = subscriptionCategoryBreakdown.Sum(x => x.monthlyAmount);
             var totalTransactionExpenses = transactionExpenseBreakdown.Sum(x => x.Amount);
             var totalTransactionIncome = transactionIncomeBreakdown.Sum(x => x.Amount);
-            var accountNetWorth = accounts.Sum(a => CurrencyConversion.ToBase(a.Balance, a.Currency, rates));
+            var nw = NetWorthCalculator.Compute(accounts, holdings, totalAssetValue, rates);
+            var accountNetWorth = nw.AccountNetWorth;
+            var holdingsMarketValue = nw.HoldingsMarketValue;
 
             return Results.Ok(new
             {
@@ -267,13 +266,15 @@ internal static class FinanceSummaryEndpoints
                 fxMissingCurrencies = CurrencyConversion.MissingCurrencies(
                     accounts.Select(a => a.Currency)
                         .Concat(activeSubscriptions.Select(s => s.Currency))
+                        .Concat(holdings.Select(h => h.Account?.Currency))
                         .Concat(transactions.Select(t => t.Account?.Currency))
                         .Concat(monthlySummaries.Select(s => s.Account?.Currency)),
                     rates),
                 totals = new
                 {
-                    netWorth = accountNetWorth + totalAssetValue,
+                    netWorth = accountNetWorth + totalAssetValue + holdingsMarketValue,
                     accountNetWorth,
+                    holdingsMarketValue,
                     assetValue = totalAssetValue,
                     monthlySubscriptionCost = totalMonthlySubscriptions,
                     annualSubscriptionCost = Math.Round(totalMonthlySubscriptions * 12, 2),

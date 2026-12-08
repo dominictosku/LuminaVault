@@ -122,13 +122,22 @@ internal static class LoanEndpoints
         loan.Notes = Clean(input.Notes);
     }
 
+    public const int MaxTermMonths = 1200;
+    public const decimal MaxAnnualInterestRate = 100m;
+
     static async Task<IResult?> ValidateLoan(LoanInput input, AppDbContext db)
     {
         var basic = Validate.FirstFailure(
             Validate.Required(input.Name, "Loan name"),
             Validate.Positive(input.Principal, "Principal"),
             Validate.NonNegative(input.AnnualInterestRate, "Annual interest rate"),
-            input.TermMonths <= 0 ? Problem.BadRequest("Term must be at least 1 month.") : null);
+            input.AnnualInterestRate > MaxAnnualInterestRate
+                ? Problem.BadRequest($"Annual interest rate cannot exceed {MaxAnnualInterestRate}%.")
+                : null,
+            input.TermMonths is <= 0 or > MaxTermMonths
+                ? Problem.BadRequest($"Term must be between 1 and {MaxTermMonths} months.")
+                : null,
+            Validate.NonNegative(input.ExtraMonthlyPayment, "Extra monthly payment"));
         if (basic is not null) return basic;
         if (input.AccountId is { } accountId)
             return await Validate.FinanceAccountExists(db, accountId);

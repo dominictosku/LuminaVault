@@ -72,7 +72,7 @@ internal static class TaxExportEndpoints
         });
     }
 
-    public static async Task<TaxExportDto> BuildBundle(AppDbContext db, int year)
+    public static async Task<TaxExportDto> BuildBundle(AppDbContext db, int year, CancellationToken ct = default)
     {
         var yearEnd = new DateTime(year, 12, 31);
         var yearStart = new DateTime(year, 1, 1);
@@ -80,17 +80,25 @@ internal static class TaxExportEndpoints
         var warnings = new List<string>();
 
         // Tax export is read-only; opt out of change tracking on every load.
-        var accounts = await db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).ToListAsync();
+        var rateHistory = await CurrencyConversion.LoadRateHistory(db, ct);
+        var accounts = await db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct);
 
-        var holdings = await BuildYearEndHoldings(db, accounts, yearEnd, warnings);
-        var balances = await BuildAccountBalances(db, accounts, yearEnd);
-        var (income, totalIncome) = await BuildCategoryTotals(db, FinanceTransactionKind.Income, yearStart, nextYear);
-        var (expenses, totalExpenses) = await BuildCategoryTotals(db, FinanceTransactionKind.Expense, yearStart, nextYear);
+        var holdings = await BuildYearEndHoldings(db, accounts, yearEnd, warnings, ct);
+        var balances = await BuildAccountBalances(db, accounts, yearEnd, ct);
+        var (income, totalIncome) = await BuildCategoryTotals(db, FinanceTransactionKind.Income, yearStart, nextYear, rateHistory, ct);
+        var (expenses, totalExpenses) = await BuildCategoryTotals(db, FinanceTransactionKind.Expense, yearStart, nextYear, rateHistory, ct);
+
+        var totalSecuritiesValue = Math.Round(holdings.Sum(h =>
+            h.EstimatedValue.HasValue
+                ? CurrencyConversion.ToBase(h.EstimatedValue.Value, h.Currency, yearEnd, rateHistory)
+                : 0m), 2);
+        var totalCashBalance = Math.Round(balances.Sum(b =>
+            CurrencyConversion.ToBase(b.BalanceAtYearEnd, b.Currency, yearEnd, rateHistory)), 2);
 
         return new TaxExportDto(
             year, yearEnd,
-            holdings, holdings.Sum(h => h.EstimatedValue ?? 0m),
-            balances, balances.Sum(b => b.BalanceAtYearEnd),
+            holdings, totalSecuritiesValue,
+            balances, totalCashBalance,
             income, totalIncome,
             expenses, totalExpenses,
             warnings.ToArray());
@@ -103,7 +111,8 @@ internal static class TaxExportEndpoints
         AppDbContext db,
         List<FinanceAccount> accounts,
         DateTime yearEnd,
-        List<string> warnings)
+        List<string> warnings,
+        CancellationToken ct)
     {
         var accountsById = accounts.ToDictionary(a => a.Id);
         var trades = await db.FinanceTransactions.AsNoTracking()
@@ -112,32 +121,17 @@ internal static class TaxExportEndpoints
             .Where(t => t.Status != FinanceTransactionStatus.Pending)
             .Where(t => t.Symbol != null && t.Symbol != "")
             .OrderBy(t => t.OccurredOn).ThenBy(t => t.Id)
-            .ToListAsync();
-        var holdings = await db.Holdings.AsNoTracking().Include(h => h.Account).ToListAsync();
-        var holdingByKey = holdings.ToDictionary(h => Key(h.AccountId, h.Symbol), StringComparer.OrdinalIgnoreCase);
+            .ToListAsync(ct);
+        var holdings = await db.Holdings.AsNoTracking().Include(h => h.Account).ToListAsync(ct);
+        var holdingByKey = new Dictionary<string, Holding>(StringComparer.OrdinalIgnoreCase);
+        foreach (var h in holdings)
+            holdingByKey.TryAdd(Key(h.AccountId, h.Symbol), h);
 
         var rows = new List<TaxHoldingRow>();
-        foreach (var group in trades.GroupBy(t => new { t.AccountId, Symbol = t.Symbol! }))
+        foreach (var group in trades.GroupBy(t => new { t.AccountId, Symbol = t.Symbol!.Trim().ToUpperInvariant() }))
         {
-            decimal qty = 0m, avgCost = 0m;
-            foreach (var t in group.OrderBy(t => t.OccurredOn).ThenBy(t => t.Id))
-            {
-                var tradeQty = t.Quantity ?? 0m;
-                var tradePrice = t.PricePerUnit ?? 0m;
-                if (tradeQty <= 0) continue;
-                if (t.Kind == FinanceTransactionKind.Buy)
-                {
-                    var newQty = qty + tradeQty;
-                    avgCost = newQty > 0 ? (qty * avgCost + tradeQty * tradePrice) / newQty : 0m;
-                    qty = newQty;
-                }
-                else
-                {
-                    qty -= tradeQty;
-                    if (qty <= 0) { qty = 0m; avgCost = 0m; }
-                }
-            }
-            if (qty <= 0) continue;
+            var state = HoldingsLedger.Replay(group.OrderBy(t => t.OccurredOn).ThenBy(t => t.Id));
+            if (state.Quantity <= 0) continue;
 
             var account = accountsById.GetValueOrDefault(group.Key.AccountId);
             var holding = holdingByKey.GetValueOrDefault(Key(group.Key.AccountId, group.Key.Symbol));
@@ -153,13 +147,13 @@ internal static class TaxExportEndpoints
                 Account: account?.Name ?? "(unknown)",
                 Symbol: group.Key.Symbol,
                 Name: holding?.Name,
-                Quantity: qty,
-                AverageCost: avgCost,
-                CostBasis: Math.Round(qty * avgCost, 2),
+                Quantity: state.Quantity,
+                AverageCost: state.AverageCost,
+                CostBasis: Math.Round(state.Quantity * state.AverageCost, 2),
                 PriceAtYearEnd: lastPrice,
                 PriceAsOf: priceDate,
                 PriceIsStale: stale,
-                EstimatedValue: lastPrice.HasValue ? Math.Round(qty * lastPrice.Value, 2) : null,
+                EstimatedValue: lastPrice.HasValue ? Math.Round(state.Quantity * lastPrice.Value, 2) : null,
                 Currency: account?.Currency ?? "CHF"));
         }
         return rows
@@ -171,38 +165,62 @@ internal static class TaxExportEndpoints
     static async Task<TaxAccountBalanceRow[]> BuildAccountBalances(
         AppDbContext db,
         List<FinanceAccount> accounts,
-        DateTime yearEnd)
+        DateTime yearEnd,
+        CancellationToken ct)
     {
-        var rows = new List<TaxAccountBalanceRow>();
-        foreach (var account in accounts.Where(a => !a.IsArchived))
-        {
-            var balance = await ExpectedBalanceAt(db, account.Id, yearEnd);
-            rows.Add(new TaxAccountBalanceRow(
+        var active = accounts.Where(a => !a.IsArchived).ToList();
+        var balances = await ExpectedBalancesAt(db, active, yearEnd, ct);
+        var rows = active.Select(account => new TaxAccountBalanceRow(
                 account.Name, account.Currency, account.Type.ToString(),
-                Math.Round(balance, 2)));
-        }
-        return rows
+                Math.Round(balances.GetValueOrDefault(account.Id, 0m), 2)))
             .OrderBy(r => r.Type)
             .ThenBy(r => r.Account)
             .ToArray();
+        return rows;
     }
 
     static async Task<(TaxCategoryTotalRow[] Rows, decimal Total)> BuildCategoryTotals(
         AppDbContext db,
         FinanceTransactionKind kind,
         DateTime from,
-        DateTime toExclusive)
+        DateTime toExclusive,
+        IReadOnlyDictionary<string, List<ExchangeRatePoint>> rateHistory,
+        CancellationToken ct)
     {
+        var summaries = await db.MonthlyAccountSummaries.AsNoTracking()
+            .Include(s => s.Account)
+            .Where(s => s.Month >= from && s.Month < toExclusive)
+            .ToListAsync(ct);
+        var summaryKeys = summaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
+
         var tx = await db.FinanceTransactions.AsNoTracking()
+            .Include(t => t.Account)
             .Include(t => t.Splits)
             .Where(t => t.Kind == kind)
             .Where(t => t.OccurredOn >= from && t.OccurredOn < toExclusive)
             .Where(t => t.Status != FinanceTransactionStatus.Pending)
-            .ToListAsync();
-        var grouped = tx
-            .SelectMany(ExpandCategoryAmounts)
-            .GroupBy(x => x.Category)
-            .Select(g => new TaxCategoryTotalRow(g.Key, Math.Round(g.Sum(x => x.Amount), 2)))
+            .ToListAsync(ct);
+
+        var buckets = new Dictionary<string, decimal>(StringComparer.Ordinal);
+        foreach (var t in tx.Where(t => !HasSummaryFor(t.AccountId, t.OccurredOn, summaryKeys)))
+        {
+            foreach (var (category, amount) in ExpandCategoryAmounts(t))
+            {
+                var converted = CurrencyConversion.ToBase(amount, t.Account?.Currency, t.OccurredOn, rateHistory);
+                buckets[category] = buckets.GetValueOrDefault(category) + converted;
+            }
+        }
+
+        var summaryTotal = summaries.Sum(s =>
+        {
+            var raw = kind == FinanceTransactionKind.Income ? s.Income : s.Expenses;
+            return CurrencyConversion.ToBase(raw, s.Account?.Currency, s.Month, rateHistory);
+        });
+        if (summaryTotal > 0)
+            buckets["Bank summaries"] = buckets.GetValueOrDefault("Bank summaries") + summaryTotal;
+
+        var grouped = buckets
+            .Select(kv => new TaxCategoryTotalRow(kv.Key, Math.Round(kv.Value, 2)))
             .OrderByDescending(r => r.Amount)
             .ToArray();
         return (grouped, grouped.Sum(r => r.Amount));

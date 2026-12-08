@@ -209,8 +209,27 @@ internal static class BankCsvEndpoints
                 return null;
             }
 
-            kind = credit > 0 ? FinanceTransactionKind.Income : FinanceTransactionKind.Expense;
-            amount = credit > 0 ? credit : Math.Abs(debit);
+            if (debit != 0 && credit == 0)
+            {
+                kind = debit < 0 ? FinanceTransactionKind.Income : FinanceTransactionKind.Expense;
+                amount = Math.Abs(debit);
+            }
+            else if (credit != 0 && debit == 0)
+            {
+                kind = credit < 0 ? FinanceTransactionKind.Expense : FinanceTransactionKind.Income;
+                amount = Math.Abs(credit);
+            }
+            else
+            {
+                var net = credit - debit;
+                if (net == 0)
+                {
+                    warnings.Add($"Skipped row with zero net debit/credit amount: {payee}");
+                    return null;
+                }
+                kind = net > 0 ? FinanceTransactionKind.Income : FinanceTransactionKind.Expense;
+                amount = Math.Abs(net);
+            }
         }
 
         var statusText = Get(row, headers, request.Columns, "Status");
@@ -348,13 +367,33 @@ internal static class BankCsvEndpoints
         }
         else if (cleaned.Contains(','))
         {
-            cleaned = cleaned.Replace(",", ".");
+            // Distinguish US thousands separators (e.g. "1,200" or "1,234,567") from
+            // European decimal commas (e.g. "12,50" or "12,5").
+            cleaned = IsThousandsCommaSeparated(cleaned)
+                ? cleaned.Replace(",", "")
+                : cleaned.Replace(",", ".");
         }
 
         if (!decimal.TryParse(cleaned, NumberStyles.Number | NumberStyles.AllowLeadingSign,
                 CultureInfo.InvariantCulture, out amount))
             return false;
         if (isNegative) amount = -amount;
+        return true;
+    }
+
+    private static bool IsThousandsCommaSeparated(string value)
+    {
+        var unsigned = value.TrimStart('+', '-');
+        var parts = unsigned.Split(',');
+        if (parts.Length < 2) return false;
+        if (parts[0].Length is < 1 or > 3 || !parts[0].All(char.IsAsciiDigit)) return false;
+        // Avoid misclassifying "0,125" as thousands-separated.
+        if (parts[0] == "0") return false;
+        for (var i = 1; i < parts.Length; i++)
+        {
+            if (parts[i].Length != 3 || !parts[i].All(char.IsAsciiDigit))
+                return false;
+        }
         return true;
     }
 
