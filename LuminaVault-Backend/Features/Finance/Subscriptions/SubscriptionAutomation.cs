@@ -1,5 +1,6 @@
 using LuminaVault.Data;
 using LuminaVault.Domain;
+using LuminaVault.Hosting;
 using Microsoft.EntityFrameworkCore;
 using static LuminaVault.Endpoints.FinanceHelpers;
 using static LuminaVault.Endpoints.FinanceMappers;
@@ -31,6 +32,19 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
             .OrderBy(s => s.NextDueOn)
             .ToListAsync(ct);
 
+        // Prefetch existing subscription tags once instead of running an unindexed
+        // LIKE '%...%' query per due cycle inside the loop.
+        var existingTagCsvs = subscriptions.Count == 0
+            ? new List<string>()
+            : await db.FinanceTransactions
+                .AsNoTracking()
+                .Where(t => t.TagsCsv.Contains("subscription:"))
+                .Select(t => t.TagsCsv)
+                .ToListAsync(ct);
+        var existingTags = existingTagCsvs
+            .SelectMany(csv => csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var created = new List<FinanceTransaction>();
         var touchedSubscriptions = new HashSet<Subscription>();
         var skipped = 0;
@@ -50,8 +64,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
                 cycles++;
                 var dueDate = subscription.NextDueOn.Date;
                 var tag = SubscriptionTransactionTag(subscription.Id, dueDate);
-                var exists = await db.FinanceTransactions.AnyAsync(t => t.TagsCsv.Contains(tag), ct);
-                if (exists)
+                if (!existingTags.Add(tag))
                 {
                     skipped++;
                 }
@@ -60,6 +73,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
                     var transaction = new FinanceTransaction
                     {
                         AccountId = subscription.AccountId.Value,
+                        Account = subscription.Account,
                         Kind = FinanceTransactionKind.Expense,
                         Status = FinanceTransactionStatus.Pending,
                         OccurredOn = dueDate,
@@ -83,9 +97,6 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        foreach (var transaction in created)
-            await LoadTransactionRefs(db, transaction);
-
         return new SubscriptionGenerateDueResult(
             DateTime.UtcNow,
             throughDate,
@@ -99,40 +110,23 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
 internal sealed class SubscriptionAutomationBackgroundService(
     IServiceScopeFactory scopeFactory,
     SubscriptionAutomationOptions options,
-    ILogger<SubscriptionAutomationBackgroundService> logger) : BackgroundService
+    ILogger<SubscriptionAutomationBackgroundService> logger) : PeriodicBackgroundWorker(scopeFactory, logger)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override string JobName => "Scheduled subscription automation";
+    protected override bool IsEnabled => options.Enabled;
+    protected override TimeSpan Interval => TimeSpan.FromHours(Math.Max(1, options.IntervalHours));
+
+    protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken ct)
     {
-        if (!options.Enabled)
-            return;
-
-        var interval = TimeSpan.FromHours(Math.Max(1, options.IntervalHours));
-        while (!stoppingToken.IsCancellationRequested)
+        var db = services.GetRequiredService<AppDbContext>();
+        var automation = services.GetRequiredService<SubscriptionAutomationService>();
+        var result = await automation.GenerateDueAsync(db, options.LookAheadDays, ct);
+        if (result.Created > 0)
         {
-            try
-            {
-                using var scope = scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var automation = scope.ServiceProvider.GetRequiredService<SubscriptionAutomationService>();
-                var result = await automation.GenerateDueAsync(db, options.LookAheadDays, stoppingToken);
-                if (result.Created > 0)
-                {
-                    logger.LogInformation(
-                        "Generated {Count} subscription forecast transactions through {ThroughDate:yyyy-MM-dd}",
-                        result.Created,
-                        result.ThroughDate);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Scheduled subscription automation failed");
-            }
-
-            await Task.Delay(interval, stoppingToken);
+            logger.LogInformation(
+                "Generated {Count} subscription forecast transactions through {ThroughDate:yyyy-MM-dd}",
+                result.Created,
+                result.ThroughDate);
         }
     }
 }

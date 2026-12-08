@@ -69,13 +69,19 @@ public sealed class UploadStorage
             extension), null);
     }
 
-    public async Task<byte[]?> ReadAsync(string? fileName, CancellationToken ct = default)
+    public string? GetExistingFilePath(string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))
             return null;
 
         var path = _storage.UploadPath(fileName);
-        return File.Exists(path) ? await File.ReadAllBytesAsync(path, ct) : null;
+        return File.Exists(path) ? path : null;
+    }
+
+    public async Task<byte[]?> ReadAsync(string? fileName, CancellationToken ct = default)
+    {
+        var path = GetExistingFilePath(fileName);
+        return path is not null ? await File.ReadAllBytesAsync(path, ct) : null;
     }
 
     public void DeleteIfExists(string? fileName)

@@ -27,47 +27,64 @@ public static class AttachmentEndpoints
     {
         app.MapGet("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var attachment = await db.DocumentAttachments.FindAsync(id);
+            var attachment = await db.DocumentAttachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
             if (attachment is null) return Results.NotFound();
-            var bytes = await uploads.ReadAsync(attachment.FileName, ct);
-            return bytes is null
+            var path = uploads.GetExistingFilePath(attachment.FileName);
+            return path is null
                 ? Results.NotFound()
-                : Results.File(bytes, attachment.ContentType, attachment.OriginalFileName);
+                : Results.File(path, attachment.ContentType, attachment.OriginalFileName, enableRangeProcessing: true);
         }).RequireAuthorization().WithTags("Attachments");
 
         var items = app.MapGroup("/api/items").RequireAuthorization().WithTags("Attachments");
         items.MapPost("/{itemId:int}/attachments", async (int itemId, IFormFile file, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            if (!await db.Items.AnyAsync(i => i.Id == itemId)) return Results.NotFound();
+            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Results.NotFound();
             var result = await SaveAttachment(file, uploads, ct);
             if (result.Error is not null) return Problem.BadRequest(result.Error);
             var attachment = result.Attachment!;
             attachment.ItemId = itemId;
             db.DocumentAttachments.Add(attachment);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                uploads.DeleteIfExists(attachment.FileName);
+                throw;
+            }
             return Results.Ok(MapAttachment(attachment));
         }).DisableAntiforgery().WithRequestTimeout("upload");
 
         var subscriptions = app.MapGroup("/api/finance/subscriptions").RequireAuthorization().WithTags("Attachments");
         subscriptions.MapPost("/{subscriptionId:int}/attachments", async (int subscriptionId, IFormFile file, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            if (!await db.Subscriptions.AnyAsync(s => s.Id == subscriptionId)) return Results.NotFound();
+            if (!await db.Subscriptions.AnyAsync(s => s.Id == subscriptionId, ct)) return Results.NotFound();
             var result = await SaveAttachment(file, uploads, ct);
             if (result.Error is not null) return Problem.BadRequest(result.Error);
             var attachment = result.Attachment!;
             attachment.SubscriptionId = subscriptionId;
             db.DocumentAttachments.Add(attachment);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                uploads.DeleteIfExists(attachment.FileName);
+                throw;
+            }
             return Results.Ok(MapAttachment(attachment));
         }).DisableAntiforgery().WithRequestTimeout("upload");
 
-        app.MapDelete("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads) =>
+        app.MapDelete("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var attachment = await db.DocumentAttachments.FindAsync(id);
+            var attachment = await db.DocumentAttachments.FindAsync([id], ct);
             if (attachment is null) return Results.NotFound();
-            uploads.DeleteIfExists(attachment.FileName);
+            var fileName = attachment.FileName;
             db.DocumentAttachments.Remove(attachment);
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
+            uploads.DeleteIfExists(fileName);
             return Results.NoContent();
         }).RequireAuthorization().WithTags("Attachments");
 

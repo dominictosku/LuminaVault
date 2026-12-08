@@ -26,11 +26,11 @@ public static class PhotoEndpoints
         // header and render them from object URLs.
         g.MapGet("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var p = await db.ItemPhotos.FindAsync(id);
+            var p = await db.ItemPhotos.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
             if (p is null) return Results.NotFound();
-            var bytes = await uploads.ReadAsync(p.FileName, ct);
-            if (bytes is null) return Results.NotFound();
-            return Results.File(bytes, p.ContentType);
+            var path = uploads.GetExistingFilePath(p.FileName);
+            if (path is null) return Results.NotFound();
+            return Results.File(path, p.ContentType, enableRangeProcessing: true);
         });
 
         var auth = app.MapGroup("/api/items").RequireAuthorization().WithTags("Photos");
@@ -38,8 +38,7 @@ public static class PhotoEndpoints
         auth.MapPost("/{itemId:int}/photos", async (int itemId, IFormFile file,
             AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var item = await db.Items.FindAsync(itemId);
-            if (item is null) return Results.NotFound();
+            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Results.NotFound();
 
             var saved = await uploads.SaveAsync(file, PhotoUploadOptions, ct);
             if (saved.Error is not null) return Problem.BadRequest(saved.Error);
@@ -47,17 +46,26 @@ public static class PhotoEndpoints
             var upload = saved.Upload!;
             var photo = new ItemPhoto { ItemId = itemId, FileName = upload.FileName, ContentType = upload.ContentType };
             db.ItemPhotos.Add(photo);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                uploads.DeleteIfExists(upload.FileName);
+                throw;
+            }
             return Results.Ok(new ItemPhotoDto(photo.Id, $"/api/photos/{photo.Id}", photo.ContentType));
         }).DisableAntiforgery().WithRequestTimeout("upload");
 
-        g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads) =>
+        g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var p = await db.ItemPhotos.FindAsync(id);
+            var p = await db.ItemPhotos.FindAsync([id], ct);
             if (p is null) return Results.NotFound();
-            uploads.DeleteIfExists(p.FileName);
+            var fileName = p.FileName;
             db.ItemPhotos.Remove(p);
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
+            uploads.DeleteIfExists(fileName);
             return Results.NoContent();
         });
 

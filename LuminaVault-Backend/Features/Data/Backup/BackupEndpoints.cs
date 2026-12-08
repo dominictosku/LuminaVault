@@ -13,9 +13,9 @@ public static class BackupEndpoints
             BackupService backup,
             CancellationToken ct) =>
         {
-            var bytes = await backup.BuildBackupZip(db, ct);
+            var stream = await backup.OpenBackupZipStreamAsync(db, ct);
             var fileName = $"luminavault-backup-{DateTime.UtcNow:yyyy-MM-dd}.zip";
-            return Results.File(bytes, "application/zip", fileName);
+            return Results.File(stream, "application/zip", fileName);
         }).WithRequestTimeout("backup");
 
         return app;

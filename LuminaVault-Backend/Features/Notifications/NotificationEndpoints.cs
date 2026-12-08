@@ -20,15 +20,15 @@ public static class NotificationEndpoints
     {
         var group = app.MapGroup("/api/notifications").RequireAuthorization().WithTags("Notifications");
 
-        group.MapGet("/", async (AppDbContext db, NotificationStatus? status, int limit = 200) =>
+        group.MapGet("/", async (AppDbContext db, NotificationStatus? status, int limit = 200, CancellationToken ct = default) =>
         {
-            var query = db.Notifications.AsQueryable();
+            var query = db.Notifications.AsNoTracking().AsQueryable();
             if (status.HasValue) query = query.Where(n => n.Status == status.Value);
             else query = query.Where(n => n.Status != NotificationStatus.Dismissed);
             var rows = await query
                 .OrderByDescending(n => n.CreatedAt)
                 .Take(Math.Clamp(limit, 1, 500))
-                .ToListAsync();
+                .ToListAsync(ct);
             return Results.Ok(rows.Select(Map));
         });
 
@@ -63,17 +63,15 @@ public static class NotificationEndpoints
             return Results.Ok(Map(n));
         });
 
-        group.MapPost("/mark-all-read", async (AppDbContext db) =>
+        group.MapPost("/mark-all-read", async (AppDbContext db, CancellationToken ct) =>
         {
             var now = DateTime.UtcNow;
-            var unread = await db.Notifications.Where(n => n.Status == NotificationStatus.Unread).ToListAsync();
-            foreach (var n in unread)
-            {
-                n.Status = NotificationStatus.Read;
-                n.ReadAt = now;
-            }
-            if (unread.Count > 0) await db.SaveChangesAsync();
-            return Results.Ok(new { updated = unread.Count });
+            var updated = await db.Notifications
+                .Where(n => n.Status == NotificationStatus.Unread)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(n => n.Status, NotificationStatus.Read)
+                    .SetProperty(n => n.ReadAt, now), ct);
+            return Results.Ok(new { updated });
         });
 
         group.MapDelete("/{id:int}", async (int id, AppDbContext db) =>

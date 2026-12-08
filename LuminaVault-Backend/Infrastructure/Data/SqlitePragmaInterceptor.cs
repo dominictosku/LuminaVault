@@ -16,22 +16,22 @@ namespace LuminaVault.Data;
 ///     this, our ON DELETE CASCADE chains don't fire and the DB can accumulate orphans.
 internal sealed class SqlitePragmaInterceptor : DbConnectionInterceptor
 {
-    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
-        => ApplyPragmas(connection);
+    private const string PragmaSql = "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;";
 
-    public override Task ConnectionOpenedAsync(
+    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = PragmaSql;
+        cmd.ExecuteNonQuery();
+    }
+
+    public override async Task ConnectionOpenedAsync(
         DbConnection connection,
         ConnectionEndEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        ApplyPragmas(connection);
-        return Task.CompletedTask;
-    }
-
-    static void ApplyPragmas(DbConnection connection)
-    {
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;";
-        cmd.ExecuteNonQuery();
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = PragmaSql;
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 }

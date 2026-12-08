@@ -1,58 +1,24 @@
 using LuminaVault.Data;
+using LuminaVault.Hosting;
 
 namespace LuminaVault.Endpoints;
 
-internal class NotificationBackgroundService : BackgroundService
+internal sealed class NotificationBackgroundService(
+    IServiceScopeFactory scopeFactory,
+    NotificationOptions options,
+    ILogger<NotificationBackgroundService> logger) : PeriodicBackgroundWorker(scopeFactory, logger)
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly NotificationOptions _options;
-    private readonly ILogger<NotificationBackgroundService> _logger;
+    protected override string JobName => "Notification scanner";
+    protected override bool IsEnabled => options.Enabled;
+    protected override TimeSpan StartupDelay => TimeSpan.FromSeconds(30);
+    protected override TimeSpan Interval => TimeSpan.FromHours(Math.Max(1, options.IntervalHours));
 
-    public NotificationBackgroundService(
-        IServiceScopeFactory scopeFactory,
-        NotificationOptions options,
-        ILogger<NotificationBackgroundService> logger)
+    protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken ct)
     {
-        _scopeFactory = scopeFactory;
-        _options = options;
-        _logger = logger;
-    }
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!_options.Enabled)
-        {
-            _logger.LogInformation("Notification scanner is disabled.");
-            return;
-        }
-
-        // Brief startup grace so we don't fire alerts mid-migration on a cold boot.
-        try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); }
-        catch (OperationCanceledException) { return; }
-
-        var interval = TimeSpan.FromHours(Math.Max(1, _options.IntervalHours));
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var scanner = scope.ServiceProvider.GetRequiredService<NotificationScanner>();
-                var touched = await scanner.ScanAllAsync(db, stoppingToken);
-                if (touched > 0)
-                    _logger.LogInformation("Notification scan upserted {Count} alert(s)", touched);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Notification scan failed.");
-            }
-
-            try { await Task.Delay(interval, stoppingToken); }
-            catch (OperationCanceledException) { break; }
-        }
+        var db = services.GetRequiredService<AppDbContext>();
+        var scanner = services.GetRequiredService<NotificationScanner>();
+        var touched = await scanner.ScanAllAsync(db, ct);
+        if (touched > 0)
+            logger.LogInformation("Notification scan upserted {Count} alert(s)", touched);
     }
 }

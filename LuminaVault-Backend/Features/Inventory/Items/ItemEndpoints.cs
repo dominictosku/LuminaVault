@@ -61,6 +61,7 @@ public static class ItemEndpoints
             var query = db.Items
                 .AsNoTracking()
                 .Include(i => i.Photos)
+                .Include(i => i.Attachments)
                 .Include(i => i.Room)
                 .Include(i => i.Furniture).ThenInclude(f => f!.Room)
                 .Include(i => i.Container)
@@ -99,16 +100,49 @@ public static class ItemEndpoints
             }
 
             var size = Math.Clamp(pageSize ?? 100, 1, 500);
-            var page = await query
-                .OrderByDescending(i => i.UpdatedAt)
-                .ThenByDescending(i => i.Id)
-                // +1 to detect whether more rows exist beyond this page without a separate count.
-                .Take(size + 1)
-                .ToListAsync();
-
+            List<Item> page;
             if (needsBatteryCharge == true)
             {
-                page = page.Where(i => i.NeedsBatteryCharge()).ToList();
+                // Battery due dates depend on per-item intervals & fallback dates, so walk
+                // keyset-ordered chunks until we collect size + 1 matching items (or exhaust
+                // the lithium-battery subset) instead of truncating pagination early.
+                page = new List<Item>(size + 1);
+                var now = DateTime.UtcNow;
+                var chunkSize = Math.Max(size + 1, 100);
+                var chunkQuery = query;
+                while (page.Count <= size)
+                {
+                    var chunk = await chunkQuery
+                        .OrderByDescending(i => i.UpdatedAt)
+                        .ThenByDescending(i => i.Id)
+                        .Take(chunkSize)
+                        .ToListAsync();
+                    if (chunk.Count == 0) break;
+
+                    foreach (var candidate in chunk)
+                    {
+                        if (!candidate.NeedsBatteryCharge(now)) continue;
+                        page.Add(candidate);
+                        if (page.Count > size) break;
+                    }
+
+                    if (chunk.Count < chunkSize || page.Count > size) break;
+                    var lastSeen = chunk[^1];
+                    var lastUpdated = lastSeen.UpdatedAt;
+                    var lastId = lastSeen.Id;
+                    chunkQuery = query.Where(i =>
+                        i.UpdatedAt < lastUpdated ||
+                        (i.UpdatedAt == lastUpdated && i.Id < lastId));
+                }
+            }
+            else
+            {
+                page = await query
+                    .OrderByDescending(i => i.UpdatedAt)
+                    .ThenByDescending(i => i.Id)
+                    // +1 to detect whether more rows exist beyond this page without a separate count.
+                    .Take(size + 1)
+                    .ToListAsync();
             }
 
             string? nextCursor = null;
@@ -137,54 +171,57 @@ public static class ItemEndpoints
             return i is null ? Results.NotFound() : Results.Ok(MapToDto(i));
         });
 
-        g.MapPost("/", async ([FromBody] ItemInput input, AppDbContext db) =>
+        g.MapPost("/", async ([FromBody] ItemInput input, AppDbContext db, CancellationToken ct) =>
         {
+            if (await ValidateItemAsync(input, db, ct) is { } failure)
+                return failure;
             var item = new Item();
             ApplyInput(item, input);
             db.Items.Add(item);
-            await db.SaveChangesAsync();
-            await db.Entry(item).Reference(x => x.Room).LoadAsync();
-            await db.Entry(item).Reference(x => x.Furniture).LoadAsync();
-            if (item.Furniture != null)
-                await db.Entry(item.Furniture).Reference(f => f.Room).LoadAsync();
-            await db.Entry(item).Reference(x => x.Container).LoadAsync();
+            await db.SaveChangesAsync(ct);
+            await LoadItemReferencesAsync(db, item);
             return Results.Created($"/api/items/{item.Id}", MapToDto(item));
         });
 
-        g.MapPut("/{id:int}", async (int id, [FromBody] ItemInput input, AppDbContext db) =>
+        g.MapPut("/{id:int}", async (int id, [FromBody] ItemInput input, AppDbContext db, CancellationToken ct) =>
         {
+            if (await ValidateItemAsync(input, db, ct) is { } failure)
+                return failure;
             var item = await db.Items
                 .Include(x => x.Photos)
                 .Include(x => x.Attachments)
                 .Include(x => x.Room)
                 .Include(x => x.Furniture).ThenInclude(f => f!.Room)
                 .Include(x => x.Container)
-                .FirstOrDefaultAsync(x => x.Id == id);
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
             if (item is null) return Results.NotFound();
             ApplyInput(item, input);
             item.UpdatedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            await db.Entry(item).Reference(x => x.Room).LoadAsync();
+            await db.SaveChangesAsync(ct);
+            await LoadItemReferencesAsync(db, item);
             return Results.Ok(MapToDto(item));
         });
 
-        g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads) =>
+        g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
             var item = await db.Items
                 .Include(x => x.Photos)
                 .Include(x => x.Attachments)
-                .FirstOrDefaultAsync(x => x.Id == id);
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
             if (item is null) return Results.NotFound();
-            foreach (var p in item.Photos) uploads.DeleteIfExists(p.FileName);
-            foreach (var attachment in item.Attachments) uploads.DeleteIfExists(attachment.FileName);
-            uploads.DeleteIfExists(item.ModelFileName);
+            var filesToDelete = item.Photos.Select(p => p.FileName)
+                .Concat(item.Attachments.Select(a => a.FileName))
+                .Append(item.ModelFileName)
+                .ToList();
             db.Items.Remove(item);
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
+            foreach (var fileName in filesToDelete)
+                uploads.DeleteIfExists(fileName);
             return Results.NoContent();
         });
 
         // Mark battery as charged
-        g.MapPost("/{id:int}/charge", async (int id, AppDbContext db) =>
+        g.MapPost("/{id:int}/charge", async (int id, AppDbContext db, NotificationService notifications, CancellationToken ct) =>
         {
             var item = await db.Items
                 .Include(x => x.Photos)
@@ -192,23 +229,15 @@ public static class ItemEndpoints
                 .Include(x => x.Room)
                 .Include(x => x.Furniture).ThenInclude(f => f!.Room)
                 .Include(x => x.Container)
-                .FirstOrDefaultAsync(x => x.Id == id);
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
             if (item is null) return Results.NotFound();
 
             item.HasLithiumBattery = true;
             item.LastChargedAt = DateTime.UtcNow;
             item.UpdatedAt = DateTime.UtcNow;
 
-            var alerts = await db.Notifications
-                .Where(n => n.Type == "BatteryChargeDue" && n.Source.StartsWith($"item:{item.Id}:battery-charge:"))
-                .ToListAsync();
-            foreach (var a in alerts)
-            {
-                a.Status = NotificationStatus.Dismissed;
-                a.DismissedAt = DateTime.UtcNow;
-            }
-
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
+            await notifications.DismissBatteryChargeAlertsAsync(db, item.Id, ct);
             return Results.Ok(MapToDto(item));
         });
 
@@ -216,32 +245,40 @@ public static class ItemEndpoints
         g.MapPost("/{id:int}/model", async (int id, IFormFile file,
             AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var item = await db.Items.FindAsync(id);
+            var item = await db.Items.FindAsync([id], ct);
             if (item is null) return Results.NotFound();
 
             var saved = await uploads.SaveAsync(file, ModelUploadOptions, ct);
             if (saved.Error is not null) return Problem.BadRequest(saved.Error);
 
-            // Replace previous model file if any
-            uploads.DeleteIfExists(item.ModelFileName);
-
+            var previousFile = item.ModelFileName;
             var upload = saved.Upload!;
             item.ModelFileName = upload.FileName;
             item.ModelContentType = upload.ContentType;
             item.UpdatedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch
+            {
+                uploads.DeleteIfExists(upload.FileName);
+                throw;
+            }
+            uploads.DeleteIfExists(previousFile);
             return Results.Ok(new { modelUrl = $"/api/items/{item.Id}/model" });
         }).DisableAntiforgery().WithRequestTimeout("upload");
 
-        g.MapDelete("/{id:int}/model", async (int id, AppDbContext db, UploadStorage uploads) =>
+        g.MapDelete("/{id:int}/model", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var item = await db.Items.FindAsync(id);
+            var item = await db.Items.FindAsync([id], ct);
             if (item is null || item.ModelFileName is null) return Results.NotFound();
-            uploads.DeleteIfExists(item.ModelFileName);
+            var previousFile = item.ModelFileName;
             item.ModelFileName = null;
             item.ModelContentType = null;
             item.UpdatedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
+            uploads.DeleteIfExists(previousFile);
             return Results.NoContent();
         });
 
@@ -249,44 +286,75 @@ public static class ItemEndpoints
         // header when loading this URL.
         app.MapGet("/api/items/{id:int}/model", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            var item = await db.Items.FindAsync(id);
+            var item = await db.Items.AsNoTracking()
+                .Where(i => i.Id == id)
+                .Select(i => new { i.ModelFileName, i.ModelContentType })
+                .FirstOrDefaultAsync(ct);
             if (item?.ModelFileName is null) return Results.NotFound();
-            var bytes = await uploads.ReadAsync(item.ModelFileName, ct);
-            if (bytes is null) return Results.NotFound();
-            return Results.File(bytes, item.ModelContentType ?? "application/octet-stream");
+            var path = uploads.GetExistingFilePath(item.ModelFileName);
+            if (path is null) return Results.NotFound();
+            return Results.File(path, item.ModelContentType ?? "application/octet-stream", enableRangeProcessing: true);
         }).RequireAuthorization().WithTags("Items");
 
         // Stats
-        g.MapGet("/stats/summary", async (AppDbContext db) =>
+        g.MapGet("/stats/summary", async (AppDbContext db, CancellationToken ct) =>
         {
-            var totalItems = await db.Items.SumAsync(i => (int?)i.Quantity) ?? 0;
-            var totalValue = await db.Items.SumAsync(i => (decimal?)(i.Value * i.Quantity)) ?? 0m;
+            var totalItems = await db.Items.AsNoTracking().SumAsync(i => (int?)i.Quantity, ct) ?? 0;
+            var totalValue = await db.Items.AsNoTracking().SumAsync(i => (decimal?)(i.Value * i.Quantity), ct) ?? 0m;
 
-            var rooms = await db.Rooms.ToDictionaryAsync(r => r.Id, r => r.Name);
-            var perRoom = new Dictionary<int, int>();
-            await foreach (var i in db.Items.Include(x => x.Furniture).AsAsyncEnumerable())
-            {
-                var rid = i.RoomId ?? i.Furniture?.RoomId;
-                if (rid is null) continue;
-                perRoom[rid.Value] = perRoom.GetValueOrDefault(rid.Value) + i.Quantity;
-            }
-            var byRoom = perRoom
-                .Where(kv => rooms.ContainsKey(kv.Key))
-                .Select(kv => new { roomId = kv.Key, roomName = rooms[kv.Key], count = kv.Value })
+            var rooms = await db.Rooms.AsNoTracking().ToDictionaryAsync(r => r.Id, r => r.Name, ct);
+            var itemLocations = await db.Items.AsNoTracking()
+                .Select(i => new
+                {
+                    RoomId = i.RoomId ?? (i.Furniture != null ? i.Furniture.RoomId : (int?)null),
+                    i.Quantity
+                })
+                .Where(x => x.RoomId.HasValue)
+                .ToListAsync(ct);
+            var byRoom = itemLocations
+                .GroupBy(x => x.RoomId!.Value)
+                .Where(g => rooms.ContainsKey(g.Key))
+                .Select(g => new { roomId = g.Key, roomName = rooms[g.Key], count = g.Sum(x => x.Quantity) })
                 .OrderByDescending(x => x.count)
                 .ToList();
 
-            var recent = await db.Items.OrderByDescending(i => i.CreatedAt).Take(5)
-                .Select(i => new { i.Id, i.Name, i.CreatedAt }).ToListAsync();
+            var recent = await db.Items.AsNoTracking()
+                .OrderByDescending(i => i.CreatedAt).Take(5)
+                .Select(i => new { i.Id, i.Name, i.CreatedAt }).ToListAsync(ct);
             return Results.Ok(new { totalItems, totalValue, byRoom, recent });
         });
 
         return app;
     }
 
+    static async Task<IResult?> ValidateItemAsync(ItemInput input, AppDbContext db, CancellationToken ct)
+    {
+        var basic = Validate.FirstFailure(
+            Validate.Required(input.Name, "Item name"),
+            input.Value is < 0m ? Problem.BadRequest("Value cannot be negative.") : null);
+        if (basic is not null) return basic;
+
+        if (input.RoomId is { } roomId && !await db.Rooms.AnyAsync(r => r.Id == roomId, ct))
+            return Problem.BadRequest("Selected room was not found.");
+        if (input.FurnitureId is { } furnitureId && !await db.Furniture.AnyAsync(f => f.Id == furnitureId, ct))
+            return Problem.BadRequest("Selected furniture was not found.");
+        if (input.ContainerId is { } containerId && !await db.Containers.AnyAsync(c => c.Id == containerId, ct))
+            return Problem.BadRequest("Selected container was not found.");
+        return null;
+    }
+
+    static async Task LoadItemReferencesAsync(AppDbContext db, Item item)
+    {
+        await db.Entry(item).Reference(x => x.Room).LoadAsync();
+        await db.Entry(item).Reference(x => x.Furniture).LoadAsync();
+        if (item.Furniture is not null)
+            await db.Entry(item.Furniture).Reference(f => f.Room).LoadAsync();
+        await db.Entry(item).Reference(x => x.Container).LoadAsync();
+    }
+
     static void ApplyInput(Item item, ItemInput input)
     {
-        item.Name = input.Name;
+        item.Name = input.Name.Trim();
         item.Category = string.IsNullOrWhiteSpace(input.Category) ? null : input.Category.Trim();
         item.Description = input.Description;
         item.Brand = input.Brand;

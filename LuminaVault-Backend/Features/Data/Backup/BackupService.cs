@@ -16,7 +16,30 @@ internal class BackupService
         _storage = storage;
     }
 
-    public async Task<byte[]> BuildBackupZip(AppDbContext db, CancellationToken ct)
+    /// Streams the backup ZIP straight to a temporary file on disk instead of buffering
+    /// the entire archive (DB + all 3D models/photos/attachments) in RAM.
+    public async Task<FileStream> OpenBackupZipStreamAsync(AppDbContext db, CancellationToken ct)
+    {
+        var tempZipPath = Path.Combine(Path.GetTempPath(), $"luminavault-backup-{Guid.NewGuid():N}.zip");
+        try
+        {
+            await WriteBackupZipToPathAsync(db, tempZipPath, ct);
+            return new FileStream(
+                tempZipPath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 64 * 1024,
+                FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        }
+        catch
+        {
+            TryDelete(tempZipPath);
+            throw;
+        }
+    }
+
+    public async Task WriteBackupZipToPathAsync(AppDbContext db, string targetZipPath, CancellationToken ct)
     {
         var dbSnapshotPath = Path.Combine(Path.GetTempPath(), $"luminavault-backup-{Guid.NewGuid():N}.db");
 
@@ -24,23 +47,26 @@ internal class BackupService
         {
             await CreateDatabaseSnapshot(db, dbSnapshotPath, ct);
 
-            await using var buffer = new MemoryStream();
-            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
-            {
-                await AddFile(zip, dbSnapshotPath, "luminavault.db", ct);
+            await using var targetStream = new FileStream(
+                targetZipPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 64 * 1024,
+                FileOptions.Asynchronous);
+            using var zip = new ZipArchive(targetStream, ZipArchiveMode.Create, leaveOpen: false);
 
-                if (Directory.Exists(_storage.UploadsDirectory))
+            await AddFile(zip, dbSnapshotPath, "luminavault.db", ct);
+
+            if (Directory.Exists(_storage.UploadsDirectory))
+            {
+                foreach (var file in Directory.EnumerateFiles(_storage.UploadsDirectory, "*", SearchOption.AllDirectories))
                 {
-                    foreach (var file in Directory.EnumerateFiles(_storage.UploadsDirectory, "*", SearchOption.AllDirectories))
-                    {
-                        var relative = Path.GetRelativePath(_storage.UploadsDirectory, file)
-                            .Replace(Path.DirectorySeparatorChar, '/');
-                        await AddFile(zip, file, $"uploads/{relative}", ct);
-                    }
+                    var relative = Path.GetRelativePath(_storage.UploadsDirectory, file)
+                        .Replace(Path.DirectorySeparatorChar, '/');
+                    await AddFile(zip, file, $"uploads/{relative}", ct);
                 }
             }
-
-            return buffer.ToArray();
         }
         finally
         {
@@ -58,9 +84,8 @@ internal class BackupService
             : Path.Combine(_storage.DataDirectory, options.Directory);
         Directory.CreateDirectory(dir);
 
-        var bytes = await BuildBackupZip(db, ct);
         var path = Path.Combine(dir, $"luminavault-backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip");
-        await File.WriteAllBytesAsync(path, bytes, ct);
+        await WriteBackupZipToPathAsync(db, path, ct);
         PruneOldBackups(dir, options.RetainedFiles);
         return path;
     }

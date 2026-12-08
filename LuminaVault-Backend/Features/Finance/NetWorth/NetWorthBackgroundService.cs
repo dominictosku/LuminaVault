@@ -1,66 +1,31 @@
 using LuminaVault.Data;
+using LuminaVault.Hosting;
 
 namespace LuminaVault.Endpoints;
 
-internal class NetWorthBackgroundService : BackgroundService
+internal sealed class NetWorthBackgroundService(
+    IServiceScopeFactory scopeFactory,
+    NetWorthOptions options,
+    ILogger<NetWorthBackgroundService> logger) : PeriodicBackgroundWorker(scopeFactory, logger)
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly NetWorthOptions _options;
-    private readonly ILogger<NetWorthBackgroundService> _logger;
+    protected override string JobName => "Net worth snapshots";
+    protected override bool IsEnabled => options.Enabled;
+    protected override TimeSpan StartupDelay => TimeSpan.FromSeconds(30);
+    protected override TimeSpan Interval => TimeSpan.FromHours(Math.Max(1, options.IntervalHours));
 
-    public NetWorthBackgroundService(
-        IServiceScopeFactory scopeFactory,
-        NetWorthOptions options,
-        ILogger<NetWorthBackgroundService> logger)
+    protected override async Task RunOnceAsync(IServiceProvider services, CancellationToken ct)
     {
-        _scopeFactory = scopeFactory;
-        _options = options;
-        _logger = logger;
-    }
+        var db = services.GetRequiredService<AppDbContext>();
+        var service = services.GetRequiredService<NetWorthSnapshotService>();
+        var snapshot = await service.CaptureAsync(db, ct);
+        logger.LogInformation("Captured net worth snapshot for {Date}: {Amount} {Currency}",
+            snapshot.SnapshotDate.ToString("yyyy-MM-dd"), snapshot.NetWorth, snapshot.Currency);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        if (!_options.Enabled)
+        if (options.RetentionDays > 0)
         {
-            _logger.LogInformation("Net worth snapshots are disabled.");
-            return;
-        }
-
-        // Wait briefly on boot so the snapshot for "today" reflects steady-state values
-        // rather than mid-startup data (e.g. exchange rate seeding still running).
-        try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); }
-        catch (OperationCanceledException) { return; }
-
-        var interval = TimeSpan.FromHours(Math.Max(1, _options.IntervalHours));
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                var service = scope.ServiceProvider.GetRequiredService<NetWorthSnapshotService>();
-                var snapshot = await service.CaptureAsync(db, stoppingToken);
-                _logger.LogInformation("Captured net worth snapshot for {Date}: {Amount} {Currency}",
-                    snapshot.SnapshotDate.ToString("yyyy-MM-dd"), snapshot.NetWorth, snapshot.Currency);
-
-                if (_options.RetentionDays > 0)
-                {
-                    var pruned = await service.PruneAsync(db, _options.RetentionDays, stoppingToken);
-                    if (pruned > 0)
-                        _logger.LogInformation("Pruned {Count} net worth snapshots older than {Days} days", pruned, _options.RetentionDays);
-                }
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Net worth snapshot capture failed.");
-            }
-
-            try { await Task.Delay(interval, stoppingToken); }
-            catch (OperationCanceledException) { break; }
+            var pruned = await service.PruneAsync(db, options.RetentionDays, ct);
+            if (pruned > 0)
+                logger.LogInformation("Pruned {Count} net worth snapshots older than {Days} days", pruned, options.RetentionDays);
         }
     }
 }
