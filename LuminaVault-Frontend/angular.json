@@ -33,7 +33,7 @@
                 "output": "tesseract"
               },
               {
-                "glob": "tesseract-core*",
+                "glob": "tesseract-core*-lstm.wasm.js",
                 "input": "node_modules/tesseract.js-core",
                 "output": "tesseract/core"
               }
@@ -50,6 +50,14 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "extractLicenses": true,
               "budgets": [
                 {

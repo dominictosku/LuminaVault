@@ -60,6 +60,12 @@ services:
       # Change the host port if 8080 is taken. Same-origin nginx routes /api/* to
       # the backend service, so there is no second port to expose.
       - "${LUMINA_WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
 volumes:
   luminavault-data:

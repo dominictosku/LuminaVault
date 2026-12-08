@@ -21,7 +21,7 @@ export class TesseractReceiptOcr extends ReceiptOcr {
   async recognize(file: File, onProgress?: (fraction: number) => void): Promise<string> {
     const { createWorker, OEM } = await import('tesseract.js');
     const base = `${location.origin}/tesseract`;
-    const worker = await createWorker('eng', OEM.DEFAULT, {
+    const worker = await createWorker('eng', OEM.LSTM_ONLY, {
       workerPath: `${base}/worker.min.js`,
       corePath: `${base}/core`,
       langPath: `${base}/lang`,
