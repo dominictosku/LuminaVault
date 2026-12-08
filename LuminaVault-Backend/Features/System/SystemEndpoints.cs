@@ -19,7 +19,8 @@ public static class SystemEndpoints
 
         // Unauthenticated container-only healthcheck. The public nginx config does not proxy
         // /internal/*, and the endpoint refuses non-loopback callers even on the Docker network.
-        app.MapGet("/internal/health", async (HttpContext ctx, AppDbContext db, IHostEnvironment env, ILoggerFactory loggerFactory, CancellationToken ct) =>
+        // Accepts both GET and HEAD so tools like `wget --spider` work too.
+        app.MapMethods("/internal/health", ["GET", "HEAD"], async (HttpContext ctx, AppDbContext db, IHostEnvironment env, ILoggerFactory loggerFactory, CancellationToken ct) =>
         {
             var remoteIp = ctx.Connection.RemoteIpAddress;
             if (remoteIp is null || !IPAddress.IsLoopback(remoteIp))
