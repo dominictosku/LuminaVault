@@ -456,13 +456,14 @@ export function buildFurnitureMesh(kind: FurnitureKind, w: number, h: number, d:
 
 // ───── glTF loader with cache + 404 fallback ─────
 
-// Lazy-instantiated to defer the GLTFLoader import. Memoised so we pay
-// the dynamic import + parse cost only once per page session.
-let loaderPromise: Promise<GLTFLoaderType> | null = null;
-function ensureGltfLoader(): Promise<GLTFLoaderType> {
-  loaderPromise ??= import('three/examples/jsm/loaders/GLTFLoader.js')
-    .then(mod => new mod.GLTFLoader());
-  return loaderPromise;
+// Lazy-loaded GLTFLoader module (cached once per session). Each load instantiates
+// its own GLTFLoader so concurrent public `/models/{Kind}.glb` and authenticated
+// `/api/items/{id}/model` loads never race on shared request headers.
+let gltfModulePromise: Promise<typeof import('three/examples/jsm/loaders/GLTFLoader.js')> | null = null;
+async function createGltfLoader(): Promise<GLTFLoaderType> {
+  gltfModulePromise ??= import('three/examples/jsm/loaders/GLTFLoader.js');
+  const mod = await gltfModulePromise;
+  return new mod.GLTFLoader();
 }
 
 const cache = new Map<FurnitureKind, Promise<THREE.Object3D | null>>();
@@ -473,8 +474,7 @@ export function loadModelForKind(kind: FurnitureKind): Promise<THREE.Object3D | 
   const p = fetch(url, { method: 'HEAD' })
     .then(async r => {
       if (!r.ok) return null;
-      const loader = await ensureGltfLoader();
-      loader.setRequestHeader({});
+      const loader = await createGltfLoader();
       return new Promise<THREE.Object3D | null>((resolve) => {
         loader.load(url, gltf => resolve(gltf.scene), undefined, () => resolve(null));
       });
@@ -489,8 +489,8 @@ export async function loadModelFromUrl(
   url: string,
   requestHeader?: Record<string, string>,
 ): Promise<THREE.Object3D | null> {
-  const loader = await ensureGltfLoader();
-  loader.setRequestHeader(requestHeader ?? {});
+  const loader = await createGltfLoader();
+  if (requestHeader) loader.setRequestHeader(requestHeader);
   return new Promise(resolve => {
     loader.load(url, gltf => resolve(gltf.scene), undefined, () => resolve(null));
   });

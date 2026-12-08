@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 // Stored server URL key in localStorage.
 export const SERVER_URL_STORAGE_KEY = 'luminavault_server_url';
 
@@ -12,7 +14,7 @@ export function isTauriEnvironment(): boolean {
 }
 
 /**
- * Gets the configured backend server URL.
+ * Reads the configured backend server URL from storage.
  * - If a custom URL has been set in localStorage, returns that (stripped of trailing slashes).
  * - If running in Tauri desktop without an explicit URL, defaults to 'http://localhost:5256'.
  * - In web/browser mode without an override, returns '' (empty string for same-origin proxy).
@@ -29,8 +31,16 @@ export function getConfiguredServerUrl(): string {
   return '';
 }
 
+const serverUrlSignal = signal<string>(getConfiguredServerUrl());
+
 /**
- * Persists or clears the backend server URL.
+ * Reactive signal mirroring the active backend server URL so zoneless computed()
+ * expressions stay up to date when the user saves or resets the server address.
+ */
+export const configuredServerUrl = serverUrlSignal.asReadonly();
+
+/**
+ * Persists or clears the backend server URL and updates the reactive signal.
  * Passing an empty string removes the custom override.
  */
 export function setConfiguredServerUrl(url: string): void {
@@ -41,6 +51,15 @@ export function setConfiguredServerUrl(url: string): void {
   } else {
     localStorage.setItem(SERVER_URL_STORAGE_KEY, clean);
   }
+  serverUrlSignal.set(getConfiguredServerUrl());
+}
+
+/** Resolves an API path (e.g. `/api/items/1/model`) against the configured server URL. */
+export function resolveApiUrl(path: string): string {
+  const base = getConfiguredServerUrl();
+  if (!base) return path;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 /**
@@ -66,7 +85,7 @@ export async function testServerConnection(url?: string): Promise<{
     clearTimeout(timeoutId);
 
     if (res.ok) {
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as { hasUser?: unknown };
       return {
         success: true,
         message: 'Connected successfully to LuminaVault server.',
@@ -77,14 +96,15 @@ export async function testServerConnection(url?: string): Promise<{
       success: false,
       message: `Server returned status ${res.status}: ${res.statusText}`,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     clearTimeout(timeoutId);
-    if (err?.name === 'AbortError') {
+    const errorObj = err instanceof Error ? err : null;
+    if (errorObj?.name === 'AbortError') {
       return { success: false, message: 'Connection timed out after 6 seconds.' };
     }
     return {
       success: false,
-      message: err?.message || 'Could not reach server. Check the address and ensure the server is running.',
+      message: errorObj?.message || 'Could not reach server. Check the address and ensure the server is running.',
     };
   }
 }
@@ -96,9 +116,8 @@ const apiBaseTarget = {
 };
 
 /**
- * Dynamic API base URL:
- * Seamlessly resolves to the configured server URL in template literals (`${API_BASE}/api/...`),
- * string concatenations, or direct access.
+ * Dynamic API base URL for legacy callers using template literals (`${API_BASE}/api/...`).
+ * Prefer `resolveApiUrl()` for new code.
  */
 export const API_BASE: string = new Proxy(apiBaseTarget, {
   get(target, prop, receiver) {
@@ -106,7 +125,7 @@ export const API_BASE: string = new Proxy(apiBaseTarget, {
       return Reflect.get(target, prop, receiver);
     }
     const current = getConfiguredServerUrl();
-    const val = (current as any)[prop];
+    const val = Reflect.get(Object(current), prop);
     if (typeof val === 'function') {
       return val.bind(current);
     }

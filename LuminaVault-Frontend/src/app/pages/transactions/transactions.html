@@ -131,7 +131,10 @@
           <div class="divide-y divide-slate-800">
             @for (t of filteredTransactions(); track t.id) {
               <div class="w-full grid grid-cols-[36px_1fr] md:grid-cols-[36px_110px_1fr_150px_130px] gap-3 px-4 py-3 hover:bg-slate-900/70 transition cursor-pointer"
-                   (click)="editTransaction(t)" role="button" tabindex="0">
+                   (click)="editTransaction(t)"
+                   (keydown.enter)="editTransaction(t)"
+                   (keydown.space)="$event.preventDefault(); editTransaction(t)"
+                   role="button" tabindex="0">
                 <div class="flex items-center" (click)="$event.stopPropagation()">
                   <input type="checkbox" class="accent-sky-400 cursor-pointer"
                          [checked]="isSelected(t.id)" (change)="toggleRow(t.id)"
@@ -161,13 +164,15 @@
                     }
                     @if (t.kind === 'Transfer') { · {{ t.transferAccountName || 'Transfer' }} }
                     @if (t.quantity && t.pricePerUnit) {
-                      · {{ t.quantity }} × {{ t.pricePerUnit | currency:'CHF':'symbol-narrow' }}
+                      · {{ t.quantity }} × {{ t.pricePerUnit | currency:accountCurrency(t.accountId):'symbol-narrow' }}
                     }
                   </div>
                 </div>
                 <div class="text-sm text-slate-400 truncate">{{ t.accountName || 'Account' }}</div>
-                <div class="text-right font-medium" [ngClass]="amountToneClass(t.kind)">
-                  {{ sign(t.kind) }}{{ t.amount | currency:'CHF':'symbol-narrow' }}
+                <div class="text-right font-medium"
+                     [class.text-emerald-300]="isPositiveKind(t.kind)"
+                     [class.text-red-300]="isNegativeKind(t.kind)">
+                  {{ sign(t.kind) }}{{ t.amount | currency:accountCurrency(t.accountId):'symbol-narrow' }}
                 </div>
               </div>
             }
@@ -216,69 +221,71 @@
 
       <form (ngSubmit)="save()" class="space-y-4">
         <div>
-          <label class="label">Account</label>
-          <select class="select" name="account" [(ngModel)]="model.accountId" (ngModelChange)="onAccountChange()" required>
+          <label class="label" for="tx-account">Account</label>
+          <select id="tx-account" class="select" name="account"
+                  [ngModel]="formAccountId()" (ngModelChange)="onAccountChange($event)" required>
             <option [ngValue]="0">Choose account</option>
             @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }} · {{ a.type }}</option> }
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="label">Type</label>
-            <select class="select" name="kind" [(ngModel)]="model.kind" (ngModelChange)="onKindChange()">
+            <label class="label" for="tx-kind">Type</label>
+            <select id="tx-kind" class="select" name="kind"
+                    [ngModel]="formKind()" (ngModelChange)="onKindChange($event)">
               @for (k of availableKinds(); track k) { <option [ngValue]="k">{{ k }}</option> }
             </select>
           </div>
           <div>
-            <label class="label">Status</label>
-            <select class="select" name="status" [(ngModel)]="model.status">
+            <label class="label" for="tx-status">Status</label>
+            <select id="tx-status" class="select" name="status" [(ngModel)]="model.status">
               @for (s of statuses; track s) { <option [ngValue]="s">{{ s }}</option> }
             </select>
           </div>
         </div>
-        @if (model.kind === 'Transfer') {
+        @if (formKind() === 'Transfer') {
           <div>
-            <label class="label">Destination</label>
-            <select class="select" name="transfer" [(ngModel)]="model.transferAccountId">
+            <label class="label" for="tx-transfer">Destination</label>
+            <select id="tx-transfer" class="select" name="transfer" [(ngModel)]="model.transferAccountId">
               <option [ngValue]="null">Choose destination</option>
               @for (a of accounts(); track a.id) {
-                @if (a.id !== model.accountId) { <option [ngValue]="a.id">{{ a.name }}</option> }
+                @if (a.id !== formAccountId()) { <option [ngValue]="a.id">{{ a.name }}</option> }
               }
             </select>
           </div>
         }
-        @if (isTradeKind(model.kind)) {
+        @if (isTradeKind(formKind())) {
           <div class="rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 space-y-3">
             <div class="flex items-center gap-2 text-xs uppercase tracking-wide text-violet-200">
               <i class="pi pi-chart-line"></i>
-              {{ model.kind }} trade details
+              {{ formKind() }} trade details
             </div>
-            @if (needsTradeDetails(model.kind)) {
+            @if (needsTradeDetails(formKind())) {
               <div class="grid grid-cols-3 gap-2">
                 <div>
-                  <label class="label">Symbol</label>
-                  <input class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
+                  <label class="label" for="tx-symbol">Symbol</label>
+                  <input id="tx-symbol" class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
                          placeholder="TSLA" maxlength="24" />
                 </div>
                 <div>
-                  <label class="label">Quantity</label>
-                  <input class="input" type="number" step="0.00000001" min="0" name="quantity"
+                  <label class="label" for="tx-quantity">Quantity</label>
+                  <input id="tx-quantity" class="input" type="number" step="0.00000001" min="0" name="quantity"
                          [(ngModel)]="model.quantity" (ngModelChange)="recomputeAmountFromTrade()" />
                 </div>
                 <div>
-                  <label class="label">Unit price</label>
-                  <input class="input" type="number" step="0.0001" min="0" name="price"
+                  <label class="label" for="tx-price">Unit price</label>
+                  <input id="tx-price" class="input" type="number" step="0.0001" min="0" name="price"
                          [(ngModel)]="model.pricePerUnit" (ngModelChange)="recomputeAmountFromTrade()" />
                 </div>
               </div>
               <div class="text-xs text-slate-400">
-                Cash impact will be {{ (model.quantity || 0) * (model.pricePerUnit || 0) | currency:'CHF':'symbol-narrow' }}.
+                Cash impact will be {{ (model.quantity || 0) * (model.pricePerUnit || 0) | currency:formCurrency():'symbol-narrow' }}.
                 Override below for slippage or fees baked into the order.
               </div>
             } @else {
               <div>
-                <label class="label">Symbol (optional)</label>
-                <input class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
+                <label class="label" for="tx-symbol-opt">Symbol (optional)</label>
+                <input id="tx-symbol-opt" class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
                        placeholder="TSLA" maxlength="24" />
               </div>
             }
@@ -286,21 +293,24 @@
         }
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="label">Date</label>
-            <input class="input" type="date" name="date" [(ngModel)]="dateValue" required />
+            <label class="label" for="tx-date">Date</label>
+            <input id="tx-date" class="input" type="date" name="date" [(ngModel)]="dateValue" required />
           </div>
           <div>
-            <label class="label">{{ isTradeKind(model.kind) ? 'Cash amount' : 'Amount' }}</label>
-            <input class="input" type="number" step="0.01" min="0" name="amount" [(ngModel)]="model.amount" required />
+            <label class="label" for="tx-amount">{{ isTradeKind(formKind()) ? 'Cash amount' : 'Amount' }}</label>
+            <input id="tx-amount" class="input" type="number" step="0.01" min="0" name="amount"
+                   [ngModel]="formAmount()" (ngModelChange)="onAmountChange($event)" required />
           </div>
         </div>
         <div>
-          <label class="label">Payee</label>
-          <input class="input" name="payee" [(ngModel)]="model.payee" required />
+          <label class="label" for="tx-payee">Payee</label>
+          <input id="tx-payee" class="input" name="payee" [(ngModel)]="model.payee" required />
         </div>
         <div>
-          <label class="label">Category</label>
-          <select class="select" name="category" [(ngModel)]="model.category" [disabled]="splits().length > 0">
+          <label class="label" for="tx-category">Category</label>
+          <select id="tx-category" class="select" name="category"
+                  [ngModel]="formCategory()" (ngModelChange)="onCategoryChange($event)"
+                  [disabled]="splits().length > 0">
             @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
           </select>
           @if (splits().length > 0) {
@@ -329,14 +339,17 @@
 
             @if (splits().length > 0) {
               <div class="space-y-2">
-                @for (s of splits(); track $index; let i = $index) {
+                @for (s of splits(); track s.uid; let i = $index) {
                   <div class="grid grid-cols-[1fr_110px_36px] gap-2 items-center">
-                    <select class="select" name="split-cat-{{ i }}" [(ngModel)]="s.category">
+                    <select class="select" name="split-cat-{{ s.uid }}"
+                            [ngModel]="s.category" (ngModelChange)="updateSplitCategory(i, $event)"
+                            aria-label="Split category">
                       @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
                     </select>
-                    <input class="input" type="number" step="0.01" min="0" name="split-amt-{{ i }}"
-                           [(ngModel)]="s.amount" />
-                    <button type="button" class="btn btn-ghost !p-2" title="Remove split" (click)="removeSplit(i)">
+                    <input class="input" type="number" step="0.01" min="0" name="split-amt-{{ s.uid }}"
+                           [ngModel]="s.amount" (ngModelChange)="updateSplitAmount(i, $event)"
+                           aria-label="Split amount" />
+                    <button type="button" class="btn btn-ghost !p-2" title="Remove split" aria-label="Remove split" (click)="removeSplit(i)">
                       <i class="pi pi-times"></i>
                     </button>
                   </div>
@@ -344,11 +357,11 @@
               </div>
               <div class="flex items-center justify-between text-xs gap-2 pt-1">
                 <div class="text-slate-400">
-                  Total: {{ splitsTotal() | currency:'CHF':'symbol-narrow' }}
+                  Total: {{ splitsTotal() | currency:formCurrency():'symbol-narrow' }}
                   @if (splitsBalanced()) {
                     <span class="text-emerald-300 ml-1">· balanced</span>
                   } @else {
-                    <span class="text-amber-300 ml-1">· {{ splitsRemaining() >= 0 ? 'short' : 'over' }} {{ splitsRemaining() | currency:'CHF':'symbol-narrow' }}</span>
+                    <span class="text-amber-300 ml-1">· {{ splitsRemaining() >= 0 ? 'short' : 'over' }} {{ splitsRemaining() | currency:formCurrency():'symbol-narrow' }}</span>
                   }
                 </div>
                 <div class="flex gap-2">

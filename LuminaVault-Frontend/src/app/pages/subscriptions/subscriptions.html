@@ -236,8 +236,9 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="label">Category</label>
-            <select class="select" name="category" [(ngModel)]="model.category">
+            <label class="label" for="sub-category">Category</label>
+            <select id="sub-category" class="select" name="category"
+                    [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event)">
               @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
             </select>
           </div>

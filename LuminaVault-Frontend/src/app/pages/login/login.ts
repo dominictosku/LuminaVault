@@ -1,7 +1,8 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
+  configuredServerUrl,
   getConfiguredServerUrl,
   setConfiguredServerUrl,
   testServerConnection,
@@ -14,7 +15,7 @@ import { AuthApi } from '../../core/data-access/auth-api';
   selector: 'app-login',
   imports: [FormsModule],
   templateUrl: './login.html',
-  styleUrl: './login.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
   private auth = inject(AuthService);
@@ -43,7 +44,7 @@ export class LoginComponent {
   readonly isDesktop = isTauriEnvironment();
 
   readonly displayServerUrl = computed(() => {
-    const configured = getConfiguredServerUrl();
+    const configured = configuredServerUrl();
     if (configured) return configured;
     if (this.isDesktop) return 'http://localhost:5256';
     if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin;

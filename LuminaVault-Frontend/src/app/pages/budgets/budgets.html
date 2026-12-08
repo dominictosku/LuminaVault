@@ -80,8 +80,9 @@
       </h2>
       <form (ngSubmit)="save()" class="space-y-4">
         <div>
-          <label class="label">Category</label>
-          <select class="select" name="category" [(ngModel)]="model.category">
+          <label class="label" for="budget-category">Category</label>
+          <select id="budget-category" class="select" name="category"
+                  [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event)">
             @for (category of categoryNames(); track category) {
               <option [ngValue]="category">{{ category }}</option>
             }

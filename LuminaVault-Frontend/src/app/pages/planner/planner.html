@@ -94,7 +94,7 @@
                      [class.bg-pink-500/10]="!it.needsBatteryCharge"
                      [class.bg-amber-500/20]="it.needsBatteryCharge">
                   @if (it.photos[0]) {
-                    <img [appProtectedSrc]="api.photoUrl(it.photos[0])" class="w-full h-full object-cover" />
+                    <img [appProtectedSrc]="api.photoUrl(it.photos[0])" [alt]="it.name" class="w-full h-full object-cover" />
                   } @else {
                     <i class="pi" [class.pi-box]="!it.needsBatteryCharge" [class.text-pink-300]="!it.needsBatteryCharge"
                        [class.pi-bolt]="it.needsBatteryCharge" [class.text-amber-400]="it.needsBatteryCharge"></i>
@@ -171,7 +171,7 @@
       <div class="flex items-center gap-3">
         <div class="w-12 h-12 rounded-lg overflow-hidden bg-violet-500/10 grid place-items-center shrink-0">
           @if (hovered()!.photos[0]) {
-            <img [appProtectedSrc]="api.photoUrl(hovered()!.photos[0])" class="w-full h-full object-cover" />
+            <img [appProtectedSrc]="api.photoUrl(hovered()!.photos[0])" [alt]="hovered()!.name" class="w-full h-full object-cover" />
           } @else {
             <i class="pi pi-box text-violet-300"></i>
           }

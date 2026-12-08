@@ -71,9 +71,9 @@
                    [(ngModel)]="model.value" />
           </div>
           <div>
-            <label class="label">Purchase date</label>
-            <input class="input" type="date" name="pdate"
-                   [(ngModel)]="model.purchaseDate" />
+            <label class="label" for="item-purchase-date">Purchase date</label>
+            <input id="item-purchase-date" class="input" type="date" name="pdate"
+                   [ngModel]="purchaseDate()" (ngModelChange)="purchaseDate.set($event)" />
           </div>
           <div>
             <label class="label">Warranty until</label>
@@ -83,21 +83,22 @@
         </div>
       </div>
 
-      <div class="glass rounded-2xl p-5 space-y-4" [class.border-amber-500/40]="model.hasLithiumBattery && (current()?.needsBatteryCharge || batteryStatus()?.overdue)">
+      <div class="glass rounded-2xl p-5 space-y-4" [class.border-amber-500/40]="hasLithiumBattery() && batteryStatus()?.overdue">
         <div class="flex items-center justify-between">
           <h3 class="font-medium flex items-center gap-2">
-            <i class="pi pi-bolt" [class.text-amber-400]="model.hasLithiumBattery" [class.text-violet-300]="!model.hasLithiumBattery"></i>
+            <i class="pi pi-bolt" [class.text-amber-400]="hasLithiumBattery()" [class.text-violet-300]="!hasLithiumBattery()"></i>
             Lithium battery & maintenance
           </h3>
           <label class="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
-            <input type="checkbox" name="hasLithiumBattery" [(ngModel)]="model.hasLithiumBattery"
+            <input type="checkbox" name="hasLithiumBattery"
+                   [ngModel]="hasLithiumBattery()" (ngModelChange)="hasLithiumBattery.set($event)"
                    class="w-4 h-4 rounded border-slate-700 bg-slate-900 text-violet-600 focus:ring-violet-500" />
             <span>Has lithium battery</span>
           </label>
         </div>
 
-        @if (model.hasLithiumBattery) {
-          @if (current()?.needsBatteryCharge || batteryStatus()?.overdue) {
+        @if (hasLithiumBattery()) {
+          @if (batteryStatus()?.overdue) {
             <div class="px-3 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-3">
               <i class="pi pi-exclamation-triangle text-amber-400 text-lg mt-0.5 shrink-0"></i>
               <div class="min-w-0 flex-1">
@@ -127,15 +128,15 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label class="label">Check / Charge interval (months)</label>
-              <input class="input" type="number" min="1" max="60" name="chargeInterval"
-                     [(ngModel)]="model.batteryChargeIntervalMonths" placeholder="3" />
+              <label class="label" for="item-charge-interval">Check / Charge interval (months)</label>
+              <input id="item-charge-interval" class="input" type="number" min="1" max="60" name="chargeInterval"
+                     [ngModel]="batteryChargeIntervalMonths()" (ngModelChange)="batteryChargeIntervalMonths.set($event)" placeholder="3" />
               <p class="text-[11px] text-slate-400 mt-1">Recommended: 3 months for stored electronics.</p>
             </div>
             <div>
-              <label class="label">Last charged date</label>
-              <input class="input" type="date" name="lastCharged"
-                     [(ngModel)]="model.lastChargedAt" />
+              <label class="label" for="item-last-charged">Last charged date</label>
+              <input id="item-last-charged" class="input" type="date" name="lastCharged"
+                     [ngModel]="lastChargedAt()" (ngModelChange)="lastChargedAt.set($event)" />
               <p class="text-[11px] text-slate-400 mt-1">Leave empty to use purchase or creation date.</p>
             </div>
           </div>
@@ -145,8 +146,9 @@
       <div class="glass rounded-2xl p-5 space-y-4">
         <h3 class="font-medium flex items-center gap-2"><i class="pi pi-tag text-violet-300"></i> Tags & notes</h3>
         <div>
-          <label class="label">Tags (comma-separated)</label>
-          <input class="input" name="tags" [(ngModel)]="tagsRaw" />
+          <label class="label" for="item-tags">Tags (comma-separated)</label>
+          <input id="item-tags" class="input" name="tags"
+                 [ngModel]="tagsRaw()" (ngModelChange)="tagsRaw.set($event)" />
           @if (tagPreview().length) {
             <div class="flex gap-1 flex-wrap mt-2">
               @for (t of tagPreview(); track t) { <span class="tag">{{ t }}</span> }
@@ -250,7 +252,7 @@
             <div class="grid grid-cols-3 gap-2 mt-3">
               @for (p of current()!.photos; track p.id) {
                 <div class="relative group aspect-square rounded-lg overflow-hidden bg-white/5">
-                  <img [appProtectedSrc]="api.photoUrl(p)" class="w-full h-full object-cover" />
+                  <img [appProtectedSrc]="api.photoUrl(p)" [alt]="model.name || 'Item photo'" class="w-full h-full object-cover" />
                   <button type="button" (click)="removePhoto(p.id)"
                           class="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition w-6 h-6 grid place-items-center rounded-full bg-black/60 hover:bg-red-500/70">
                     <i class="pi pi-times text-xs"></i>

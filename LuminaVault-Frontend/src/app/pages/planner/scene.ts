@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import gsap from 'gsap';
 import { Furniture, Item, Room } from '../../core/models';
-import { API_BASE } from '../../core/api-base';
+import { resolveApiUrl } from '../../core/api-base';
 import { applyFurnitureId, BuiltFurniture, buildFurnitureMesh, fitCentered, fitInto, loadModelForKind, loadModelFromUrl, OpenTransform } from './furniture-models';
 import { furnitureCameraView, furnitureMarkerPosition, looseMarkerPosition, roomCameraView, roomWallSpecs } from './planner-layout';
 import { findFurnitureIdInAncestors, findItemInAncestors } from './scene-graph';
@@ -54,6 +54,11 @@ export class PlannerScene {
   private resizeObs!: ResizeObserver;
   private rafId = 0;
   private clock = new THREE.Clock();
+  private disposed = false;
+  private dataVersion = 0;
+  private activeTweens: gsap.core.Tween[] = [];
+  private activeTimelines: gsap.core.Timeline[] = [];
+  private burstRafIds = new Set<number>();
 
   private rooms: RoomMesh[] = [];
   private furniture: FurnitureMesh[] = [];
@@ -110,14 +115,47 @@ export class PlannerScene {
 
     this.resizeObs = new ResizeObserver(() => this.onResize());
     this.resizeObs.observe(this.host);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     this.animate();
   }
 
+  private onVisibilityChange = () => {
+    if (this.disposed) return;
+    if (document.hidden) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    } else if (!this.rafId) {
+      this.clock.getDelta();
+      this.animate();
+    }
+  };
+
+  private clearAnimations() {
+    for (const tw of this.activeTweens) tw.kill();
+    for (const tl of this.activeTimelines) tl.kill();
+    this.activeTweens = [];
+    this.activeTimelines = [];
+  }
+
+  private trackTween(tween: gsap.core.Tween): gsap.core.Tween {
+    this.activeTweens.push(tween);
+    return tween;
+  }
+
   setData(rooms: Room[], furniture: Furniture[], items: Item[]) {
-    // Clear previous
-    for (const r of this.rooms) this.scene.remove(r.group);
-    for (const f of this.furniture) this.scene.remove(f.group);
+    if (this.disposed) return;
+    this.dataVersion++;
+    this.clearAnimations();
+    // Clear and dispose previous GPU resources
+    for (const r of this.rooms) {
+      this.scene.remove(r.group);
+      disposeObject3D(r.group);
+    }
+    for (const f of this.furniture) {
+      this.scene.remove(f.group);
+      disposeObject3D(f.group);
+    }
     this.rooms = [];
     this.furniture = [];
     this.itemsByFurniture.clear();
@@ -178,8 +216,10 @@ export class PlannerScene {
       g.add(m);
     }
 
-    // Glowing edge frame
-    const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(r.width, r.height, r.depth));
+    // Glowing edge frame (dispose the temporary BoxGeometry immediately)
+    const edgeSourceBox = new THREE.BoxGeometry(r.width, r.height, r.depth);
+    const edgeGeo = new THREE.EdgesGeometry(edgeSourceBox);
+    edgeSourceBox.dispose();
     const edgeMat = new THREE.LineBasicMaterial({ color: colorObj, transparent: true, opacity: 0.85 });
     const edges = new THREE.LineSegments(edgeGeo, edgeMat);
     edges.position.set(r.width/2, r.height/2, r.depth/2);
@@ -237,12 +277,17 @@ export class PlannerScene {
     orb.visible = false;
 
     if (item.modelUrl) {
+      const version = this.dataVersion;
       const cacheBust = encodeURIComponent(item.updatedAt ?? '');
-      const url = `${API_BASE}${item.modelUrl}?t=${cacheBust}`;
+      const url = resolveApiUrl(`${item.modelUrl}?t=${cacheBust}`);
       const token = this.cb.authToken();
       const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       loadModelFromUrl(url, headers).then(loaded => {
         if (!loaded) return;
+        if (this.disposed || this.dataVersion !== version) {
+          disposeObject3D(loaded);
+          return;
+        }
         const root = loaded;
         fitCentered(root, opts.modelMaxDim);
         // Tag descendants with item id so click/hover walks back to the marker
@@ -278,9 +323,11 @@ export class PlannerScene {
     // glTF override: if /models/{Kind}.glb exists, swap in. Procedural shows immediately as fallback.
     const procGroup = built.group;
     const openables = built.openables;
+    const version = this.dataVersion;
     loadModelForKind(f.kind).then(loaded => {
-      if (!loaded) return;
+      if (!loaded || this.disposed || this.dataVersion !== version) return;
       modelHolder.remove(procGroup);
+      disposeObject3D(procGroup);
       const root = loaded.clone(true);
       fitInto(root, f.width, f.height, f.depth);
       modelHolder.add(root);
@@ -308,18 +355,19 @@ export class PlannerScene {
   }
 
   private applyMode() {
+    this.clearAnimations();
     const s = this.state;
     // Helpers shared across modes
     const closeAllFurniture = () => {
       for (const f of this.furniture) for (const o of f.openables) {
-        gsap.to(o.obj.position, {
+        this.trackTween(gsap.to(o.obj.position, {
           x: o.closed.position.x, y: o.closed.position.y, z: o.closed.position.z,
           duration: 0.6, ease: 'power2.inOut',
-        });
-        gsap.to(o.obj.rotation, {
+        }));
+        this.trackTween(gsap.to(o.obj.rotation, {
           x: o.closed.rotation.x, y: o.closed.rotation.y, z: o.closed.rotation.z,
           duration: 0.6, ease: 'power2.inOut',
-        });
+        }));
       }
     };
     const fadeMarker = (m: THREE.Mesh, target: number, duration: number, delay = 0) => {
@@ -330,18 +378,18 @@ export class PlannerScene {
         const arr = Array.isArray(mat) ? mat : [mat];
         for (const a of arr) { a.transparent = true; mats.push(a); }
       });
-      for (const mat of mats) gsap.to(mat as any, { opacity: target, duration, delay });
+      for (const mat of mats) this.trackTween(gsap.to(mat, { opacity: target, duration, delay }));
     };
     const hideAllFurnitureItems = () => {
       this.furniture.forEach(f => f.itemMarkers.forEach(m => {
         fadeMarker(m, 0, 0.3);
-        gsap.delayedCall(0.3, () => { m.visible = false; });
+        this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
       }));
     };
     const hideAllLooseItems = () => {
       this.rooms.forEach(r => r.looseItemMarkers.forEach(m => {
         fadeMarker(m, 0, 0.3);
-        gsap.delayedCall(0.3, () => { m.visible = false; });
+        this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
       }));
     };
     const revealMarkers = (markers: THREE.Mesh[]) => {
@@ -350,15 +398,15 @@ export class PlannerScene {
         const target = (m.userData['basePos'] as THREE.Vector3).clone();
         m.position.set(target.x, target.y - 0.5, target.z);
         fadeMarker(m, 1, 0.4, i * 0.04);
-        gsap.to(m.position, { y: target.y, duration: 0.6, delay: i * 0.04, ease: 'back.out(1.6)' });
+        this.trackTween(gsap.to(m.position, { y: target.y, duration: 0.6, delay: i * 0.04, ease: 'back.out(1.6)' }));
       });
     };
 
     if (s.mode === 'overview') {
       this.flyTo({ camPos: new THREE.Vector3(12, 14, 16), target: new THREE.Vector3(2, 0, 2) });
       for (const r of this.rooms) {
-        for (const w of r.walls) gsap.to(w.material as any, { opacity: 0.18, duration: 0.6 });
-        gsap.to(r.glowEdges.material as any, { opacity: 0.85, duration: 0.6 });
+        for (const w of r.walls) this.trackTween(gsap.to(w.material as THREE.Material, { opacity: 0.18, duration: 0.6 }));
+        this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: 0.85, duration: 0.6 }));
       }
       hideAllFurnitureItems();
       hideAllLooseItems();
@@ -376,8 +424,8 @@ export class PlannerScene {
       // Drop walls of the focused room
       for (const r of this.rooms) {
         const focused = r.data.id === s.room.id;
-        for (const w of r.walls) gsap.to(w.material as any, { opacity: focused ? 0.05 : 0.02, duration: 0.5 });
-        gsap.to(r.glowEdges.material as any, { opacity: focused ? 1 : 0.15, duration: 0.5 });
+        for (const w of r.walls) this.trackTween(gsap.to(w.material as THREE.Material, { opacity: focused ? 0.05 : 0.02, duration: 0.5 }));
+        this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: focused ? 1 : 0.15, duration: 0.5 }));
       }
       hideAllFurnitureItems();
       closeAllFurniture();
@@ -388,7 +436,7 @@ export class PlannerScene {
           revealMarkers(r.looseItemMarkers);
         } else {
           r.looseItemMarkers.forEach(m => {
-            gsap.to(m.material as any, { opacity: 0, duration: 0.3, onComplete: () => { m.visible = false; } });
+            this.trackTween(gsap.to(m.material as THREE.Material, { opacity: 0, duration: 0.3, onComplete: () => { m.visible = false; } }));
           });
         }
       });
@@ -410,18 +458,18 @@ export class PlannerScene {
         for (const o of f.openables) {
           const target = opening ? o.open : { position: o.closed.position, rotation: o.closed.rotation };
           if (target.position) {
-            gsap.to(o.obj.position, { x: target.position.x, y: target.position.y, z: target.position.z,
-              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut' });
+            this.trackTween(gsap.to(o.obj.position, { x: target.position.x, y: target.position.y, z: target.position.z,
+              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut' }));
           } else if (!opening) {
-            gsap.to(o.obj.position, { x: o.closed.position.x, y: o.closed.position.y, z: o.closed.position.z,
-              duration: 0.6, ease: 'power2.inOut' });
+            this.trackTween(gsap.to(o.obj.position, { x: o.closed.position.x, y: o.closed.position.y, z: o.closed.position.z,
+              duration: 0.6, ease: 'power2.inOut' }));
           }
           if (target.rotation) {
-            gsap.to(o.obj.rotation, { x: target.rotation.x, y: target.rotation.y, z: target.rotation.z,
-              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut' });
+            this.trackTween(gsap.to(o.obj.rotation, { x: target.rotation.x, y: target.rotation.y, z: target.rotation.z,
+              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut' }));
           } else if (!opening) {
-            gsap.to(o.obj.rotation, { x: o.closed.rotation.x, y: o.closed.rotation.y, z: o.closed.rotation.z,
-              duration: 0.6, ease: 'power2.inOut' });
+            this.trackTween(gsap.to(o.obj.rotation, { x: o.closed.rotation.x, y: o.closed.rotation.y, z: o.closed.rotation.z,
+              duration: 0.6, ease: 'power2.inOut' }));
           }
         }
       }
@@ -431,7 +479,7 @@ export class PlannerScene {
       this.furniture.filter(f => f.data.id !== fmesh.data.id)
         .forEach(f => f.itemMarkers.forEach(m => {
           fadeMarker(m, 0, 0.3);
-          gsap.delayedCall(0.3, () => { m.visible = false; });
+          this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
         }));
       hideAllLooseItems();
     }
@@ -439,15 +487,16 @@ export class PlannerScene {
 
   private flyTo(opts: { camPos: THREE.Vector3; target: THREE.Vector3 }) {
     const tl = gsap.timeline();
+    this.activeTimelines.push(tl);
     tl.to(this.camera.position, {
       x: opts.camPos.x, y: opts.camPos.y, z: opts.camPos.z,
       duration: 1.2, ease: 'power3.inOut',
-      onUpdate: () => this.controls.update(),
+      onUpdate: () => { if (!this.disposed) this.controls.update(); },
     }, 0);
     tl.to(this.controls.target, {
       x: opts.target.x, y: opts.target.y, z: opts.target.z,
       duration: 1.2, ease: 'power3.inOut',
-      onUpdate: () => this.controls.update(),
+      onUpdate: () => { if (!this.disposed) this.controls.update(); },
     }, 0);
   }
 
@@ -607,9 +656,16 @@ export class PlannerScene {
     this.scene.add(pts);
 
     const start = performance.now();
+    let burstId = 0;
     const tick = () => {
+      if (burstId) this.burstRafIds.delete(burstId);
       const t = (performance.now() - start) / 800;
-      if (t >= 1) { this.scene.remove(pts); geo.dispose(); mat.dispose(); return; }
+      if (this.disposed || t >= 1) {
+        this.scene.remove(pts);
+        geo.dispose();
+        mat.dispose();
+        return;
+      }
       const arr = (geo.attributes['position'] as THREE.BufferAttribute).array as Float32Array;
       for (let i = 0; i < count; i++) {
         arr[i*3+0] = pos.x + velocities[i].x * t;
@@ -618,12 +674,17 @@ export class PlannerScene {
       }
       (geo.attributes['position'] as THREE.BufferAttribute).needsUpdate = true;
       mat.opacity = 1 - t;
-      requestAnimationFrame(tick);
+      burstId = requestAnimationFrame(tick);
+      this.burstRafIds.add(burstId);
     };
     tick();
   }
 
   private animate = () => {
+    if (this.disposed || document.hidden) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.animate);
     const dt = this.clock.getDelta();
     const t = this.clock.elapsedTime;
@@ -656,16 +717,48 @@ export class PlannerScene {
   }
 
   dispose() {
+    this.disposed = true;
+    this.clearAnimations();
     cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+    for (const id of this.burstRafIds) cancelAnimationFrame(id);
+    this.burstRafIds.clear();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.resizeObs?.disconnect();
     this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.renderer.domElement.removeEventListener('click', this.onClick);
+    disposeObject3D(this.scene);
     this.renderer.dispose();
     this.controls.dispose();
     if (this.renderer.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
   }
+}
+
+function disposeMaterial(mat: THREE.Material) {
+  const m = mat as unknown as Record<string, unknown>;
+  for (const key of ['map', 'lightMap', 'bumpMap', 'normalMap', 'specularMap', 'envMap', 'alphaMap', 'aoMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) {
+    const tex = m[key];
+    if (tex instanceof THREE.Texture) tex.dispose();
+  }
+  mat.dispose();
+}
+
+function disposeObject3D(root: THREE.Object3D) {
+  root.traverse(obj => {
+    const mesh = obj as THREE.Mesh | THREE.LineSegments | THREE.Points | THREE.Sprite;
+    if ('geometry' in mesh && mesh.geometry instanceof THREE.BufferGeometry) {
+      mesh.geometry.dispose();
+    }
+    if ('material' in mesh && mesh.material) {
+      if (Array.isArray(mesh.material)) {
+        for (const mat of mesh.material) disposeMaterial(mat);
+      } else {
+        disposeMaterial(mesh.material);
+      }
+    }
+  });
 }
 
 function makeLabelSprite(text: string): THREE.Sprite {

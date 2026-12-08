@@ -97,27 +97,31 @@
 
       <form (ngSubmit)="save()" class="space-y-4">
         <div>
-          <label class="label">Account</label>
-          <select class="select" name="account" [(ngModel)]="model.accountId" required>
+          <label class="label" for="ms-account">Account</label>
+          <select id="ms-account" class="select" name="account"
+                  [ngModel]="selectedAccountId()" (ngModelChange)="selectedAccountId.set($event)" required>
             <option [ngValue]="0">Choose account</option>
             @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
           </select>
         </div>
         <div>
-          <label class="label">Month</label>
-          <input class="input" type="date" name="month" [(ngModel)]="monthPickerValue" required />
+          <label class="label" for="ms-month">Month</label>
+          <input id="ms-month" class="input" type="date" name="month"
+                 [ngModel]="monthPickerValue()" (ngModelChange)="monthPickerValue.set($event)" required />
           <div class="text-xs text-slate-500 mt-1">
             Saved as {{ selectedMonthLabel() }}.
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="label">Income</label>
-            <input class="input" type="number" step="0.01" min="0" name="income" [(ngModel)]="model.income" />
+            <label class="label" for="ms-income">Income</label>
+            <input id="ms-income" class="input" type="number" step="0.01" min="0" name="income"
+                   [ngModel]="income()" (ngModelChange)="income.set($event)" />
           </div>
           <div>
-            <label class="label">Expenses</label>
-            <input class="input" type="number" step="0.01" min="0" name="expenses" [(ngModel)]="model.expenses" />
+            <label class="label" for="ms-expenses">Expenses</label>
+            <input id="ms-expenses" class="input" type="number" step="0.01" min="0" name="expenses"
+                   [ngModel]="expenses()" (ngModelChange)="expenses.set($event)" />
           </div>
         </div>
         <div class="surface-muted p-3 flex justify-between text-sm">

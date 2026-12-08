@@ -1,12 +1,13 @@
-import { Component, inject, signal, effect, computed } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DatePipe } from '@angular/common';
 import { forkJoin, of, switchMap } from 'rxjs';
 import { AttachmentsApi } from '../../core/data-access/attachments-api';
 import { InventoryApi } from '../../core/data-access/inventory-api';
 import { SettingsApi } from '../../core/data-access/settings-api';
-import { AssetCategory, Container, DocumentAttachment, Furniture, House, Item, ItemInput, Room } from '../../core/models';
+import { AssetCategory, Container, DocumentAttachment, Furniture, Item, ItemInput, Room } from '../../core/models';
 import { ProtectedMediaService } from '../../core/protected-media.service';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ProtectedMediaSrcDirective } from '../../shared/protected-media-src.directive';
@@ -17,7 +18,7 @@ import { calculateBatteryStatus } from './item-battery';
   selector: 'app-item-form',
   imports: [FormsModule, RouterLink, ProtectedMediaSrcDirective, DatePipe],
   templateUrl: './item-form.html',
-  styleUrl: './item-form.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemFormComponent {
   protected api = inject(InventoryApi);
@@ -51,40 +52,55 @@ export class ItemFormComponent {
     return id == null ? [] : this.furniture().filter(f => f.roomId === id);
   });
 
+  // Reactive signals for fields consumed by computed() signals so zoneless CD updates them.
+  tagsRaw = signal('');
+  purchaseDate = signal<string | null>(null);
+  hasLithiumBattery = signal(false);
+  batteryChargeIntervalMonths = signal<number | null>(3);
+  lastChargedAt = signal<string | null>(null);
+
   model = {
-    name: '', description: '' as string | null,
+    name: '',
+    description: '' as string | null,
     category: null as string | null,
-    brand: '' as string | null, model: '' as string | null,
+    brand: '' as string | null,
+    model: '' as string | null,
     serialNumber: '' as string | null,
     value: null as number | null,
-    purchaseDate: null as string | null,
     warrantyUntil: null as string | null,
     quantity: 1,
     notes: '' as string | null,
     furnitureId: null as number | null,
     containerId: null as number | null,
-    hasLithiumBattery: false,
-    batteryChargeIntervalMonths: 3 as number | null,
-    lastChargedAt: null as string | null,
   };
-  tagsRaw = '';
+
   tagPreview = computed(() =>
-    this.tagsRaw.split(',').map(t => t.trim()).filter(t => t.length > 0));
+    this.tagsRaw().split(',').map(t => t.trim()).filter(t => t.length > 0));
 
   batteryStatus = computed(() => {
-    if (!this.model.hasLithiumBattery) return null;
+    if (!this.hasLithiumBattery()) return null;
     const item = this.current();
     return calculateBatteryStatus(
-      this.model.hasLithiumBattery,
-      this.model.batteryChargeIntervalMonths,
-      this.model.lastChargedAt,
-      this.model.purchaseDate,
-      item?.createdAt ?? new Date().toISOString()
+      this.hasLithiumBattery(),
+      this.batteryChargeIntervalMonths(),
+      this.lastChargedAt(),
+      this.purchaseDate(),
+      item?.createdAt ?? new Date().toISOString(),
     );
   });
 
+  private pendingFurnitureParam: number | null = null;
+
   constructor() {
-    this.settingsApi.listAssetCategories().subscribe(categories => this.assetCategories.set(categories));
+    const furnitureParam = this.route.snapshot.queryParamMap.get('furniture');
+    if (furnitureParam && /^\d+$/.test(furnitureParam)) {
+      this.pendingFurnitureParam = Number(furnitureParam);
+    }
+
+    this.settingsApi.listAssetCategories().subscribe({
+      next: categories => this.assetCategories.set(categories),
+      error: () => this.toast.error('Could not load asset categories.'),
+    });
 
     this.api.listHouses().pipe(
       switchMap(houses => {
@@ -94,43 +110,59 @@ export class ItemFormComponent {
             const rooms = roomLists.flat();
             if (!rooms.length) return of({ rooms, furniture: [] as Furniture[] });
             return forkJoin(rooms.map(r => this.api.listFurniture(r.id))).pipe(
-              switchMap(furnLists => of({ rooms, furniture: furnLists.flat() }))
+              switchMap(furnLists => of({ rooms, furniture: furnLists.flat() })),
             );
-          })
+          }),
         );
-      })
-    ).subscribe(r => {
-      this.rooms.set(r.rooms);
-      this.furniture.set(r.furniture);
+      }),
+    ).subscribe({
+      next: r => {
+        this.rooms.set(r.rooms);
+        this.furniture.set(r.furniture);
+        if (!this.id() && this.pendingFurnitureParam != null) {
+          const target = r.furniture.find(f => f.id === this.pendingFurnitureParam);
+          if (target) {
+            this.selectedRoomId.set(target.roomId);
+            this.selectedFurnitureId.set(target.id);
+            this.model.furnitureId = target.id;
+            this.refreshContainers();
+          }
+          this.pendingFurnitureParam = null;
+        }
+      },
+      error: () => this.toast.error('Could not load rooms and furniture.'),
     });
 
-    this.route.paramMap.subscribe(p => {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(p => {
       const idStr = p.get('id');
       if (idStr) {
         const id = +idStr;
         this.id.set(id);
-        this.api.getItem(id).subscribe(item => {
-          this.current.set(item);
-          this.model.name = item.name;
-          this.model.category = item.category ?? null;
-          this.model.description = item.description ?? null;
-          this.model.brand = item.brand ?? null;
-          this.model.model = item.model ?? null;
-          this.model.serialNumber = item.serialNumber ?? null;
-          this.model.value = item.value ?? null;
-          this.model.purchaseDate = item.purchaseDate ? item.purchaseDate.substring(0,10) : null;
-          this.model.warrantyUntil = item.warrantyUntil ? item.warrantyUntil.substring(0,10) : null;
-          this.model.quantity = item.quantity;
-          this.model.notes = item.notes ?? null;
-          this.model.furnitureId = item.furnitureId ?? null;
-          this.model.containerId = item.containerId ?? null;
-          this.model.hasLithiumBattery = !!item.hasLithiumBattery;
-          this.model.batteryChargeIntervalMonths = item.batteryChargeIntervalMonths ?? 3;
-          this.model.lastChargedAt = item.lastChargedAt ? item.lastChargedAt.substring(0, 10) : null;
-          this.tagsRaw = item.tags.join(', ');
-          this.selectedRoomId.set(item.roomId ?? null);
-          this.selectedFurnitureId.set(item.furnitureId ?? null);
-          this.refreshContainers();
+        this.api.getItem(id).subscribe({
+          next: item => {
+            this.current.set(item);
+            this.model.name = item.name;
+            this.model.category = item.category ?? null;
+            this.model.description = item.description ?? null;
+            this.model.brand = item.brand ?? null;
+            this.model.model = item.model ?? null;
+            this.model.serialNumber = item.serialNumber ?? null;
+            this.model.value = item.value ?? null;
+            this.purchaseDate.set(item.purchaseDate ? item.purchaseDate.substring(0, 10) : null);
+            this.model.warrantyUntil = item.warrantyUntil ? item.warrantyUntil.substring(0, 10) : null;
+            this.model.quantity = item.quantity;
+            this.model.notes = item.notes ?? null;
+            this.model.furnitureId = item.furnitureId ?? null;
+            this.model.containerId = item.containerId ?? null;
+            this.hasLithiumBattery.set(!!item.hasLithiumBattery);
+            this.batteryChargeIntervalMonths.set(item.batteryChargeIntervalMonths ?? 3);
+            this.lastChargedAt.set(item.lastChargedAt ? item.lastChargedAt.substring(0, 10) : null);
+            this.tagsRaw.set(item.tags.join(', '));
+            this.selectedRoomId.set(item.roomId ?? null);
+            this.selectedFurnitureId.set(item.furnitureId ?? null);
+            this.refreshContainers();
+          },
+          error: () => this.toast.error('Could not load asset.'),
         });
       }
     });
@@ -154,17 +186,20 @@ export class ItemFormComponent {
   refreshContainers() {
     const fid = this.selectedFurnitureId();
     if (!fid) { this.containers.set([]); return; }
-    this.api.listContainers(fid).subscribe(c => this.containers.set(c));
+    this.api.listContainers(fid).subscribe({
+      next: c => this.containers.set(c),
+      error: () => this.containers.set([]),
+    });
   }
 
   markChargedToday() {
     const todayStr = new Date().toISOString().substring(0, 10);
-    this.model.lastChargedAt = todayStr;
+    this.lastChargedAt.set(todayStr);
     if (this.id()) {
       this.api.chargeItem(this.id()!).subscribe({
         next: updated => {
           this.current.set(updated);
-          this.model.lastChargedAt = updated.lastChargedAt ? updated.lastChargedAt.substring(0, 10) : todayStr;
+          this.lastChargedAt.set(updated.lastChargedAt ? updated.lastChargedAt.substring(0, 10) : todayStr);
           this.toast.success('Marked battery as charged today.');
         },
         error: () => this.toast.error('Failed to mark as charged.'),
@@ -178,15 +213,18 @@ export class ItemFormComponent {
     if (!this.model.name.trim()) { this.error.set('Name required.'); return; }
     this.error.set(null);
     this.saving.set(true);
+    const hasBattery = this.hasLithiumBattery();
+    const pDate = this.purchaseDate();
+    const lastCharged = this.lastChargedAt();
     const input: ItemInput = {
       ...this.model,
       tags: this.tagPreview(),
       roomId: this.selectedRoomId(),
-      purchaseDate: this.model.purchaseDate ? new Date(this.model.purchaseDate).toISOString() : null,
+      purchaseDate: pDate ? new Date(pDate).toISOString() : null,
       warrantyUntil: this.model.warrantyUntil ? new Date(this.model.warrantyUntil).toISOString() : null,
-      hasLithiumBattery: this.model.hasLithiumBattery,
-      batteryChargeIntervalMonths: this.model.hasLithiumBattery ? (this.model.batteryChargeIntervalMonths ?? 3) : null,
-      lastChargedAt: this.model.hasLithiumBattery && this.model.lastChargedAt ? new Date(this.model.lastChargedAt).toISOString() : null,
+      hasLithiumBattery: hasBattery,
+      batteryChargeIntervalMonths: hasBattery ? (this.batteryChargeIntervalMonths() ?? 3) : null,
+      lastChargedAt: hasBattery && lastCharged ? new Date(lastCharged).toISOString() : null,
     };
     const isUpdate = this.id() != null;
     const op = isUpdate ? this.api.updateItem(this.id()!, input) : this.api.createItem(input);
@@ -214,9 +252,12 @@ export class ItemFormComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteItem(this.id()!).subscribe(() => {
-      this.toast.success('Asset deleted.');
-      this.router.navigate(['/items']);
+    this.api.deleteItem(this.id()!).subscribe({
+      next: () => {
+        this.toast.success('Asset deleted.');
+        this.router.navigate(['/items']);
+      },
+      error: e => this.error.set(e?.error?.error ?? 'Delete failed.'),
     });
   }
 
@@ -231,14 +272,21 @@ export class ItemFormComponent {
         this.toast.success('Photo uploaded.');
         this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
       },
-      error: () => { this.uploading.set(false); },
+      error: e => {
+        this.uploading.set(false);
+        input.value = '';
+        this.error.set(e?.error?.error ?? 'Photo upload failed.');
+      },
     });
   }
 
   removePhoto(id: number) {
-    this.api.deletePhoto(id).subscribe(() => {
-      this.toast.success('Photo removed.');
-      this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+    this.api.deletePhoto(id).subscribe({
+      next: () => {
+        this.toast.success('Photo removed.');
+        if (this.id()) this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not remove photo.'),
     });
   }
 
@@ -262,9 +310,12 @@ export class ItemFormComponent {
   }
 
   removeAttachment(id: number) {
-    this.attachmentsApi.deleteAttachment(id).subscribe(() => {
-      this.toast.success('Document removed.');
-      if (this.id()) this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+    this.attachmentsApi.deleteAttachment(id).subscribe({
+      next: () => {
+        this.toast.success('Document removed.');
+        if (this.id()) this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not remove document.'),
     });
   }
 
@@ -294,9 +345,12 @@ export class ItemFormComponent {
 
   removeModel() {
     if (!this.id()) return;
-    this.api.deleteItemModel(this.id()!).subscribe(() => {
-      this.toast.success('3D model removed.');
-      this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+    this.api.deleteItemModel(this.id()!).subscribe({
+      next: () => {
+        this.toast.success('3D model removed.');
+        this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not remove 3D model.'),
     });
   }
 }

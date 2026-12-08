@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AccountsApi } from '../../core/data-access/accounts-api';
@@ -16,8 +16,8 @@ import { ToastService } from '../../shared/toast/toast.service';
   selector: 'app-monthly-summaries',
   imports: [FormsModule, CurrencyPipe, DatePipe],
   templateUrl: './monthly-summaries.html',
-  styleUrl: './monthly-summaries.scss',
   providers: [CrudFormController],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonthlySummariesComponent {
   private api = inject(MonthlySummariesApi);
@@ -35,14 +35,25 @@ export class MonthlySummariesComponent {
   editingSummary = signal<MonthlyAccountSummary | null>(null);
   accountFilter: number | null = null;
   yearFilter = signal<number | null>(null);
-  monthPickerValue = new Date().toISOString().substring(0, 10);
+  monthPickerValue = signal(new Date().toISOString().substring(0, 10));
   reconciliationNotes = '';
+
+  // Signal-backed form fields that feed computed previews.
+  selectedAccountId = signal(0);
+  income = signal(0);
+  expenses = signal(0);
   model: MonthlyAccountSummaryInput = this.defaultModel();
 
-  netPreview = computed(() => (Number(this.model.income) || 0) - (Number(this.model.expenses) || 0));
+  netPreview = computed(() => (Number(this.income()) || 0) - (Number(this.expenses()) || 0));
+  currencyPreview = computed(() =>
+    this.accounts().find(a => a.id === this.selectedAccountId())?.currency ?? 'CHF');
+  selectedMonthLabel = computed(() =>
+    new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
+      .format(new Date(this.monthStartIso())));
+
   availableYears = computed(() => {
     return Array.from(new Set(
-      this.summaries().map(s => new Date(s.month).getFullYear()).filter(year => !Number.isNaN(year))
+      this.summaries().map(s => new Date(s.month).getFullYear()).filter(year => !Number.isNaN(year)),
     )).sort((a, b) => b - a);
   });
   filteredSummaries = computed(() => {
@@ -68,7 +79,10 @@ export class MonthlySummariesComponent {
       next: r => {
         this.accounts.set(r.accounts);
         this.summaries.set(r.summaries);
-        if (r.accounts[0]) this.model.accountId = r.accounts[0].id;
+        if (r.accounts[0]) {
+          this.selectedAccountId.set(r.accounts[0].id);
+          this.model.accountId = r.accounts[0].id;
+        }
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -91,7 +105,10 @@ export class MonthlySummariesComponent {
     this.crud.startEdit(summary.id);
     this.editingSummary.set(summary);
     this.reconciliationNotes = summary.reconciliationNotes ?? '';
-    this.monthPickerValue = summary.month.substring(0, 10);
+    this.monthPickerValue.set(summary.month.substring(0, 10));
+    this.selectedAccountId.set(summary.accountId);
+    this.income.set(summary.income);
+    this.expenses.set(summary.expenses);
     this.model = {
       accountId: summary.accountId,
       month: summary.month,
@@ -104,15 +121,17 @@ export class MonthlySummariesComponent {
   }
 
   save() {
-    if (!this.model.accountId) {
+    const accountId = this.selectedAccountId();
+    if (!accountId) {
       this.error.set('Choose an account.');
       return;
     }
     this.crud.save({
       ...this.model,
+      accountId,
       month: this.monthStartIso(),
-      income: Number(this.model.income) || 0,
-      expenses: Number(this.model.expenses) || 0,
+      income: Number(this.income()) || 0,
+      expenses: Number(this.expenses()) || 0,
       openingBalance: this.model.openingBalance == null ? null : Number(this.model.openingBalance),
       closingBalance: this.model.closingBalance == null ? null : Number(this.model.closingBalance),
     });
@@ -152,22 +171,17 @@ export class MonthlySummariesComponent {
     this.crud.cancel();
     this.editingSummary.set(null);
     this.reconciliationNotes = '';
-    this.monthPickerValue = new Date().toISOString().substring(0, 10);
+    this.monthPickerValue.set(new Date().toISOString().substring(0, 10));
+    this.income.set(0);
+    this.expenses.set(0);
     this.model = this.defaultModel();
-    if (this.accounts()[0]) this.model.accountId = this.accounts()[0].id;
-  }
-
-  currencyPreview() {
-    return this.accounts().find(a => a.id === this.model.accountId)?.currency ?? 'CHF';
-  }
-
-  selectedMonthLabel() {
-    return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
-      .format(new Date(this.monthStartIso()));
+    const firstId = this.accounts()[0]?.id ?? 0;
+    this.selectedAccountId.set(firstId);
+    this.model.accountId = firstId;
   }
 
   private monthStartIso() {
-    const [year, month] = this.monthPickerValue.split('-').map(Number);
+    const [year, month] = this.monthPickerValue().split('-').map(Number);
     return new Date(Date.UTC(year, month - 1, 1)).toISOString();
   }
 

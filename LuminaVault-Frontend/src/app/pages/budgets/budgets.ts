@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { BudgetsApi } from '../../core/data-access/budgets-api';
@@ -11,8 +11,8 @@ import { CrudFormController } from '../../shared/crud-form/crud-form.controller'
   selector: 'app-budgets',
   imports: [FormsModule, CurrencyPipe, DecimalPipe],
   templateUrl: './budgets.html',
-  styleUrl: './budgets.scss',
   providers: [CrudFormController],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetsComponent {
   private finance = inject(BudgetsApi);
@@ -26,13 +26,14 @@ export class BudgetsComponent {
   overview = signal<FinanceBudgetOverview | null>(null);
   categories = signal<FinanceCategory[]>([]);
   loading = signal(true);
+  selectedCategory = signal('');
   model: FinanceBudgetInput = this.defaultModel();
 
   categoryNames = computed(() => {
     return Array.from(new Set([
       ...this.categories().map(c => c.name),
       ...(this.overview()?.rows.map(r => r.category) ?? []),
-      this.model.category,
+      this.selectedCategory(),
       'Bank summaries',
     ].filter(Boolean))).sort();
   });
@@ -58,7 +59,10 @@ export class BudgetsComponent {
       next: r => {
         this.overview.set(r.overview);
         this.categories.set(r.categories);
-        if (!this.model.category && r.categories[0]) this.model.category = r.categories[0].name;
+        if (!this.selectedCategory() && r.categories[0]) {
+          this.selectedCategory.set(r.categories[0].name);
+          this.model.category = r.categories[0].name;
+        }
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -73,6 +77,7 @@ export class BudgetsComponent {
 
   edit(row: FinanceBudget) {
     this.crud.startEdit(row.id);
+    this.selectedCategory.set(row.category);
     this.model = {
       category: row.category,
       month: row.month,
@@ -82,12 +87,14 @@ export class BudgetsComponent {
   }
 
   save() {
-    if (!this.model.category) {
+    const category = this.selectedCategory();
+    if (!category) {
       this.crud.error.set('Choose a category.');
       return;
     }
     const input: FinanceBudgetInput = {
       ...this.model,
+      category,
       month: this.monthStartIso(),
       limitAmount: Number(this.model.limitAmount) || 0,
     };
@@ -105,7 +112,9 @@ export class BudgetsComponent {
   reset() {
     this.crud.cancel();
     this.model = this.defaultModel();
-    if (this.categories()[0]) this.model.category = this.categories()[0].name;
+    const first = this.categories()[0]?.name ?? '';
+    this.selectedCategory.set(first);
+    this.model.category = first;
   }
 
   usageWidth(row: FinanceBudget) {

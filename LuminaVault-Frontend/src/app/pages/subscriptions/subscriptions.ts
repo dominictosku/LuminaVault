@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -59,8 +59,8 @@ const DEFAULT_FILTERS: SubscriptionFilters = {
   selector: 'app-subscriptions',
   imports: [FormsModule, CurrencyPipe, DatePipe],
   templateUrl: './subscriptions.html',
-  styleUrl: './subscriptions.scss',
   providers: [FilterStateController, CrudFormController],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubscriptionsComponent {
   protected api = inject(SubscriptionsApi);
@@ -103,6 +103,7 @@ export class SubscriptionsComponent {
   startedOn = new Date().toISOString().substring(0, 10);
   nextDueOn = new Date().toISOString().substring(0, 10);
   model: SubscriptionInput = this.defaultModel();
+  selectedCategory = signal('Subscriptions');
 
   activeCount = computed(() => this.subscriptions().filter(s => s.status === 'Active').length);
   monthlyTotal = computed(() => activeSubscriptionsMonthlyTotal(this.subscriptions()));
@@ -110,7 +111,7 @@ export class SubscriptionsComponent {
     return Array.from(new Set([
       ...this.financeCategories().map(c => c.name),
       ...this.subscriptions().map(s => s.category).filter(Boolean),
-      this.model.category,
+      this.selectedCategory(),
     ].filter(Boolean) as string[])).sort();
   });
 
@@ -190,6 +191,7 @@ export class SubscriptionsComponent {
     this.crud.startEdit(subscription.id);
     this.startedOn = subscription.startedOn.substring(0, 10);
     this.nextDueOn = subscription.nextDueOn.substring(0, 10);
+    this.selectedCategory.set(subscription.category);
     this.model = {
       name: subscription.name,
       category: subscription.category,
@@ -221,7 +223,7 @@ export class SubscriptionsComponent {
       billingIntervalUnit: this.model.billingIntervalUnit,
       billingIntervalCount: Math.max(1, Number(this.model.billingIntervalCount) || 1),
       currency: (this.model.currency || 'CHF').toUpperCase(),
-      category: this.model.category || 'Subscriptions',
+      category: this.selectedCategory() || 'Subscriptions',
       startedOn: new Date(this.startedOn).toISOString(),
       nextDueOn: new Date(this.nextDueOn).toISOString(),
     };
@@ -256,9 +258,12 @@ export class SubscriptionsComponent {
   }
 
   removeAttachment(id: number) {
-    this.attachmentsApi.deleteAttachment(id).subscribe(() => {
-      this.toast.success('Document removed.');
-      this.fetchAll();
+    this.attachmentsApi.deleteAttachment(id).subscribe({
+      next: () => {
+        this.toast.success('Document removed.');
+        this.fetchAll();
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not remove document.'),
     });
   }
 
