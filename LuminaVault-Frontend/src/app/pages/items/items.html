@@ -110,7 +110,7 @@
                  [class.to-pink-500/20]="!item.needsBatteryCharge"
                  [class.bg-amber-500/20]="item.needsBatteryCharge">
               @if (item.photos[0]) {
-                <img [appProtectedSrc]="api.photoUrl(item.photos[0])" class="w-full h-full object-cover" />
+                <img [appProtectedSrc]="api.photoUrl(item.photos[0])" [alt]="item.name" class="w-full h-full object-cover" />
               } @else {
                 <i class="pi text-2xl" [class.pi-bolt]="item.needsBatteryCharge" [class.text-amber-400]="item.needsBatteryCharge"
                    [class.pi-box]="!item.needsBatteryCharge" [class.text-violet-300]="!item.needsBatteryCharge"></i>

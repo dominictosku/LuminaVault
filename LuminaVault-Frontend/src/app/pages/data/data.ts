@@ -1,8 +1,8 @@
-import { HttpResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DataTransferApi } from '../../core/data-access/data-transfer-api';
 import { AccountsApi } from '../../core/data-access/accounts-api';
+import { downloadHttpBlobResponse, extractBlobHttpError } from '../../core/file-download';
 import {
   BankCsvImportResult,
   BankCsvPreviewResult,
@@ -18,7 +18,7 @@ import { ToastService } from '../../shared/toast/toast.service';
   selector: 'app-data',
   imports: [FormsModule],
   templateUrl: './data.html',
-  styleUrl: './data.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DataComponent {
   private api = inject(DataTransferApi);
@@ -73,15 +73,15 @@ export class DataComponent {
     this.api.exportOds().subscribe({
       next: response => {
         this.exporting.set(false);
-        const fileName = this.downloadResponse(
+        const fileName = downloadHttpBlobResponse(
           response,
           `LuminaVault-export-${new Date().toISOString().substring(0, 10)}.ods`,
         );
         if (fileName) this.toast.success(`Exported ${fileName}.`);
       },
-      error: e => {
+      error: async e => {
         this.exporting.set(false);
-        this.error.set(e?.error?.error ?? 'Export failed.');
+        this.error.set(await extractBlobHttpError(e, 'Export failed.'));
       },
     });
   }
@@ -92,15 +92,15 @@ export class DataComponent {
     this.api.downloadBackup().subscribe({
       next: response => {
         this.backingUp.set(false);
-        const fileName = this.downloadResponse(
+        const fileName = downloadHttpBlobResponse(
           response,
           `luminavault-backup-${new Date().toISOString().substring(0, 10)}.zip`,
         );
         if (fileName) this.toast.success(`Downloaded ${fileName}.`);
       },
-      error: e => {
+      error: async e => {
         this.backingUp.set(false);
-        this.error.set(e?.error?.error ?? 'Backup download failed.');
+        this.error.set(await extractBlobHttpError(e, 'Backup download failed.'));
       },
     });
   }
@@ -248,39 +248,5 @@ export class DataComponent {
 
   private normalize(value: string) {
     return value.toLowerCase().replace(/[^a-z0-9]/g, '');
-  }
-
-  private downloadResponse(response: HttpResponse<Blob>, fallbackFileName: string) {
-    const blob = response.body;
-    if (!blob) return null;
-
-    const fileName = this.fileNameFromContentDisposition(
-      response.headers.get('content-disposition'),
-      fallbackFileName,
-    );
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-    return fileName;
-  }
-
-  private fileNameFromContentDisposition(contentDisposition: string | null, fallback: string) {
-    if (!contentDisposition) return fallback;
-
-    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(contentDisposition)?.[1];
-    if (encoded) {
-      try {
-        return decodeURIComponent(encoded);
-      } catch {
-        return encoded;
-      }
-    }
-
-    return /filename="([^"]+)"/i.exec(contentDisposition)?.[1]
-      ?? /filename=([^;]+)/i.exec(contentDisposition)?.[1]?.trim()
-      ?? fallback;
   }
 }

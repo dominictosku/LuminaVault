@@ -1,9 +1,11 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { AuthApi } from '../../core/data-access/auth-api';
 import { SettingsApi } from '../../core/data-access/settings-api';
+import { extractHttpError } from '../../core/format';
 import {
   AssetCategory,
   AssetCategoryInput,
@@ -17,6 +19,7 @@ import {
   TwoFactorStatus,
 } from '../../core/models';
 import {
+  configuredServerUrl,
   getConfiguredServerUrl,
   setConfiguredServerUrl,
   testServerConnection,
@@ -34,7 +37,7 @@ type CategoryInput = AssetCategoryInput | FinanceCategoryInput;
   selector: 'app-settings',
   imports: [FormsModule, DatePipe],
   templateUrl: './settings.html',
-  styleUrl: './settings.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsComponent {
   private api = inject(SettingsApi);
@@ -83,7 +86,7 @@ export class SettingsComponent {
   notificationPermission = signal<boolean>(false);
 
   readonly displayServerUrl = computed(() => {
-    const configured = getConfiguredServerUrl();
+    const configured = configuredServerUrl();
     if (configured) return configured;
     if (this.isDesktop) return 'http://localhost:5256';
     if (typeof window !== 'undefined' && window.location?.origin) return window.location.origin;
@@ -112,34 +115,23 @@ export class SettingsComponent {
 
   fetch() {
     this.loading.set(true);
-    const asset$ = this.api.listAssetCategories();
-    const finance$ = this.api.listFinanceCategories();
-    const rules$ = this.api.listFinanceCategoryRules();
-    const rates$ = this.api.listExchangeRates();
-    asset$.subscribe({
-      next: categories => {
-        this.assetCategories.set(categories);
-        finance$.subscribe({
-          next: financeCategories => {
-            this.financeCategories.set(financeCategories);
-            rules$.subscribe({
-              next: rules => {
-                this.financeCategoryRules.set(rules);
-                rates$.subscribe({
-                  next: rates => {
-                    this.exchangeRates.set(rates);
-                    this.loading.set(false);
-                  },
-                  error: () => this.loading.set(false),
-                });
-              },
-              error: () => this.loading.set(false),
-            });
-          },
-          error: () => this.loading.set(false),
-        });
+    forkJoin({
+      assetCategories: this.api.listAssetCategories(),
+      financeCategories: this.api.listFinanceCategories(),
+      rules: this.api.listFinanceCategoryRules(),
+      rates: this.api.listExchangeRates(),
+    }).subscribe({
+      next: ({ assetCategories, financeCategories, rules, rates }) => {
+        this.assetCategories.set(assetCategories);
+        this.financeCategories.set(financeCategories);
+        this.financeCategoryRules.set(rules);
+        this.exchangeRates.set(rates);
+        this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.loading.set(false);
+        this.toast.error('Could not load settings.');
+      },
     });
   }
 
@@ -236,8 +228,7 @@ export class SettingsComponent {
       next: async setup => {
         this.twoFaSetup.set(setup);
         try {
-          const mod: any = await import('qrcode');
-          const QRCode = mod.default ?? mod;
+          const QRCode = await import('qrcode');
           this.twoFaQr.set(await QRCode.toDataURL(setup.otpauthUri, { margin: 1, width: 208 }));
         } catch {
           this.twoFaQr.set(null); // fall back to the manual secret if QR rendering fails
@@ -348,10 +339,13 @@ export class SettingsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteFinanceCategoryRule(this.editingRuleId()!).subscribe(() => {
-      this.toast.success('Rule deleted.');
-      this.reset();
-      this.fetch();
+    this.api.deleteFinanceCategoryRule(this.editingRuleId()!).subscribe({
+      next: () => {
+        this.toast.success('Rule deleted.');
+        this.reset();
+        this.fetch();
+      },
+      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 
@@ -397,10 +391,13 @@ export class SettingsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteExchangeRate(this.editingRateId()!).subscribe(() => {
-      this.toast.success('Exchange rate deleted.');
-      this.reset();
-      this.fetch();
+    this.api.deleteExchangeRate(this.editingRateId()!).subscribe({
+      next: () => {
+        this.toast.success('Exchange rate deleted.');
+        this.reset();
+        this.fetch();
+      },
+      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 

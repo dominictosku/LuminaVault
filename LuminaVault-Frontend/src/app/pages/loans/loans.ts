@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AccountsApi } from '../../core/data-access/accounts-api';
@@ -19,6 +19,7 @@ import { CrudFormController } from '../../shared/crud-form/crud-form.controller'
   imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './loans.html',
   providers: [CrudFormController],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoansComponent {
   private api = inject(LoansApi);
@@ -50,6 +51,7 @@ export class LoansComponent {
     };
   });
   baseCurrency = computed(() => this.activeLoans()[0]?.currency ?? 'CHF');
+  scheduleBuckets = computed(() => this.scheduleProgressBuckets(this.schedule()?.rows ?? []));
 
   constructor() {
     this.crud.configure({

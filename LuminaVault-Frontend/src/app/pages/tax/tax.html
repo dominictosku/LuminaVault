@@ -59,7 +59,7 @@
           {{ b.warnings.length }} thing{{ b.warnings.length === 1 ? '' : 's' }} to check before filing
         </div>
         <ul class="text-xs text-amber-100/80 list-disc pl-5 space-y-1">
-          @for (w of b.warnings; track w) { <li>{{ w }}</li> }
+          @for (w of b.warnings; track $index) { <li>{{ w }}</li> }
         </ul>
       </div>
     }

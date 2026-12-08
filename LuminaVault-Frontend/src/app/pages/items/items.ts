@@ -1,12 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Subject, debounceTime } from 'rxjs';
 import { InventoryApi } from '../../core/data-access/inventory-api';
 import { Item } from '../../core/models';
+import { NotificationCenterService } from '../../shared/notifications/notification-center.service';
 import { ProtectedMediaSrcDirective } from '../../shared/protected-media-src.directive';
 import { ToastService } from '../../shared/toast/toast.service';
-import { NotificationCenterService } from '../../shared/notifications/notification-center.service';
 
 type ItemFilter = 'all' | 'needsCharging';
 
@@ -14,7 +16,7 @@ type ItemFilter = 'all' | 'needsCharging';
   selector: 'app-items',
   imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, ProtectedMediaSrcDirective],
   templateUrl: './items.html',
-  styleUrl: './items.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemsComponent {
   protected api = inject(InventoryApi);
@@ -40,9 +42,15 @@ export class ItemsComponent {
     return list;
   });
 
-  private debounce: any = null;
+  private searchTrigger = new Subject<void>();
 
-  constructor() { this.fetch(); }
+  constructor() {
+    this.searchTrigger.pipe(
+      debounceTime(250),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.fetch());
+    this.fetch();
+  }
 
   fetch() {
     this.loading.set(true);
@@ -88,7 +96,6 @@ export class ItemsComponent {
   }
 
   onQuery(_: string) {
-    clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => this.fetch(), 250);
+    this.searchTrigger.next();
   }
 }

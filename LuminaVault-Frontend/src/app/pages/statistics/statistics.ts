@@ -1,20 +1,22 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FinanceSummaryApi } from '../../core/data-access/finance-summary-api';
+import { formatMoney } from '../../core/format';
 import { FinanceStatistics } from '../../core/models';
 import { FinanceSankeyComponent, FinanceSankeyRow } from '../../shared/sankey/finance-sankey';
+import { ToastService } from '../../shared/toast/toast.service';
 
-type AmountRow = { category: string; amount: number; count: number; average?: number };
 type SubscriptionRow = { category: string; monthlyAmount: number; annualAmount: number; count: number };
 
 @Component({
   selector: 'app-statistics',
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FinanceSankeyComponent],
   templateUrl: './statistics.html',
-  styleUrl: './statistics.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatisticsComponent {
   private api = inject(FinanceSummaryApi);
+  private toast = inject(ToastService);
   stats = signal<FinanceStatistics | null>(null);
 
   sankeyIncome = computed<FinanceSankeyRow[]>(() =>
@@ -32,25 +34,29 @@ export class StatisticsComponent {
     ...(this.stats()?.accountBalances.map(a => Math.abs(a.baseBalance)) ?? [1]),
   ));
 
+  maxSubscriptionMonthly = computed(() => Math.max(
+    1,
+    ...(this.stats()?.subscriptionCategoryBreakdown.map(r => r.monthlyAmount) ?? [1]),
+  ));
+
+  assetTotal = computed(() =>
+    this.stats()?.assetCategoryBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+
+  transactionExpenseTotal = computed(() =>
+    this.stats()?.transactionExpenseBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+
+  transactionIncomeTotal = computed(() =>
+    this.stats()?.transactionIncomeBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+
   constructor() {
-    this.api.financeStatistics().subscribe({ next: stats => this.stats.set(stats) });
-  }
-
-  assetTotal() {
-    return this.stats()?.assetCategoryBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0;
-  }
-
-  transactionExpenseTotal() {
-    return this.stats()?.transactionExpenseBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0;
-  }
-
-  transactionIncomeTotal() {
-    return this.stats()?.transactionIncomeBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0;
+    this.api.financeStatistics().subscribe({
+      next: stats => this.stats.set(stats),
+      error: () => this.toast.error('Could not load statistics.'),
+    });
   }
 
   subscriptionWidth(row: SubscriptionRow) {
-    const max = Math.max(...(this.stats()?.subscriptionCategoryBreakdown.map(r => r.monthlyAmount) ?? [1]), 1);
-    return Math.max(3, (row.monthlyAmount / max) * 100);
+    return Math.max(3, (row.monthlyAmount / this.maxSubscriptionMonthly()) * 100);
   }
 
   accountWidth(balance: number) {
@@ -88,9 +94,6 @@ export class StatisticsComponent {
   }
 
   money(value: number) {
-    return new Intl.NumberFormat('de-CH', {
-      style: 'currency',
-      currency: this.stats()?.baseCurrency ?? 'CHF',
-    }).format(value);
+    return formatMoney(value, this.stats()?.baseCurrency ?? 'CHF');
   }
 }

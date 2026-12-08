@@ -1,9 +1,11 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FinanceSummaryApi } from '../../core/data-access/finance-summary-api';
 import { NetWorthApi } from '../../core/data-access/net-worth-api';
+import { formatMoney } from '../../core/format';
 import { FinanceSummary, NetWorthSnapshot } from '../../core/models';
+import { buildSvgAreaPaths, computeChartBounds } from '../../shared/charts/svg-line-chart';
 import { ToastService } from '../../shared/toast/toast.service';
 
 const CHART_WIDTH = 1000;
@@ -15,7 +17,7 @@ const CHART_PAD_Y = 12;
   selector: 'app-dashboard',
   imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe],
   templateUrl: './dashboard.html',
-  styleUrl: './dashboard.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
   private summaryApi = inject(FinanceSummaryApi);
@@ -41,20 +43,21 @@ export class DashboardComponent {
     ...(this.summary()?.categoryBreakdown.map(c => c.amount) ?? [1]),
   ));
 
-  netWorthBounds = computed(() => {
-    const points = this.netWorthHistory();
-    if (points.length === 0) return { min: 0, max: 1 };
-    const values = points.map(p => p.netWorth);
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    if (min === max) return { min: min - 1, max: max + 1 };
-    const pad = (max - min) * 0.08;
-    return { min: min - pad, max: max + pad };
-  });
+  netWorthBounds = computed(() =>
+    computeChartBounds(this.netWorthHistory().map(p => p.netWorth), false));
 
-  // SVG path for the line. Single point returns a tiny horizontal segment so the line is visible.
-  netWorthLinePath = computed(() => this.buildPath(false));
-  netWorthAreaPath = computed(() => this.buildPath(true));
+  private netWorthPaths = computed(() =>
+    buildSvgAreaPaths(
+      this.netWorthHistory().map(p => p.netWorth),
+      this.netWorthBounds(),
+      CHART_WIDTH,
+      CHART_HEIGHT,
+      CHART_PAD_X,
+      CHART_PAD_Y,
+    ));
+
+  netWorthLinePath = computed(() => this.netWorthPaths().linePath);
+  netWorthAreaPath = computed(() => this.netWorthPaths().areaPath);
 
   netWorthDelta = computed(() => {
     const points = this.netWorthHistory();
@@ -67,7 +70,10 @@ export class DashboardComponent {
   });
 
   constructor() {
-    this.summaryApi.financeSummary().subscribe({ next: s => this.summary.set(s) });
+    this.summaryApi.financeSummary().subscribe({
+      next: s => this.summary.set(s),
+      error: () => this.toast.error('Could not load dashboard summary.'),
+    });
     this.loadHistory();
   }
 
@@ -93,37 +99,15 @@ export class DashboardComponent {
         this.capturingSnapshot.set(false);
         this.toast.success('Net worth snapshot captured.');
       },
-      error: () => this.capturingSnapshot.set(false),
+      error: () => {
+        this.capturingSnapshot.set(false);
+        this.toast.error('Could not capture net worth snapshot.');
+      },
     });
   }
 
-  private buildPath(closeForArea: boolean): string {
-    const points = this.netWorthHistory();
-    if (points.length === 0) return '';
-    const { min, max } = this.netWorthBounds();
-    const spanX = CHART_WIDTH - CHART_PAD_X * 2;
-    const spanY = CHART_HEIGHT - CHART_PAD_Y * 2;
-    const range = max - min || 1;
-    const n = points.length;
-    const xs = points.map((_, i) => CHART_PAD_X + (n === 1 ? spanX / 2 : (i / (n - 1)) * spanX));
-    const ys = points.map(p => CHART_PAD_Y + spanY - ((p.netWorth - min) / range) * spanY);
-
-    const segments = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${ys[i].toFixed(1)}`);
-    if (!closeForArea) return segments.join(' ');
-
-    const baselineY = CHART_PAD_Y + spanY;
-    return [
-      ...segments,
-      `L ${xs[xs.length - 1].toFixed(1)} ${baselineY.toFixed(1)}`,
-      `L ${xs[0].toFixed(1)} ${baselineY.toFixed(1)}`,
-      'Z',
-    ].join(' ');
-  }
-
   money(value: number | null | undefined) {
-    const currency = this.summary()?.baseCurrency ?? 'CHF';
-    if (value == null) return new Intl.NumberFormat('de-CH', { style: 'currency', currency }).format(0);
-    return new Intl.NumberFormat('de-CH', { style: 'currency', currency }).format(value);
+    return formatMoney(value, this.summary()?.baseCurrency ?? 'CHF');
   }
 
   barHeight(value: number) {

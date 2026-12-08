@@ -1,6 +1,7 @@
 import { DatePipe, NgClass } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { NotificationsApi } from '../../core/data-access/notifications-api';
 import { Notification, NotificationSeverity, NotificationStatus } from '../../core/models';
 import { NotificationCenterService } from '../../shared/notifications/notification-center.service';
@@ -12,6 +13,7 @@ type Filter = 'unread' | 'all' | 'dismissed';
   selector: 'app-notifications',
   imports: [DatePipe, NgClass],
   templateUrl: './notifications.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationsComponent {
   private api = inject(NotificationsApi);
@@ -40,21 +42,21 @@ export class NotificationsComponent {
 
   fetch() {
     this.loading.set(true);
-    // Pull both active and dismissed so the filter pills can switch without re-fetching.
-    this.api.list({ limit: 500 }).subscribe({
-      next: rows => {
-        this.api.list({ status: 'Dismissed', limit: 200 }).subscribe({
-          next: dismissed => {
-            const merged = [...rows, ...dismissed];
-            // De-dup if the unfiltered call ever started returning dismissed too.
-            const seen = new Set<number>();
-            this.items.set(merged.filter(n => !seen.has(n.id) && seen.add(n.id)));
-            this.loading.set(false);
-          },
-          error: () => this.loading.set(false),
-        });
+    // Pull both active and dismissed in parallel so filter pills switch without re-fetching.
+    forkJoin({
+      active: this.api.list({ limit: 500 }),
+      dismissed: this.api.list({ status: 'Dismissed', limit: 200 }),
+    }).subscribe({
+      next: ({ active, dismissed }) => {
+        const merged = [...active, ...dismissed];
+        const seen = new Set<number>();
+        this.items.set(merged.filter(n => !seen.has(n.id) && seen.add(n.id)));
+        this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.loading.set(false);
+        this.toast.error('Could not load notifications.');
+      },
     });
   }
 
@@ -64,9 +66,12 @@ export class NotificationsComponent {
 
   open(n: Notification) {
     if (n.status === 'Unread') {
-      this.api.markRead(n.id).subscribe(updated => {
-        this.replace(updated);
-        this.center.refresh();
+      this.api.markRead(n.id).subscribe({
+        next: updated => {
+          this.replace(updated);
+          this.center.refresh();
+        },
+        error: () => this.toast.error('Could not mark notification as read.'),
       });
     }
     if (n.link) this.router.navigateByUrl(n.link);
@@ -74,26 +79,35 @@ export class NotificationsComponent {
 
   dismiss(n: Notification, event: MouseEvent) {
     event.stopPropagation();
-    this.api.dismiss(n.id).subscribe(updated => {
-      this.replace(updated);
-      this.center.refresh();
+    this.api.dismiss(n.id).subscribe({
+      next: updated => {
+        this.replace(updated);
+        this.center.refresh();
+      },
+      error: () => this.toast.error('Could not dismiss notification.'),
     });
   }
 
   remove(n: Notification, event: MouseEvent) {
     event.stopPropagation();
-    this.api.remove(n.id).subscribe(() => {
-      this.items.update(list => list.filter(item => item.id !== n.id));
-      this.toast.success('Notification removed.');
-      this.center.refresh();
+    this.api.remove(n.id).subscribe({
+      next: () => {
+        this.items.update(list => list.filter(item => item.id !== n.id));
+        this.toast.success('Notification removed.');
+        this.center.refresh();
+      },
+      error: () => this.toast.error('Could not remove notification.'),
     });
   }
 
   markAllRead() {
-    this.api.markAllRead().subscribe(() => {
-      this.toast.success('All notifications marked as read.');
-      this.fetch();
-      this.center.refresh();
+    this.api.markAllRead().subscribe({
+      next: () => {
+        this.toast.success('All notifications marked as read.');
+        this.fetch();
+        this.center.refresh();
+      },
+      error: () => this.toast.error('Could not mark all notifications as read.'),
     });
   }
 
@@ -106,7 +120,10 @@ export class NotificationsComponent {
         this.fetch();
         this.center.refresh();
       },
-      error: () => this.scanning.set(false),
+      error: () => {
+        this.scanning.set(false);
+        this.toast.error('Rescan failed.');
+      },
     });
   }
 

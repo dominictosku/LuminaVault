@@ -1,7 +1,8 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { of, switchMap } from 'rxjs';
 import { InventoryApi } from '../../core/data-access/inventory-api';
+import { extractHttpError } from '../../core/format';
 import { Container, FURNITURE_KINDS, Furniture, FurnitureKind, House, Room } from '../../core/models';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -10,7 +11,7 @@ import { ToastService } from '../../shared/toast/toast.service';
   selector: 'app-rooms',
   imports: [FormsModule],
   templateUrl: './rooms.html',
-  styleUrl: './rooms.scss'
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoomsComponent {
   private api = inject(InventoryApi);
@@ -24,6 +25,7 @@ export class RoomsComponent {
   containers = signal<Container[]>([]);
   selectedRoom = signal<Room | null>(null);
   selectedFurniture = signal<Furniture | null>(null);
+  saving = signal(false);
 
   newHouseName = '';
   newRoomName = '';
@@ -41,20 +43,33 @@ export class RoomsComponent {
         if (!houses.length) return of({ house: null as House | null, rooms: [] as Room[] });
         const h = houses[0];
         return this.api.listRooms(h.id).pipe(
-          switchMap(rooms => of({ house: h, rooms }))
+          switchMap(rooms => of({ house: h, rooms })),
         );
-      })
-    ).subscribe(r => {
-      this.house.set(r.house);
-      this.rooms.set(r.rooms);
+      }),
+    ).subscribe({
+      next: r => {
+        this.house.set(r.house);
+        this.rooms.set(r.rooms);
+      },
+      error: () => this.toast.error('Could not load rooms.'),
     });
   }
 
   createHouse() {
-    this.api.createHouse(this.newHouseName.trim()).subscribe(() => {
-      this.newHouseName = '';
-      this.toast.success('House created.');
-      this.refresh();
+    const name = this.newHouseName.trim();
+    if (!name || this.saving()) return;
+    this.saving.set(true);
+    this.api.createHouse(name).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.newHouseName = '';
+        this.toast.success('House created.');
+        this.refresh();
+      },
+      error: e => {
+        this.saving.set(false);
+        this.toast.error(extractHttpError(e, 'Could not create house.'));
+      },
     });
   }
 
@@ -62,7 +77,10 @@ export class RoomsComponent {
     this.selectedRoom.set(r);
     this.selectedFurniture.set(null);
     this.containers.set([]);
-    this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+    this.api.listFurniture(r.id).subscribe({
+      next: f => this.furniture.set(f),
+      error: () => this.toast.error('Could not load furniture.'),
+    });
   }
 
   async deleteRoom() {
@@ -75,25 +93,37 @@ export class RoomsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteRoom(r.id).subscribe(() => {
-      this.toast.success('Room deleted.');
-      this.selectedRoom.set(null);
-      this.refresh();
+    this.api.deleteRoom(r.id).subscribe({
+      next: () => {
+        this.toast.success('Room deleted.');
+        this.selectedRoom.set(null);
+        this.refresh();
+      },
+      error: e => this.toast.error(extractHttpError(e, 'Could not delete room.')),
     });
   }
 
   createRoom() {
-    if (!this.house()) return;
+    const name = this.newRoomName.trim();
+    if (!this.house() || !name || this.saving()) return;
+    this.saving.set(true);
     const placement = this.suggestRoomPlacement();
     this.api.createRoom(this.house()!.id, {
-      name: this.newRoomName.trim(),
+      name,
       color: this.newRoomColor,
       ...placement,
       height: 2.6,
-    }).subscribe(() => {
-      this.newRoomName = '';
-      this.toast.success('Room created.');
-      this.api.listRooms(this.house()!.id).subscribe(r => this.rooms.set(r));
+    }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.newRoomName = '';
+        this.toast.success('Room created.');
+        this.api.listRooms(this.house()!.id).subscribe(r => this.rooms.set(r));
+      },
+      error: e => {
+        this.saving.set(false);
+        this.toast.error(extractHttpError(e, 'Could not create room.'));
+      },
     });
   }
 
@@ -107,7 +137,10 @@ export class RoomsComponent {
   selectFurniture(f: Furniture) {
     this.selectedFurniture.set(f);
     this.renamingFurniture.set(false);
-    this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+    this.api.listContainers(f.id).subscribe({
+      next: c => this.containers.set(c),
+      error: () => this.toast.error('Could not load containers.'),
+    });
   }
 
   async deleteFurniture(id: number, event: Event) {
@@ -118,14 +151,17 @@ export class RoomsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteFurniture(id).subscribe(() => {
-      this.toast.success('Furniture deleted.');
-      if (this.selectedFurniture()?.id === id) {
-        this.selectedFurniture.set(null);
-        this.containers.set([]);
-      }
-      const r = this.selectedRoom();
-      if (r) this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+    this.api.deleteFurniture(id).subscribe({
+      next: () => {
+        this.toast.success('Furniture deleted.');
+        if (this.selectedFurniture()?.id === id) {
+          this.selectedFurniture.set(null);
+          this.containers.set([]);
+        }
+        const r = this.selectedRoom();
+        if (r) this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+      },
+      error: e => this.toast.error(extractHttpError(e, 'Could not delete furniture.')),
     });
   }
 
@@ -136,40 +172,67 @@ export class RoomsComponent {
 
   saveRename() {
     const f = this.selectedFurniture();
-    if (!f || !this.editFurnitureName.trim()) return;
-    this.api.updateFurniture(f.id, { ...f, name: this.editFurnitureName.trim() }).subscribe(updated => {
-      this.renamingFurniture.set(false);
-      this.toast.success('Furniture renamed.');
-      const r = this.selectedRoom();
-      if (r) this.api.listFurniture(r.id).subscribe(list => {
-        this.furniture.set(list);
-        this.selectedFurniture.set(list.find(x => x.id === updated.id) ?? null);
-      });
+    const name = this.editFurnitureName.trim();
+    if (!f || !name || this.saving()) return;
+    this.saving.set(true);
+    this.api.updateFurniture(f.id, { ...f, name }).subscribe({
+      next: updated => {
+        this.saving.set(false);
+        this.renamingFurniture.set(false);
+        this.toast.success('Furniture renamed.');
+        const r = this.selectedRoom();
+        if (r) this.api.listFurniture(r.id).subscribe(list => {
+          this.furniture.set(list);
+          this.selectedFurniture.set(list.find(x => x.id === updated.id) ?? null);
+        });
+      },
+      error: e => {
+        this.saving.set(false);
+        this.toast.error(extractHttpError(e, 'Could not rename furniture.'));
+      },
     });
   }
 
   addFurniture() {
     const r = this.selectedRoom();
-    if (!r) return;
+    const name = this.newFurniture.name.trim();
+    if (!r || !name || this.saving()) return;
+    this.saving.set(true);
     this.api.createFurniture(r.id, {
-      name: this.newFurniture.name.trim(),
+      name,
       kind: this.newFurniture.kind,
       x: r.width / 2 - 0.4, y: 0, z: r.depth / 2 - 0.25,
       width: 0.8, depth: 0.5, height: 1.2, rotationY: 0,
-    }).subscribe(() => {
-      this.newFurniture.name = '';
-      this.toast.success('Furniture added.');
-      this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+    }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.newFurniture.name = '';
+        this.toast.success('Furniture added.');
+        this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+      },
+      error: e => {
+        this.saving.set(false);
+        this.toast.error(extractHttpError(e, 'Could not add furniture.'));
+      },
     });
   }
 
   addContainer() {
     const f = this.selectedFurniture();
-    if (!f) return;
-    this.api.createContainer(f.id, this.newContainerName.trim()).subscribe(() => {
-      this.newContainerName = '';
-      this.toast.success('Container added.');
-      this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+    const name = this.newContainerName.trim();
+    if (!f || !name || this.saving()) return;
+    this.saving.set(true);
+    this.api.createContainer(f.id, name).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.newContainerName = '';
+        this.toast.success('Container added.');
+        this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+      },
+      error: e => {
+        this.saving.set(false);
+        this.toast.error(extractHttpError(e, 'Could not add container.'));
+      },
     });
   }
 
@@ -180,10 +243,13 @@ export class RoomsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteContainer(id).subscribe(() => {
-      this.toast.success('Container deleted.');
-      const f = this.selectedFurniture();
-      if (f) this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+    this.api.deleteContainer(id).subscribe({
+      next: () => {
+        this.toast.success('Container deleted.');
+        const f = this.selectedFurniture();
+        if (f) this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+      },
+      error: e => this.toast.error(extractHttpError(e, 'Could not delete container.')),
     });
   }
 }

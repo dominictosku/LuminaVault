@@ -1,17 +1,17 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Event as RouterEvent, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { AuthService } from '../core/auth.service';
 import { NotificationCenterService } from '../shared/notifications/notification-center.service';
-import { ToastOutletComponent } from '../shared/toast/toast.component';
 
 type NavItem = { path: string; icon: string; label: string; badge?: string };
 type NavGroup = { id: string; label: string; icon: string; items: NavItem[] };
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ToastOutletComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen flex flex-col lg:flex-row">
       <!-- Mobile top bar: hamburger + branding. Hidden on lg+ where the sidebar is always visible. -->
@@ -119,7 +119,6 @@ type NavGroup = { id: string; label: string; icon: string; items: NavItem[] };
         </div>
       </main>
     </div>
-    <app-toast-outlet />
   `,
 })
 export class ShellComponent {

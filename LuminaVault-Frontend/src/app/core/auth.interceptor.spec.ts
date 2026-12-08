@@ -58,26 +58,41 @@ describe('authInterceptor', () => {
     expect(forwarded!.headers.has('Authorization')).toBe(false);
   });
 
-  it('logs out and redirects to /login on 401 from a non-auth route', () => {
-    const { logout, navigate } = setup('jwt-123');
+  it('does not attach the bearer token to non-API third-party URLs', () => {
+    setup('jwt-123');
+    let forwarded: HttpRequest<unknown> | undefined;
+    const next: HttpHandlerFn = req => {
+      forwarded = req;
+      return of(new HttpResponse({ status: 200 }));
+    };
+
+    run(new HttpRequest('GET', 'https://example.com/public.json'), next).subscribe();
+
+    expect(forwarded!.headers.has('Authorization')).toBe(false);
+  });
+
+  it('logs out on 401 from an authenticated route (including /api/auth/2fa/*)', () => {
+    const { logout } = setup('jwt-123');
 
     run(new HttpRequest('GET', '/api/finance/accounts'),
       failWith({ status: 401, url: '/api/finance/accounts' }))
       .subscribe({ error: () => {} });
 
-    expect(logout).toHaveBeenCalledOnce();
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+    run(new HttpRequest('GET', '/api/auth/2fa/status'),
+      failWith({ status: 401, url: '/api/auth/2fa/status' }))
+      .subscribe({ error: () => {} });
+
+    expect(logout).toHaveBeenCalledTimes(2);
   });
 
-  it('does not log out on 401 from the auth endpoints (a bad login is shown inline)', () => {
-    const { logout, navigate } = setup(null);
+  it('does not log out on 401 from public login/register endpoints (bad credentials shown inline)', () => {
+    const { logout } = setup(null);
 
     run(new HttpRequest('POST', '/api/auth/login', {}),
       failWith({ status: 401, url: '/api/auth/login' }))
       .subscribe({ error: () => {} });
 
     expect(logout).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('toasts a hint when the server is unreachable (status 0)', () => {

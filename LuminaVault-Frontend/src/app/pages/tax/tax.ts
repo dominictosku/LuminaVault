@@ -1,13 +1,16 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TaxApi } from '../../core/data-access/tax-api';
+import { downloadBlob, extractBlobHttpError } from '../../core/file-download';
+import { extractHttpError } from '../../core/format';
 import { TaxExport } from '../../core/models';
 
 @Component({
   selector: 'app-tax',
   imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './tax.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaxComponent {
   private api = inject(TaxApi);
@@ -47,7 +50,7 @@ export class TaxComponent {
     this.error.set(null);
     this.api.taxExport(this.year()).subscribe({
       next: b => { this.bundle.set(b); this.loading.set(false); },
-      error: e => { this.loading.set(false); this.error.set(e?.error?.error ?? 'Failed to load tax bundle.'); },
+      error: e => { this.loading.set(false); this.error.set(extractHttpError(e, 'Failed to load tax bundle.')); },
     });
   }
 
@@ -56,14 +59,12 @@ export class TaxComponent {
     this.api.taxExportOds(this.year()).subscribe({
       next: blob => {
         this.downloading.set(false);
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `LuminaVault-tax-${this.year()}.ods`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, `LuminaVault-tax-${this.year()}.ods`);
       },
-      error: e => { this.downloading.set(false); this.error.set(e?.error?.error ?? 'Download failed.'); },
+      error: async e => {
+        this.downloading.set(false);
+        this.error.set(await extractBlobHttpError(e, 'Download failed.'));
+      },
     });
   }
 

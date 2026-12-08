@@ -1,10 +1,12 @@
 import { CurrencyPipe, DatePipe, NgClass } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AccountsApi } from '../../core/data-access/accounts-api';
 import { ForecastApi } from '../../core/data-access/forecast-api';
+import { extractHttpError, formatMoney } from '../../core/format';
 import { CashFlowForecast, FinanceAccount, ForecastEvent } from '../../core/models';
+import { buildSvgAreaPaths, computeChartBounds } from '../../shared/charts/svg-line-chart';
 
 const CHART_WIDTH = 1000;
 const CHART_HEIGHT = 240;
@@ -15,6 +17,7 @@ const PAD_Y = 16;
   selector: 'app-forecast',
   imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, NgClass],
   templateUrl: './forecast.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ForecastComponent {
   private api = inject(ForecastApi);
@@ -39,16 +42,8 @@ export class ForecastComponent {
   readonly chartWidth = CHART_WIDTH;
   readonly chartHeight = CHART_HEIGHT;
 
-  bounds = computed(() => {
-    const points = this.forecast()?.daily ?? [];
-    if (points.length === 0) return { min: 0, max: 1 };
-    const values = points.map(p => p.balance);
-    const min = Math.min(...values, 0);
-    const max = Math.max(...values, 0);
-    if (min === max) return { min: min - 1, max: max + 1 };
-    const pad = (max - min) * 0.08;
-    return { min: min - pad, max: max + pad };
-  });
+  bounds = computed(() =>
+    computeChartBounds((this.forecast()?.daily ?? []).map(p => p.balance), true));
 
   zeroLineY = computed(() => {
     const { min, max } = this.bounds();
@@ -58,15 +53,28 @@ export class ForecastComponent {
     return PAD_Y + spanY - ((0 - min) / range) * spanY;
   });
 
-  linePath = computed(() => this.buildPath(false));
-  areaPath = computed(() => this.buildPath(true));
+  private paths = computed(() =>
+    buildSvgAreaPaths(
+      (this.forecast()?.daily ?? []).map(p => p.balance),
+      this.bounds(),
+      CHART_WIDTH,
+      CHART_HEIGHT,
+      PAD_X,
+      PAD_Y,
+    ));
+
+  linePath = computed(() => this.paths().linePath);
+  areaPath = computed(() => this.paths().areaPath);
 
   upcomingEvents = computed<ForecastEvent[]>(() => (this.forecast()?.events ?? []).slice(0, 50));
 
   hasNegativeProjection = computed(() => (this.forecast()?.lowestBalance ?? 0) < 0);
 
   constructor() {
-    this.accountsApi.listFinanceAccounts().subscribe({ next: a => this.accounts.set(a) });
+    this.accountsApi.listFinanceAccounts().subscribe({
+      next: a => this.accounts.set(a),
+      error: () => {},
+    });
     this.fetch();
   }
 
@@ -80,7 +88,7 @@ export class ForecastComponent {
         this.loading.set(false);
       },
       error: e => {
-        this.error.set(e?.error?.error ?? 'Could not load forecast.');
+        this.error.set(extractHttpError(e, 'Could not load forecast.'));
         this.loading.set(false);
       },
     });
@@ -97,9 +105,7 @@ export class ForecastComponent {
   }
 
   money(value: number | null | undefined) {
-    const currency = this.forecast()?.baseCurrency ?? 'CHF';
-    if (value == null) return new Intl.NumberFormat('de-CH', { style: 'currency', currency }).format(0);
-    return new Intl.NumberFormat('de-CH', { style: 'currency', currency }).format(value);
+    return formatMoney(value, this.forecast()?.baseCurrency ?? 'CHF');
   }
 
   eventToneClass(amount: number): Record<string, boolean> {
@@ -116,26 +122,5 @@ export class ForecastComponent {
       case 'Pending': return 'bg-sky-500/15 text-sky-200 border-sky-500/30';
       case 'Transfer': return 'bg-violet-500/15 text-violet-200 border-violet-500/30';
     }
-  }
-
-  private buildPath(closeForArea: boolean): string {
-    const points = this.forecast()?.daily ?? [];
-    if (points.length === 0) return '';
-    const { min, max } = this.bounds();
-    const spanX = CHART_WIDTH - PAD_X * 2;
-    const spanY = CHART_HEIGHT - PAD_Y * 2;
-    const range = max - min || 1;
-    const n = points.length;
-    const xs = points.map((_, i) => PAD_X + (n === 1 ? spanX / 2 : (i / (n - 1)) * spanX));
-    const ys = points.map(p => PAD_Y + spanY - ((p.balance - min) / range) * spanY);
-    const segments = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${ys[i].toFixed(1)}`);
-    if (!closeForArea) return segments.join(' ');
-    const baselineY = PAD_Y + spanY;
-    return [
-      ...segments,
-      `L ${xs[xs.length - 1].toFixed(1)} ${baselineY.toFixed(1)}`,
-      `L ${xs[0].toFixed(1)} ${baselineY.toFixed(1)}`,
-      'Z',
-    ].join(' ');
   }
 }

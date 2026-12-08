@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
+import { extractHttpError } from '../../core/format';
 import { ConfirmDialogOptions, ConfirmDialogService } from '../confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../toast/toast.service';
 
@@ -82,7 +83,7 @@ export class CrudFormController<TInput, TEntity> {
       },
       error: e => {
         this.saving.set(false);
-        this.error.set(this.extractError(e) ?? this.config.saveErrorFallback ?? 'Save failed.');
+        this.error.set(extractHttpError(e, this.config.saveErrorFallback ?? 'Save failed.'));
       },
     });
   }
@@ -92,22 +93,22 @@ export class CrudFormController<TInput, TEntity> {
     if (id == null) return;
     const confirmed = await this.confirmDialog.confirm(confirm);
     if (!confirmed) return;
-    this.config.delete(id).subscribe(() => {
-      this.cancel();
-      if (this.config.toastSubject) {
-        this.toast.success(`${this.config.toastSubject} deleted.`);
-      }
-      this.config.onRemoved?.();
+    this.saving.set(true);
+    this.error.set(null);
+    this.config.delete(id).subscribe({
+      next: () => {
+        this.cancel();
+        if (this.config.toastSubject) {
+          this.toast.success(`${this.config.toastSubject} deleted.`);
+        }
+        this.config.onRemoved?.();
+      },
+      error: e => {
+        this.saving.set(false);
+        const msg = extractHttpError(e, 'Delete failed.');
+        this.error.set(msg);
+        this.toast.error(msg);
+      },
     });
-  }
-
-  private extractError(e: unknown): string | null {
-    if (e && typeof e === 'object' && 'error' in e) {
-      const err = (e as { error: unknown }).error;
-      if (err && typeof err === 'object' && 'error' in err && typeof (err as { error: unknown }).error === 'string') {
-        return (err as { error: string }).error;
-      }
-    }
-    return null;
   }
 }

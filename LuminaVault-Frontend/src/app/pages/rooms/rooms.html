@@ -65,6 +65,9 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
               @for (f of furniture(); track f.id) {
                 <div (click)="selectFurniture(f)"
+                     (keydown.enter)="selectFurniture(f)"
+                     (keydown.space)="$event.preventDefault(); selectFurniture(f)"
+                     role="button" tabindex="0"
                      [class.border-violet-400\\/40]="selectedFurniture()?.id === f.id"
                      [class.bg-violet-500\\/10]="selectedFurniture()?.id === f.id"
                      class="text-left px-3 py-2.5 rounded-lg border border-white/10 hover:bg-white/5 transition cursor-pointer flex items-center gap-2">

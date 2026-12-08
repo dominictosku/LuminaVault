@@ -6,15 +6,16 @@ import { AuthService } from './auth.service';
 
 describe('authGuard', () => {
   function setup(isAuthenticated: boolean) {
-    const navigate = vi.fn();
+    const loginTree = { toString: () => '/login' };
+    const createUrlTree = vi.fn().mockReturnValue(loginTree);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { isAuthenticated: () => isAuthenticated } },
-        { provide: Router, useValue: { navigate } },
+        { provide: Router, useValue: { createUrlTree } },
       ],
     });
-    return { navigate };
+    return { createUrlTree, loginTree };
   }
 
   const run = () =>
@@ -22,14 +23,14 @@ describe('authGuard', () => {
       (authGuard as CanActivateFn)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
 
   it('allows navigation when authenticated', () => {
-    const { navigate } = setup(true);
+    const { createUrlTree } = setup(true);
     expect(run()).toBe(true);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(createUrlTree).not.toHaveBeenCalled();
   });
 
-  it('blocks and redirects to /login when not authenticated', () => {
-    const { navigate } = setup(false);
-    expect(run()).toBe(false);
-    expect(navigate).toHaveBeenCalledWith(['/login']);
+  it('blocks and redirects to /login via UrlTree when not authenticated', () => {
+    const { createUrlTree, loginTree } = setup(false);
+    expect(run()).toBe(loginTree);
+    expect(createUrlTree).toHaveBeenCalledWith(['/login']);
   });
 });

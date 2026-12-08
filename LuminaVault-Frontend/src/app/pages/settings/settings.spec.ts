@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { SERVER_URL_STORAGE_KEY } from '../../core/api-base';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SERVER_URL_STORAGE_KEY, setConfiguredServerUrl } from '../../core/api-base';
 import { AuthService } from '../../core/auth.service';
 import { AuthApi } from '../../core/data-access/auth-api';
 import { SettingsApi } from '../../core/data-access/settings-api';
@@ -69,6 +69,15 @@ describe('SettingsComponent - Server Connection & Notifications', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    setConfiguredServerUrl('');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ hasUser: true }), { status: 200 })),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('switches to connection tab and shows correct title', () => {
@@ -79,12 +88,13 @@ describe('SettingsComponent - Server Connection & Notifications', () => {
     expect(component.title()).toBe('Server & Sync Connection');
   });
 
-  it('saves server URL to localStorage and displays success toast', () => {
+  it('saves server URL to localStorage, updates reactive displayServerUrl, and displays success toast', () => {
     const component = create();
     component.serverUrlInput.set('https://nas.internal:5256');
     component.saveServer();
 
     expect(localStorage.getItem(SERVER_URL_STORAGE_KEY)).toBe('https://nas.internal:5256');
+    expect(component.displayServerUrl()).toBe('https://nas.internal:5256');
     expect(toastSuccess).toHaveBeenCalledWith('Server connection URL updated.');
   });
 

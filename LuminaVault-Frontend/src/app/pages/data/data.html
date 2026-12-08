@@ -132,7 +132,7 @@
             <span class="label">{{ field }}</span>
             <select class="select" [(ngModel)]="csvColumns[field]">
               <option value="">Do not import</option>
-              @for (header of csvPreview()!.headers; track header) {
+              @for (header of csvPreview()!.headers; track $index) {
                 <option [ngValue]="header">{{ header }}</option>
               }
             </select>
@@ -145,7 +145,7 @@
           <table class="w-full text-sm">
             <thead class="text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                @for (header of csvPreview()!.headers; track header) {
+                @for (header of csvPreview()!.headers; track $index) {
                   <th class="text-left px-3 py-2">{{ header }}</th>
                 }
               </tr>
@@ -209,7 +209,7 @@
                   <span class="label">{{ field }}</span>
                   <select class="select" [(ngModel)]="columns[field]">
                     <option value="">Do not import</option>
-                    @for (header of sheet.headers; track header) {
+                    @for (header of sheet.headers; track $index) {
                       <option [ngValue]="header">{{ header }}</option>
                     }
                   </select>
@@ -222,7 +222,7 @@
                 <table class="w-full text-sm">
                   <thead class="text-xs uppercase tracking-wide text-slate-500">
                     <tr>
-                      @for (header of sheet.headers; track header) {
+                      @for (header of sheet.headers; track $index) {
                         <th class="text-left px-3 py-2">{{ header }}</th>
                       }
                     </tr>
@@ -294,7 +294,7 @@
         <div class="mt-4">
           <div class="text-sm text-slate-300 mb-2">Warnings</div>
           <ul class="text-sm text-amber-200/90 space-y-1">
-            @for (warning of result()!.warnings; track warning) {
+            @for (warning of result()!.warnings; track $index) {
               <li>{{ warning }}</li>
             }
           </ul>
@@ -330,7 +330,7 @@
         <div class="mt-4">
           <div class="text-sm text-slate-300 mb-2">Warnings</div>
           <ul class="text-sm text-amber-200/90 space-y-1">
-            @for (warning of csvResult()!.warnings; track warning) {
+            @for (warning of csvResult()!.warnings; track $index) {
               <li>{{ warning }}</li>
             }
           </ul>

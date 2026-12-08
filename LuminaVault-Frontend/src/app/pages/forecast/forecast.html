@@ -121,7 +121,7 @@
         </div>
       } @else {
         <div class="divide-y divide-slate-800">
-          @for (e of upcomingEvents(); track e.date + e.description) {
+          @for (e of upcomingEvents(); track $index) {
             <div class="py-2.5 flex items-center gap-3">
               <div class="text-xs text-slate-400 w-24 shrink-0">{{ e.date | date:'EEE MMM d' }}</div>
               <span class="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border shrink-0"

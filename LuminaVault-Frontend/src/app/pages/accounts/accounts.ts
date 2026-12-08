@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccountsApi } from '../../core/data-access/accounts-api';
 import { BalanceSnapshotsApi } from '../../core/data-access/balance-snapshots-api';
@@ -19,8 +19,8 @@ import { ToastService } from '../../shared/toast/toast.service';
   selector: 'app-accounts',
   imports: [FormsModule, CurrencyPipe, DatePipe],
   templateUrl: './accounts.html',
-  styleUrl: './accounts.scss',
   providers: [CrudFormController],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountsComponent {
   private accountsApi = inject(AccountsApi);
@@ -70,7 +70,10 @@ export class AccountsComponent {
   }
 
   fetchSnapshots() {
-    this.snapshotsApi.listBalanceSnapshots(this.editingId() ?? undefined).subscribe(s => this.snapshots.set(s));
+    this.snapshotsApi.listBalanceSnapshots(this.editingId() ?? undefined).subscribe({
+      next: s => this.snapshots.set(s),
+      error: () => this.snapshots.set([]),
+    });
   }
 
   newAccount() {
@@ -150,9 +153,12 @@ export class AccountsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.snapshotsApi.deleteBalanceSnapshot(snapshot.id).subscribe(() => {
-      this.toast.success('Snapshot deleted.');
-      this.fetch();
+    this.snapshotsApi.deleteBalanceSnapshot(snapshot.id).subscribe({
+      next: () => {
+        this.toast.success('Snapshot deleted.');
+        this.fetch();
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not delete snapshot.'),
     });
   }
 

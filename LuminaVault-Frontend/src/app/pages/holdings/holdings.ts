@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { AccountsApi } from '../../core/data-access/accounts-api';
@@ -20,6 +20,7 @@ import { ToastService } from '../../shared/toast/toast.service';
   selector: 'app-holdings',
   imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './holdings.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HoldingsComponent {
   private api = inject(HoldingsApi);
@@ -159,11 +160,14 @@ export class HoldingsComponent {
       confirmText: 'Delete',
     });
     if (!confirmed) return;
-    this.api.deleteHolding(holding.id).subscribe(() => {
-      this.toast.success('Holding removed.');
-      this.holdings.update(list => list.filter(h => h.id !== holding.id));
-      this.refreshAnalytics();
-      if (this.editingId() === holding.id) this.cancelEdit();
+    this.api.deleteHolding(holding.id).subscribe({
+      next: () => {
+        this.toast.success('Holding removed.');
+        this.holdings.update(list => list.filter(h => h.id !== holding.id));
+        this.refreshAnalytics();
+        if (this.editingId() === holding.id) this.cancelEdit();
+      },
+      error: e => this.toast.error(e?.error?.error ?? 'Could not remove holding.'),
     });
   }
 
@@ -187,6 +191,9 @@ export class HoldingsComponent {
   }
 
   private refreshAnalytics() {
-    this.api.holdingAnalytics().subscribe(analytics => this.analytics.set(analytics));
+    this.api.holdingAnalytics().subscribe({
+      next: analytics => this.analytics.set(analytics),
+      error: () => {},
+    });
   }
 }
