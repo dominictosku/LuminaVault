@@ -14,11 +14,11 @@ internal static class AccountEndpoints
     {
         var accounts = app.MapGroup("/api/finance/accounts").RequireAuthorization().WithTags("Finance");
 
-        accounts.MapGet("/", async (AppDbContext db, bool includeArchived = false) =>
+        accounts.MapGet("/", async (AppDbContext db, bool includeArchived = false, CancellationToken ct = default) =>
         {
-            var query = db.FinanceAccounts.AsQueryable();
+            var query = db.FinanceAccounts.AsNoTracking().AsQueryable();
             if (!includeArchived) query = query.Where(a => !a.IsArchived);
-            var result = await query.OrderBy(a => a.IsArchived).ThenBy(a => a.Name).ToListAsync();
+            var result = await query.OrderBy(a => a.IsArchived).ThenBy(a => a.Name).ToListAsync(ct);
             return Results.Ok(result.Select(MapAccount));
         });
 
@@ -38,6 +38,8 @@ internal static class AccountEndpoints
 
         accounts.MapPut("/{id:int}", async (int id, [FromBody] FinanceAccountInput input, AppDbContext db) =>
         {
+            if (Validate.Required(input.Name, "Account name") is { } failure)
+                return failure;
             var account = await db.FinanceAccounts.FindAsync(id);
             if (account is null) return Results.NotFound();
             ApplyAccount(account, input);

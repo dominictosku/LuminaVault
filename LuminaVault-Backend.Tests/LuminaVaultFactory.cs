@@ -1,22 +1,22 @@
-using LuminaVault.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Data.Sqlite;
 
 namespace LuminaVault.Tests;
 
-/// One factory per test class — gives each test its own SQLite file under
-/// the system temp dir, so tests don't share state. Disposed = file deleted.
+/// One factory per test class — gives each test its own isolated data directory
+/// (SQLite DB, uploads, logs, backups) under the system temp dir, with the same
+/// SQLite PRAGMAs (foreign_keys=ON, WAL) as production. Disposed = directory deleted.
 public class LuminaVaultFactory : WebApplicationFactory<Program>
 {
     private readonly string _environment;
     private readonly Dictionary<string, string?> _configuration;
 
-    public readonly string DbPath = Path.Combine(
+    public readonly string DataDirectory = Path.Combine(
         Path.GetTempPath(),
-        $"luminavault-test-{Guid.NewGuid():N}.db");
+        $"luminavault-test-{Guid.NewGuid():N}");
+
+    public string DbPath => Path.Combine(DataDirectory, "luminavault.db");
 
     // Shared-fixture test classes log in once per test, which would otherwise trip the
     // production login throttle. Raise it for the default factory; RateLimitTests opts back
@@ -38,27 +38,30 @@ public class LuminaVaultFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
+        // Point StorageBootstrap at this factory's temp directory so DB, uploads, logs,
+        // and backups are isolated and production AddLuminaVaultPersistence (with
+        // SqlitePragmaInterceptor) is used unchanged.
+        builder.UseSetting("Storage:DataDir", DataDirectory);
         // UseSetting writes host configuration, which is visible to `builder.Configuration`
         // reads at service-registration time in Program.cs. ConfigureAppConfiguration is
         // layered in too late for options consumed during DI setup (e.g. rate-limit policies).
         foreach (var (key, value) in _configuration)
             builder.UseSetting(key, value);
-        builder.ConfigureServices(services =>
-        {
-            var existing = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
-            if (existing is not null) services.Remove(existing);
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite($"Data Source={DbPath}"));
-        });
     }
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
         if (!disposing) return;
-        foreach (var suffix in new[] { "", "-shm", "-wal" })
+        SqliteConnection.ClearAllPools();
+        try
         {
-            var path = DbPath + suffix;
-            try { if (File.Exists(path)) File.Delete(path); } catch { /* best-effort cleanup */ }
+            if (Directory.Exists(DataDirectory))
+                Directory.Delete(DataDirectory, recursive: true);
+        }
+        catch
+        {
+            // best-effort cleanup
         }
     }
 }

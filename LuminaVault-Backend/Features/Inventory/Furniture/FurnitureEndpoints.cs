@@ -1,5 +1,6 @@
 using LuminaVault.Data;
 using LuminaVault.Domain;
+using LuminaVault.Validation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,20 +22,21 @@ public static class FurnitureEndpoints
     {
         var rooms = app.MapGroup("/api/rooms").RequireAuthorization().WithTags("Furniture");
 
-        rooms.MapGet("/{roomId:int}/furniture", async (int roomId, AppDbContext db) =>
-            await db.Furniture.Where(f => f.RoomId == roomId)
+        rooms.MapGet("/{roomId:int}/furniture", async (int roomId, AppDbContext db, CancellationToken ct) =>
+            await db.Furniture.AsNoTracking().Where(f => f.RoomId == roomId)
                 .Select(f => new FurnitureDto(f.Id, f.RoomId, f.Name, f.Kind,
                     f.X, f.Y, f.Z, f.Width, f.Depth, f.Height, f.RotationY,
                     f.Items.Count, f.Containers.Count))
-                .ToListAsync());
+                .ToListAsync(ct));
 
         rooms.MapPost("/{roomId:int}/furniture", async (int roomId, [FromBody] FurnitureInput input, AppDbContext db) =>
         {
+            if (ValidateFurniture(input) is { } failure) return failure;
             if (!await db.Rooms.AnyAsync(r => r.Id == roomId)) return Results.NotFound();
             var f = new Furniture
             {
                 RoomId = roomId,
-                Name = input.Name, Kind = input.Kind,
+                Name = input.Name.Trim(), Kind = input.Kind,
                 X = input.X, Y = input.Y, Z = input.Z,
                 Width = input.Width, Depth = input.Depth, Height = input.Height,
                 RotationY = input.RotationY
@@ -50,9 +52,10 @@ public static class FurnitureEndpoints
 
         fg.MapPut("/{id:int}", async (int id, [FromBody] FurnitureInput input, AppDbContext db) =>
         {
+            if (ValidateFurniture(input) is { } failure) return failure;
             var f = await db.Furniture.FindAsync(id);
             if (f is null) return Results.NotFound();
-            f.Name = input.Name; f.Kind = input.Kind;
+            f.Name = input.Name.Trim(); f.Kind = input.Kind;
             f.X = input.X; f.Y = input.Y; f.Z = input.Z;
             f.Width = input.Width; f.Depth = input.Depth; f.Height = input.Height;
             f.RotationY = input.RotationY;
@@ -73,15 +76,16 @@ public static class FurnitureEndpoints
         });
 
         // Containers nested
-        fg.MapGet("/{furnitureId:int}/containers", async (int furnitureId, AppDbContext db) =>
-            await db.Containers.Where(c => c.FurnitureId == furnitureId)
+        fg.MapGet("/{furnitureId:int}/containers", async (int furnitureId, AppDbContext db, CancellationToken ct) =>
+            await db.Containers.AsNoTracking().Where(c => c.FurnitureId == furnitureId)
                 .Select(c => new ContainerDto(c.Id, c.FurnitureId, c.Name, c.Description, c.Items.Count))
-                .ToListAsync());
+                .ToListAsync(ct));
 
         fg.MapPost("/{furnitureId:int}/containers", async (int furnitureId, [FromBody] ContainerInput input, AppDbContext db) =>
         {
+            if (Validate.Required(input.Name, "Container name") is { } failure) return failure;
             if (!await db.Furniture.AnyAsync(f => f.Id == furnitureId)) return Results.NotFound();
-            var c = new Container { FurnitureId = furnitureId, Name = input.Name, Description = input.Description };
+            var c = new Container { FurnitureId = furnitureId, Name = input.Name.Trim(), Description = input.Description };
             db.Containers.Add(c);
             await db.SaveChangesAsync();
             return Results.Created($"/api/containers/{c.Id}",
@@ -92,9 +96,10 @@ public static class FurnitureEndpoints
 
         cg.MapPut("/{id:int}", async (int id, [FromBody] ContainerInput input, AppDbContext db) =>
         {
+            if (Validate.Required(input.Name, "Container name") is { } failure) return failure;
             var c = await db.Containers.FindAsync(id);
             if (c is null) return Results.NotFound();
-            c.Name = input.Name; c.Description = input.Description;
+            c.Name = input.Name.Trim(); c.Description = input.Description;
             await db.SaveChangesAsync();
             return Results.Ok(new ContainerDto(c.Id, c.FurnitureId, c.Name, c.Description,
                 await db.Items.CountAsync(i => i.ContainerId == c.Id)));
@@ -110,5 +115,17 @@ public static class FurnitureEndpoints
         });
 
         return app;
+    }
+
+    static IResult? ValidateFurniture(FurnitureInput input)
+    {
+        if (Validate.Required(input.Name, "Furniture name") is { } nameFailure) return nameFailure;
+        if (!double.IsFinite(input.X) || !double.IsFinite(input.Y) || !double.IsFinite(input.Z) ||
+            !double.IsFinite(input.Width) || !double.IsFinite(input.Depth) || !double.IsFinite(input.Height) ||
+            !double.IsFinite(input.RotationY))
+            return Problem.BadRequest("Furniture coordinates and dimensions must be finite numbers.");
+        if (input.Width <= 0 || input.Depth <= 0 || input.Height <= 0)
+            return Problem.BadRequest("Furniture width, depth, and height must be greater than zero.");
+        return null;
     }
 }

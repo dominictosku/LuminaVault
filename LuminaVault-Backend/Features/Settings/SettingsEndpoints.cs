@@ -229,7 +229,7 @@ public static class SettingsEndpoints
 
         group.MapPost($"/{urlSegment}", async ([FromBody] NamedCategoryInput input, AppDbContext db) =>
         {
-            var name = input.Name.Trim();
+            var name = (input.Name ?? "").Trim();
             if (string.IsNullOrWhiteSpace(name))
                 return Problem.BadRequest("Category name is required.");
             if (await dbSet(db).AnyAsync(c => c.Name.ToLower() == name.ToLower()))
@@ -250,7 +250,7 @@ public static class SettingsEndpoints
         {
             var category = await dbSet(db).FindAsync(id);
             if (category is null) return Results.NotFound();
-            var name = input.Name.Trim();
+            var name = (input.Name ?? "").Trim();
             if (string.IsNullOrWhiteSpace(name))
                 return Problem.BadRequest("Category name is required.");
             if (await dbSet(db).AnyAsync(c => c.Id != id && c.Name.ToLower() == name.ToLower()))

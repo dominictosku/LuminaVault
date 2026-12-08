@@ -23,6 +23,7 @@ public static class AuthServiceRegistration
 
         services.AddSingleton(jwtOptions);
         services.AddSingleton(setupOptions);
+        services.AddSingleton<SecurityStampCache>();
         services.AddSingleton<JwtService>();
         services.AddSingleton<TotpService>();
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
@@ -55,13 +56,25 @@ public static class AuthServiceRegistration
                             return;
                         }
 
-                        var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                        var currentStamp = await db.Users
-                            .Where(u => u.Id == id)
-                            .Select(u => u.SecurityStamp)
-                            .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+                        var cache = ctx.HttpContext.RequestServices.GetRequiredService<SecurityStampCache>();
+                        if (!cache.TryGet(id, out var currentStamp))
+                        {
+                            var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                            var dbStamp = await db.Users
+                                .AsNoTracking()
+                                .Where(u => u.Id == id)
+                                .Select(u => u.SecurityStamp)
+                                .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+                            if (dbStamp is null)
+                            {
+                                ctx.Fail("Token has been revoked.");
+                                return;
+                            }
+                            currentStamp = dbStamp;
+                            cache.Set(id, currentStamp);
+                        }
 
-                        if (currentStamp is null || !string.Equals(currentStamp, tokenStamp, StringComparison.Ordinal))
+                        if (!string.Equals(currentStamp, tokenStamp, StringComparison.Ordinal))
                             ctx.Fail("Token has been revoked.");
                     }
                 };

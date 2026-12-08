@@ -61,7 +61,7 @@ public static class TwoFactorEndpoints
             await db.SaveChangesAsync();
 
             return Results.Ok(new TwoFactorEnableResponse(plaintext.ToArray()));
-        });
+        }).RequireRateLimiting("login");
 
         // Disabling is a sensitive change, so it re-checks the password rather than relying on
         // the existing session alone.
@@ -79,7 +79,7 @@ public static class TwoFactorEndpoints
             await db.SaveChangesAsync();
 
             return Results.Ok(new TwoFactorStatusResponse(false, 0));
-        });
+        }).RequireRateLimiting("login");
 
         return app;
     }

@@ -19,7 +19,14 @@ public class JwtService
     public const string SecurityStampClaim = "sst";
 
     private readonly JwtOptions _opt;
-    public JwtService(JwtOptions opt) { _opt = opt; }
+    private readonly SigningCredentials _creds;
+
+    public JwtService(JwtOptions opt)
+    {
+        _opt = opt;
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_opt.Key));
+        _creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+    }
 
     public string Issue(User user)
     {
@@ -30,14 +37,12 @@ public class JwtService
             new Claim(SecurityStampClaim, user.SecurityStamp),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_opt.Key));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(
             issuer: _opt.Issuer,
             audience: _opt.Audience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(_opt.ExpiryHours),
-            signingCredentials: creds);
+            signingCredentials: _creds);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

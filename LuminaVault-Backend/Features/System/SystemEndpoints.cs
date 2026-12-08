@@ -12,20 +12,20 @@ public static class SystemEndpoints
             .RequireAuthorization();
 
         // Authenticated API healthcheck for operators.
-        app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
-            await CheckHealth(db, ct))
+        app.MapGet("/api/health", async (AppDbContext db, IHostEnvironment env, ILoggerFactory loggerFactory, CancellationToken ct) =>
+            await CheckHealth(db, env, loggerFactory, ct))
             .WithTags("Health")
             .RequireAuthorization();
 
         // Unauthenticated container-only healthcheck. The public nginx config does not proxy
         // /internal/*, and the endpoint refuses non-loopback callers even on the Docker network.
-        app.MapGet("/internal/health", async (HttpContext ctx, AppDbContext db, CancellationToken ct) =>
+        app.MapGet("/internal/health", async (HttpContext ctx, AppDbContext db, IHostEnvironment env, ILoggerFactory loggerFactory, CancellationToken ct) =>
         {
             var remoteIp = ctx.Connection.RemoteIpAddress;
             if (remoteIp is null || !IPAddress.IsLoopback(remoteIp))
                 return Results.NotFound();
 
-            return await CheckHealth(db, ct);
+            return await CheckHealth(db, env, loggerFactory, ct);
         })
         .WithTags("Health")
         .AllowAnonymous();
@@ -33,7 +33,11 @@ public static class SystemEndpoints
         return app;
     }
 
-    private static async Task<IResult> CheckHealth(AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> CheckHealth(
+        AppDbContext db,
+        IHostEnvironment env,
+        ILoggerFactory loggerFactory,
+        CancellationToken ct)
     {
         try
         {
@@ -42,8 +46,10 @@ public static class SystemEndpoints
         }
         catch (Exception ex)
         {
+            loggerFactory.CreateLogger("Health").LogError(ex, "Database health check failed.");
+            var message = env.IsDevelopment() ? ex.Message : "Database check failed.";
             return Results.Json(
-                new { status = "degraded", database = "error", message = ex.Message },
+                new { status = "degraded", database = "error", message },
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

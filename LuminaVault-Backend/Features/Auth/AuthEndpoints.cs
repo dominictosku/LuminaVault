@@ -39,6 +39,7 @@ public static class AuthEndpoints
             JwtService jwt,
             IPasswordHasher hasher,
             AuthSetupOptions setup,
+            SecurityStampCache stampCache,
             IHostEnvironment env) =>
         {
             if (await db.Users.AnyAsync())
@@ -59,7 +60,15 @@ public static class AuthEndpoints
                 PasswordHash = hasher.Hash(req.Password)
             };
             db.Users.Add(user);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                return Problem.Conflict("A user already exists. This is a single-user app.");
+            }
+            stampCache.Set(user.Id, user.SecurityStamp);
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
         }).AllowAnonymous().RequireRateLimiting("auth");
 
@@ -103,7 +112,8 @@ public static class AuthEndpoints
             [FromBody] ChangePasswordRequest req,
             AppDbContext db,
             JwtService jwt,
-            IPasswordHasher hasher) =>
+            IPasswordHasher hasher,
+            SecurityStampCache stampCache) =>
         {
             var username = ctx.User.Identity?.Name;
             if (string.IsNullOrWhiteSpace(username)) return Results.Unauthorized();
@@ -119,8 +129,27 @@ public static class AuthEndpoints
             user.PasswordHash = hasher.Hash(req.NewPassword);
             user.SecurityStamp = Guid.NewGuid().ToString("N");
             await db.SaveChangesAsync();
+            stampCache.Set(user.Id, user.SecurityStamp);
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRateLimiting("login");
+
+        g.MapPost("/revoke-sessions", async (
+            HttpContext ctx,
+            AppDbContext db,
+            JwtService jwt,
+            SecurityStampCache stampCache) =>
+        {
+            var username = ctx.User.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(username)) return Results.Unauthorized();
+
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+            if (user is null) return Results.Unauthorized();
+
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            await db.SaveChangesAsync();
+            stampCache.Set(user.Id, user.SecurityStamp);
+            return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
+        }).RequireAuthorization().RequireRateLimiting("auth");
 
         return app;
     }

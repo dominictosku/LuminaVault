@@ -26,7 +26,8 @@ public static class LuminaVaultHostingExtensions
 
     public static StoragePaths AddLuminaVaultStorage(this WebApplicationBuilder builder)
     {
-        var dataDirOverride = Environment.GetEnvironmentVariable("LUMINA_DATA_DIR");
+        var dataDirOverride = builder.Configuration["Storage:DataDir"]
+            ?? Environment.GetEnvironmentVariable("LUMINA_DATA_DIR");
         var storage = StorageBootstrap.Resolve(builder.Environment.ContentRootPath, dataDirOverride);
         builder.Services.AddSingleton(storage);
         builder.Services.AddSingleton<UploadStorage>();
@@ -74,7 +75,8 @@ public static class LuminaVaultHostingExtensions
             "https://tauri.localhost"
         };
 
-        var customOrigins = Environment.GetEnvironmentVariable("LUMINA_CORS_ORIGINS");
+        var customOrigins = configuration["Cors:AllowedOrigins"]
+            ?? Environment.GetEnvironmentVariable("LUMINA_CORS_ORIGINS");
         if (!string.IsNullOrWhiteSpace(customOrigins))
         {
             foreach (var origin in customOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -107,6 +109,17 @@ public static class LuminaVaultHostingExtensions
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            o.OnRejected = async (context, ct) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+                }
+                context.HttpContext.Response.ContentType = "application/json";
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new { error = "Too many requests. Please wait a moment and try again." }, ct);
+            };
             o.AddPolicy("price-refresh", httpContext =>
             {
                 var key = httpContext.User.Identity?.Name
@@ -269,6 +282,22 @@ public static class LuminaVaultHostingExtensions
                     var logger = ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("UnhandledException");
                     logger.LogError(ex, "Unhandled exception while processing {Method} {Path}",
                         ctx.Request.Method, ctx.Request.Path);
+                }
+
+                if (ex is BadHttpRequestException badReq)
+                {
+                    ctx.Response.StatusCode = badReq.StatusCode;
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.WriteAsJsonAsync(new { error = "Invalid request payload." });
+                    return;
+                }
+
+                if (ex is InvalidDataException invalidData)
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.WriteAsJsonAsync(new { error = invalidData.Message });
+                    return;
                 }
 
                 ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
