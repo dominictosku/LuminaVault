@@ -1,0 +1,85 @@
+site_name: LuminaVault docs
+site_description: Documentation for LuminaVault — self-hosted home inventory with a 3D planner and personal-finance suite.
+site_url: https://dominictosku.github.io/LuminaVault/
+repo_url: https://gitea.luminakeep.com/Dominic/LuminaVault
+repo_name: Dominic/LuminaVault
+edit_uri: _edit/main/docs/
+
+docs_dir: docs
+exclude_docs: |
+  screenshots/README.md
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: purple
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.action.edit
+    - search.suggest
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+nav:
+  - Home: index.md
+  - Features:
+      - Home Inventory & 3D Planner: inventory.md
+      - Personal Finance Suite: finance.md
+      - Notifications & Scanner: notifications.md
+  - Operations:
+      - Data Management & Backups: data-and-backups.md
+      - Security, Auth & Configuration: security-and-auth.md
+  - Platform:
+      - Architecture & Project Structure: architecture.md
+      - Desktop App (Tauri v2): desktop-app.md
+
+extra:
+  generator: false
+
+# To preview locally:
+#   python -m pip install -r requirements-docs.txt
+#   mkdocs serve
+# To build the static site:
+#   mkdocs build --strict
