@@ -21,6 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install ICU for .NET
+        run: |
+          if ! ldconfig -p | grep -q libicuuc; then
+            SUDO="$(command -v sudo || true)"
+            $SUDO apt-get update
+            $SUDO apt-get install -y --no-install-recommends libicu-dev
+          fi
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -70,6 +78,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install ICU for .NET
+        run: |
+          if ! ldconfig -p | grep -q libicuuc; then
+            SUDO="$(command -v sudo || true)"
+            $SUDO apt-get update
+            $SUDO apt-get install -y --no-install-recommends libicu-dev
+          fi
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
