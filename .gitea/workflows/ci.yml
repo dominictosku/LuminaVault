@@ -111,6 +111,10 @@ jobs:
   images:
     name: Build & Push Docker Images
     runs-on: ubuntu-latest
+    container:
+      image: docker.gitea.com/runner-images:ubuntu-latest
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
     timeout-minutes: 20
     needs:
       - backend
