@@ -1,0 +1,148 @@
+name: CI & Publish to Gitea Registry
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+env:
+  REGISTRY: gitea.luminakeep.com
+  REGISTRY_NAMESPACE: dominic
+
+jobs:
+  backend:
+    name: Backend (build + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj
+
+      - name: Build
+        run: dotnet build LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"
+
+  frontend:
+    name: Frontend (build + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: LuminaVault-Frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: LuminaVault-Frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint type-check
+        run: npx tsc --noEmit -p tsconfig.app.json
+
+      - name: Test
+        run: npm test -- --watch=false
+
+      - name: Build
+        run: npm run build -- --configuration production
+
+  licenses:
+    name: License notice consistency
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: LuminaVault-Frontend/package-lock.json
+
+      - name: Install locked frontend dependencies
+        run: npm ci --prefix LuminaVault-Frontend
+
+      - name: Restore backend dependencies
+        run: dotnet restore LuminaVault-Backend/LuminaVault-Backend.csproj
+
+      - name: Verify committed licenses and notices
+        run: python3 scripts/update-license-notices.py --check
+
+  images:
+    name: Build & Push Docker Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs:
+      - backend
+      - frontend
+      - licenses
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: |
+          SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+
+          docker build \
+            --file LuminaVault-Backend/Dockerfile \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-backend:sha-${SHORT_SHA}" \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-backend:latest" \
+            LuminaVault-Backend
+
+          docker build \
+            --file LuminaVault-Frontend/Dockerfile \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-web:sha-${SHORT_SHA}" \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-web:latest" \
+            LuminaVault-Frontend
+
+      - name: Push images to Gitea Registry
+        if: github.event_name != 'pull_request'
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REGISTRY_TOKEN}" ]; then
+            echo "Set the REGISTRY_TOKEN secret (Gitea PAT with write:package) in repo Actions settings." >&2
+            exit 1
+          fi
+          USER_NAME="${REGISTRY_USERNAME:-${REGISTRY_NAMESPACE}}"
+          printf '%s' "${REGISTRY_TOKEN}" | docker login "${REGISTRY}" -u "${USER_NAME}" --password-stdin
+          trap 'docker logout "${REGISTRY}" >/dev/null 2>&1 || true' EXIT
+
+          for img in luminavault-backend luminavault-web; do
+            FULL="${REGISTRY}/${REGISTRY_NAMESPACE}/${img}"
+            docker push "${FULL}:sha-${SHORT_SHA}"
+            docker push "${FULL}:latest"
+            if [ "${REF_TYPE}" = "tag" ] && [ -n "${REF_NAME}" ]; then
+              docker tag "${FULL}:sha-${SHORT_SHA}" "${FULL}:${REF_NAME}"
+              docker push "${FULL}:${REF_NAME}"
+            fi
+          done
