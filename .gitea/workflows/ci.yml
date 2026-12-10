@@ -73,13 +73,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # Playwright's webServer launches the backend via `dotnet run`, which
+      # fail-fasts without ICU on minimal runner images.
+      - name: Install ICU for .NET
+        run: |
+          if ! ldconfig -p | grep -q libicuuc; then
+            SUDO="$(command -v sudo || true)"
+            $SUDO apt-get update
+            $SUDO apt-get install -y --no-install-recommends libicu-dev
+          fi
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: LuminaVault-Frontend/package-lock.json
       - run: npm ci --prefix LuminaVault-Frontend
       - run: npx playwright install --with-deps chromium
         working-directory: LuminaVault-Frontend
