@@ -1,13 +1,11 @@
-<div class="p-6 xl:p-8 fade-in max-w-5xl">
+<div class="p-4 md:p-6 xl:p-8 fade-in max-w-[92rem]">
   <div class="mb-6">
     <h1 class="text-2xl font-semibold tracking-tight">Import & export</h1>
-    <p class="text-slate-400 text-sm mt-1">
-      Move LuminaVault data through OpenDocument spreadsheets.
-    </p>
+    <p class="text-slate-400 text-sm mt-1">Export, back up, or import your LuminaVault data.</p>
   </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4">
-    <section class="surface p-5">
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+    <section class="surface p-5 flex flex-col">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-violet-500/15 grid place-items-center shrink-0">
           <i class="pi pi-download text-violet-300"></i>
@@ -15,22 +13,23 @@
         <div>
           <h2 class="font-medium">Export ODS</h2>
           <p class="text-sm text-slate-400 mt-1">
-            Creates a spreadsheet with Accounts, Transactions, Monthly summaries, Subscriptions,
-            Finance categories, Asset categories, and Assets sheets.
+            Download accounts, transactions, subscriptions, categories, and assets as an .ods file.
           </p>
         </div>
       </div>
-      <button class="btn btn-primary mt-5" (click)="export()" [disabled]="exporting()">
-        @if (exporting()) {
-          <i class="pi pi-spin pi-spinner"></i>
-        } @else {
-          <i class="pi pi-file-export"></i>
-        }
-        Export .ods
-      </button>
+      <div class="mt-auto pt-5 flex flex-wrap items-center gap-2">
+        <button class="btn btn-primary" (click)="export()" [disabled]="exporting()">
+          @if (exporting()) {
+            <i class="pi pi-spin pi-spinner"></i>
+          } @else {
+            <i class="pi pi-file-export"></i>
+          }
+          Export .ods
+        </button>
+      </div>
     </section>
 
-    <section class="surface p-5">
+    <section class="surface p-5 flex flex-col">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-sky-500/15 grid place-items-center shrink-0">
           <i class="pi pi-database text-sky-300"></i>
@@ -38,32 +37,36 @@
         <div>
           <h2 class="font-medium">Full backup</h2>
           <p class="text-sm text-slate-400 mt-1">
-            Back up the database and uploads with verified checksums. Add a passphrase to encrypt
-            the archive and include the keys needed to restore two-factor authentication on another
-            server.
+            Save the database and uploads with checksums. Optional passphrase encrypts it and
+            includes 2FA keys.
           </p>
         </div>
       </div>
-      <label class="block mt-4 text-sm"
-        >Backup passphrase (optional, 12+ characters)
-        <input
-          class="input mt-2"
-          type="password"
-          autocomplete="new-password"
-          [(ngModel)]="backupPassphrase"
-        />
-      </label>
-      <button class="btn btn-primary mt-5" (click)="downloadBackup()" [disabled]="backingUp()">
-        @if (backingUp()) {
-          <i class="pi pi-spin pi-spinner"></i>
-        } @else {
-          <i class="pi pi-cloud-download"></i>
-        }
-        Download backup
-      </button>
+      <div class="mt-auto pt-4 space-y-3">
+        <label class="block text-xs text-slate-400"
+          >Passphrase (optional)
+          <input
+            class="input mt-1.5"
+            type="password"
+            autocomplete="new-password"
+            placeholder="12+ characters to encrypt"
+            [(ngModel)]="backupPassphrase"
+          />
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn btn-primary" (click)="downloadBackup()" [disabled]="backingUp()">
+            @if (backingUp()) {
+              <i class="pi pi-spin pi-spinner"></i>
+            } @else {
+              <i class="pi pi-cloud-download"></i>
+            }
+            Download backup
+          </button>
+        </div>
+      </div>
     </section>
 
-    <section class="surface p-5">
+    <section class="surface p-5 flex flex-col">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-pink-500/15 grid place-items-center shrink-0">
           <i class="pi pi-upload text-pink-300"></i>
@@ -71,7 +74,7 @@
         <div>
           <h2 class="font-medium">Import ODS</h2>
           <p class="text-sm text-slate-400 mt-1">
-            Imports LuminaVault exports and can read the Budget file's Inventar and Abos sheets.
+            Import LuminaVault exports or map sheets like Inventar and Abos.
           </p>
         </div>
       </div>
@@ -89,29 +92,35 @@
         accept=".ods,application/vnd.oasis.opendocument.spreadsheet"
         (change)="previewImport(mappedFileInput)"
       />
-      <button class="btn btn-ghost mt-5" (click)="fileInput.click()" [disabled]="importing()">
-        @if (importing()) {
-          <i class="pi pi-spin pi-spinner"></i>
-        } @else {
-          <i class="pi pi-file-import"></i>
-        }
-        Quick import
-      </button>
-      <button
-        class="btn btn-primary mt-5 ml-2"
-        (click)="mappedFileInput.click()"
-        [disabled]="previewing() || importing()"
-      >
-        @if (previewing()) {
-          <i class="pi pi-spin pi-spinner"></i>
-        } @else {
-          <i class="pi pi-table"></i>
-        }
-        Preview & map
-      </button>
+      <div class="mt-auto pt-5 flex flex-wrap items-center gap-2">
+        <button
+          class="btn btn-ghost whitespace-nowrap"
+          (click)="fileInput.click()"
+          [disabled]="importing()"
+        >
+          @if (importing()) {
+            <i class="pi pi-spin pi-spinner"></i>
+          } @else {
+            <i class="pi pi-file-import"></i>
+          }
+          Quick import
+        </button>
+        <button
+          class="btn btn-primary whitespace-nowrap"
+          (click)="mappedFileInput.click()"
+          [disabled]="previewing() || importing()"
+        >
+          @if (previewing()) {
+            <i class="pi pi-spin pi-spinner"></i>
+          } @else {
+            <i class="pi pi-table"></i>
+          }
+          Preview & map
+        </button>
+      </div>
     </section>
 
-    <section class="surface p-5">
+    <section class="surface p-5 flex flex-col">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/15 grid place-items-center shrink-0">
           <i class="pi pi-receipt text-emerald-300"></i>
@@ -119,7 +128,7 @@
         <div>
           <h2 class="font-medium">Import bank CSV</h2>
           <p class="text-sm text-slate-400 mt-1">
-            Preview a bank statement, map columns, and skip transactions that already exist.
+            Preview a bank statement, map columns, and skip duplicate transactions.
           </p>
         </div>
       </div>
@@ -130,18 +139,20 @@
         accept=".csv,text/csv"
         (change)="previewBankCsv(csvFileInput)"
       />
-      <button
-        class="btn btn-primary mt-5"
-        (click)="csvFileInput.click()"
-        [disabled]="previewing() || importing()"
-      >
-        @if (previewing()) {
-          <i class="pi pi-spin pi-spinner"></i>
-        } @else {
-          <i class="pi pi-file-import"></i>
-        }
-        Preview CSV
-      </button>
+      <div class="mt-auto pt-5 flex flex-wrap items-center gap-2">
+        <button
+          class="btn btn-primary"
+          (click)="csvFileInput.click()"
+          [disabled]="previewing() || importing()"
+        >
+          @if (previewing()) {
+            <i class="pi pi-spin pi-spinner"></i>
+          } @else {
+            <i class="pi pi-file-import"></i>
+          }
+          Preview CSV
+        </button>
+      </div>
     </section>
   </div>
 
@@ -420,56 +431,55 @@
       }
     </section>
   }
-</div>
-
-<section class="surface p-5 m-6 max-w-4xl space-y-4">
-  <h2 class="font-medium">Verify and restore a backup</h2>
-  <p class="text-sm text-slate-400">
-    Verification checks every file and database integrity before any data changes. Restoring
-    replaces this vault on the next server restart and signs out all devices. Plain ZIPs require the
-    original server's encryption keys for two-factor authentication.
-  </p>
-  <label class="block"
-    >Backup file
-    <input
-      #restoreInput
-      class="input mt-2"
-      type="file"
-      accept=".zip,.lvbackup"
-      (change)="chooseRestore(restoreInput)"
-  /></label>
-  <label class="block"
-    >Backup passphrase
-    <input class="input mt-2" type="password" autocomplete="off" [(ngModel)]="restorePassphrase"
-  /></label>
-  <button class="btn btn-ghost" (click)="verifyBackup()" [disabled]="!restoreFile || verifying()">
-    {{ verifying() ? 'Verifying…' : 'Verify backup' }}
-  </button>
-  @if (verifiedBackup(); as backup) {
-    <p class="text-emerald-300">
-      Verified {{ backup.files }} files ({{ backup.bytes }} bytes), created {{ backup.createdAt }}.
+  <section class="surface p-5 mt-6 max-w-4xl space-y-4">
+    <h2 class="font-medium">Verify and restore a backup</h2>
+    <p class="text-sm text-slate-400">
+      Checks file and database integrity first. Restoring applies on the next server restart and
+      signs out all devices; plain ZIPs require the original server's 2FA keys.
     </p>
     <label class="block"
-      >Current vault password
+      >Backup file
       <input
+        #restoreInput
         class="input mt-2"
-        type="password"
-        autocomplete="current-password"
-        [(ngModel)]="restorePassword"
+        type="file"
+        accept=".zip,.lvbackup"
+        (change)="chooseRestore(restoreInput)"
     /></label>
     <label class="block"
-      >Type RESTORE to replace this vault
-      <input class="input mt-2" [(ngModel)]="restoreConfirmation"
+      >Backup passphrase
+      <input class="input mt-2" type="password" autocomplete="off" [(ngModel)]="restorePassphrase"
     /></label>
-    <button
-      class="btn btn-danger"
-      (click)="restoreBackup()"
-      [disabled]="restoring() || restoreConfirmation !== 'RESTORE' || !restorePassword"
-    >
-      Stage restore for next restart
+    <button class="btn btn-ghost" (click)="verifyBackup()" [disabled]="!restoreFile || verifying()">
+      {{ verifying() ? 'Verifying…' : 'Verify backup' }}
     </button>
-  }
-  @if (restoreMessage()) {
-    <p class="text-emerald-300" role="status">{{ restoreMessage() }}</p>
-  }
-</section>
+    @if (verifiedBackup(); as backup) {
+      <p class="text-emerald-300">
+        Verified {{ backup.files }} files ({{ backup.bytes }} bytes), created
+        {{ backup.createdAt }}.
+      </p>
+      <label class="block"
+        >Current vault password
+        <input
+          class="input mt-2"
+          type="password"
+          autocomplete="current-password"
+          [(ngModel)]="restorePassword"
+      /></label>
+      <label class="block"
+        >Type RESTORE to replace this vault
+        <input class="input mt-2" [(ngModel)]="restoreConfirmation"
+      /></label>
+      <button
+        class="btn btn-danger"
+        (click)="restoreBackup()"
+        [disabled]="restoring() || restoreConfirmation !== 'RESTORE' || !restorePassword"
+      >
+        Stage restore for next restart
+      </button>
+    }
+    @if (restoreMessage()) {
+      <p class="text-emerald-300" role="status">{{ restoreMessage() }}</p>
+    }
+  </section>
+</div>
