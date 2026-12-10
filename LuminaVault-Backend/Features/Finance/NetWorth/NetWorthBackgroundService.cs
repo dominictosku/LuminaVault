@@ -19,7 +19,7 @@ internal sealed class NetWorthBackgroundService(
         var service = services.GetRequiredService<NetWorthSnapshotService>();
         var snapshot = await service.CaptureAsync(db, ct);
         logger.LogInformation("Captured net worth snapshot for {Date}: {Amount} {Currency}",
-            snapshot.SnapshotDate.ToString("yyyy-MM-dd"), snapshot.NetWorth, snapshot.Currency);
+            snapshot.SnapshotDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), snapshot.NetWorth, snapshot.Currency);
 
         if (options.RetentionDays > 0)
         {

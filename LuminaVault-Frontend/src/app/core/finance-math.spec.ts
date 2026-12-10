@@ -64,20 +64,44 @@ function subscription(partial: Partial<Subscription>): Subscription {
 describe('aggregateHoldingsByAccount', () => {
   it('groups holdings by account and sums cost basis / market value', () => {
     const groups = aggregateHoldingsByAccount([
-      holding({ id: 1, accountId: 1, accountName: 'Broker A', costBasis: 1000, marketValue: 1200, unrealizedPnL: 200, totalReturn: 220 }),
-      holding({ id: 2, accountId: 1, accountName: 'Broker A', costBasis: 500, marketValue: 450, unrealizedPnL: -50, totalReturn: -50 }),
-      holding({ id: 3, accountId: 2, accountName: 'Broker B', costBasis: 2000, marketValue: 2500, unrealizedPnL: 500, totalReturn: 550 }),
+      holding({
+        id: 1,
+        accountId: 1,
+        accountName: 'Broker A',
+        costBasis: 1000,
+        marketValue: 1200,
+        unrealizedPnL: 200,
+        totalReturn: 220,
+      }),
+      holding({
+        id: 2,
+        accountId: 1,
+        accountName: 'Broker A',
+        costBasis: 500,
+        marketValue: 450,
+        unrealizedPnL: -50,
+        totalReturn: -50,
+      }),
+      holding({
+        id: 3,
+        accountId: 2,
+        accountName: 'Broker B',
+        costBasis: 2000,
+        marketValue: 2500,
+        unrealizedPnL: 500,
+        totalReturn: 550,
+      }),
     ]);
 
     expect(groups).toHaveLength(2);
-    const a = groups.find(g => g.accountId === 1)!;
+    const a = groups.find((g) => g.accountId === 1)!;
     expect(a.costBasis).toBe(1500);
     expect(a.marketValue).toBe(1650);
     expect(a.unrealizedPnL).toBe(150);
     expect(a.totalReturn).toBe(170);
     expect(a.holdings).toHaveLength(2);
 
-    const b = groups.find(g => g.accountId === 2)!;
+    const b = groups.find((g) => g.accountId === 2)!;
     expect(b.costBasis).toBe(2000);
     expect(b.marketValue).toBe(2500);
   });
@@ -100,7 +124,7 @@ describe('aggregateHoldingsByAccount', () => {
       holding({ accountId: 1, accountName: 'Alpaca' }),
       holding({ accountId: 2, accountName: 'Merrill' }),
     ]);
-    expect(groups.map(g => g.accountName)).toEqual(['Alpaca', 'Merrill', 'Zerodha']);
+    expect(groups.map((g) => g.accountName)).toEqual(['Alpaca', 'Merrill', 'Zerodha']);
   });
 
   it('falls back to "Account" when accountName is null', () => {
@@ -114,8 +138,26 @@ describe('aggregateHoldingsByAccount', () => {
 describe('holdingsTotals', () => {
   it('sums across groups and computes P&L percentage', () => {
     const totals = holdingsTotals([
-      { accountId: 1, accountName: 'A', currency: 'CHF', holdings: [], costBasis: 1000, marketValue: 1200, unrealizedPnL: 200, totalReturn: 250 },
-      { accountId: 2, accountName: 'B', currency: 'CHF', holdings: [], costBasis: 500, marketValue: 600, unrealizedPnL: 100, totalReturn: 90 },
+      {
+        accountId: 1,
+        accountName: 'A',
+        currency: 'CHF',
+        holdings: [],
+        costBasis: 1000,
+        marketValue: 1200,
+        unrealizedPnL: 200,
+        totalReturn: 250,
+      },
+      {
+        accountId: 2,
+        accountName: 'B',
+        currency: 'CHF',
+        holdings: [],
+        costBasis: 500,
+        marketValue: 600,
+        unrealizedPnL: 100,
+        totalReturn: 90,
+      },
     ]);
     expect(totals.costBasis).toBe(1500);
     expect(totals.marketValue).toBe(1800);
@@ -137,16 +179,16 @@ describe('activeSubscriptionsMonthlyTotal', () => {
       subscription({ status: 'Active', monthlyAmount: 17.9 }),
       subscription({ status: 'Active', monthlyAmount: 12.5 }),
       subscription({ status: 'Cancelled', monthlyAmount: 100 }), // excluded
-      subscription({ status: 'Paused', monthlyAmount: 50 }),     // excluded
+      subscription({ status: 'Paused', monthlyAmount: 50 }), // excluded
     ]);
     expect(total).toBeCloseTo(30.4, 5);
   });
 
   it('returns 0 when no subscriptions are active', () => {
     expect(activeSubscriptionsMonthlyTotal([])).toBe(0);
-    expect(activeSubscriptionsMonthlyTotal([
-      subscription({ status: 'Cancelled', monthlyAmount: 100 }),
-    ])).toBe(0);
+    expect(
+      activeSubscriptionsMonthlyTotal([subscription({ status: 'Cancelled', monthlyAmount: 100 })]),
+    ).toBe(0);
   });
 });
 

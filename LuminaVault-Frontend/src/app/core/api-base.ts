@@ -8,8 +8,7 @@ export const SERVER_URL_STORAGE_KEY = 'luminavault_server_url';
  */
 export function isTauriEnvironment(): boolean {
   return (
-    typeof window !== 'undefined' &&
-    ('__TAURI_INTERNALS__' in window || '__TAURI__' in window)
+    typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window)
   );
 }
 
@@ -71,7 +70,8 @@ export async function testServerConnection(url?: string): Promise<{
   hasUser?: boolean;
 }> {
   const target = (url !== undefined ? url : getConfiguredServerUrl()).trim().replace(/\/+$/, '');
-  const baseUrl = target || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5256');
+  const baseUrl =
+    target || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5256');
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -104,7 +104,9 @@ export async function testServerConnection(url?: string): Promise<{
     }
     return {
       success: false,
-      message: errorObj?.message || 'Could not reach server. Check the address and ensure the server is running.',
+      message:
+        errorObj?.message ||
+        'Could not reach server. Check the address and ensure the server is running.',
     };
   }
 }
@@ -132,3 +134,14 @@ export const API_BASE: string = new Proxy(apiBaseTarget, {
     return val;
   },
 }) as unknown as string;
+
+export function isInsecureRemoteServer(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}

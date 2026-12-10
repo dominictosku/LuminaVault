@@ -34,28 +34,31 @@ export class DashboardComponent {
   readonly chartWidth = CHART_WIDTH;
   readonly chartHeight = CHART_HEIGHT;
 
-  maxFlow = computed(() => Math.max(
-    1,
-    ...(this.summary()?.monthlySeries.flatMap(m => [m.income, m.expenses]) ?? [1]),
-  ));
+  maxFlow = computed(() =>
+    Math.max(1, ...(this.summary()?.monthlySeries.flatMap((m) => [m.income, m.expenses]) ?? [1])),
+  );
 
-  maxCategory = computed(() => Math.max(
-    1,
-    ...(this.summary()?.categoryBreakdown.map(c => c.amount) ?? [1]),
-  ));
+  maxCategory = computed(() =>
+    Math.max(1, ...(this.summary()?.categoryBreakdown.map((c) => c.amount) ?? [1])),
+  );
 
   netWorthBounds = computed(() =>
-    computeChartBounds(this.netWorthHistory().map(p => p.netWorth), false));
+    computeChartBounds(
+      this.netWorthHistory().map((p) => p.netWorth),
+      false,
+    ),
+  );
 
   private netWorthPaths = computed(() =>
     buildSvgAreaPaths(
-      this.netWorthHistory().map(p => p.netWorth),
+      this.netWorthHistory().map((p) => p.netWorth),
       this.netWorthBounds(),
       CHART_WIDTH,
       CHART_HEIGHT,
       CHART_PAD_X,
       CHART_PAD_Y,
-    ));
+    ),
+  );
 
   netWorthLinePath = computed(() => this.netWorthPaths().linePath);
   netWorthAreaPath = computed(() => this.netWorthPaths().areaPath);
@@ -72,7 +75,7 @@ export class DashboardComponent {
 
   constructor() {
     this.summaryApi.financeSummary().subscribe({
-      next: s => this.summary.set(s),
+      next: (s) => this.summary.set(s),
       error: () => this.toast.error('Could not load dashboard summary.'),
     });
     this.loadHistory();
@@ -81,7 +84,7 @@ export class DashboardComponent {
   loadHistory() {
     this.netWorthLoading.set(true);
     this.netWorthApi.netWorthHistory().subscribe({
-      next: rows => {
+      next: (rows) => {
         this.netWorthHistory.set(rows);
         this.netWorthLoading.set(false);
       },
@@ -92,10 +95,14 @@ export class DashboardComponent {
   captureSnapshot() {
     this.capturingSnapshot.set(true);
     this.netWorthApi.captureNetWorthSnapshot().subscribe({
-      next: snapshot => {
-        this.netWorthHistory.update(list => {
-          const without = list.filter(s => s.snapshotDate.substring(0, 10) !== snapshot.snapshotDate.substring(0, 10));
-          return [...without, snapshot].sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate));
+      next: (snapshot) => {
+        this.netWorthHistory.update((list) => {
+          const without = list.filter(
+            (s) => s.snapshotDate.substring(0, 10) !== snapshot.snapshotDate.substring(0, 10),
+          );
+          return [...without, snapshot].sort((a, b) =>
+            a.snapshotDate.localeCompare(b.snapshotDate),
+          );
         });
         this.capturingSnapshot.set(false);
         this.toast.success('Net worth snapshot captured.');

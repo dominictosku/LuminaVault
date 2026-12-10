@@ -3,15 +3,30 @@
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Holdings</h1>
       <p class="text-slate-400 text-sm mt-1">
-        Stock and crypto positions, derived from buy/sell transactions on your investment & crypto accounts.
+        Stock and crypto positions, derived from buy/sell transactions on your investment & crypto
+        accounts.
       </p>
     </div>
     <div class="flex gap-2">
-      <button class="btn btn-ghost" type="button" (click)="recompute()" [disabled]="loading() || refreshing()">
+      <button
+        class="btn btn-ghost"
+        type="button"
+        (click)="recompute()"
+        [disabled]="loading() || refreshing()"
+      >
         <i class="pi pi-replay"></i> Recompute
       </button>
-      <button class="btn btn-primary" type="button" (click)="refreshPrices()" [disabled]="loading() || refreshing()">
-        @if (refreshing()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-cloud-download"></i> }
+      <button
+        class="btn btn-primary"
+        type="button"
+        (click)="refreshPrices()"
+        [disabled]="loading() || refreshing()"
+      >
+        @if (refreshing()) {
+          <i class="pi pi-spin pi-spinner"></i>
+        } @else {
+          <i class="pi pi-cloud-download"></i>
+        }
         Refresh prices
       </button>
     </div>
@@ -32,19 +47,30 @@
               @for (err of result.errors; track err.holdingId) {
                 <li class="flex items-start gap-2">
                   <i class="pi pi-exclamation-triangle text-amber-300 mt-0.5"></i>
-                  <span><span class="font-mono font-medium">{{ err.symbol }}</span>: {{ err.error }}</span>
+                  <span
+                    ><span class="font-mono font-medium">{{ err.symbol }}</span
+                    >: {{ err.error }}</span
+                  >
                 </li>
               }
               @for (sk of result.skipped; track sk.holdingId) {
                 <li class="flex items-start gap-2 text-slate-400">
                   <i class="pi pi-info-circle mt-0.5"></i>
-                  <span><span class="font-mono">{{ sk.symbol }}</span>: {{ sk.reason }}</span>
+                  <span
+                    ><span class="font-mono">{{ sk.symbol }}</span
+                    >: {{ sk.reason }}</span
+                  >
                 </li>
               }
             </ul>
           }
         </div>
-        <button type="button" class="btn btn-ghost !p-2" (click)="dismissRefreshResult()" title="Dismiss">
+        <button
+          type="button"
+          class="btn btn-ghost !p-2"
+          (click)="dismissRefreshResult()"
+          title="Dismiss"
+        >
           <i class="pi pi-times"></i>
         </button>
       </div>
@@ -55,17 +81,25 @@
     <div class="surface p-3 mb-4 flex flex-wrap items-center gap-2 text-xs">
       <span class="uppercase tracking-wide text-slate-400 mr-1">Price providers:</span>
       @for (p of providers(); track p.name) {
-        <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border"
-              [class.border-emerald-500\/30]="p.isConfigured"
-              [class.bg-emerald-500\/10]="p.isConfigured"
-              [class.text-emerald-300]="p.isConfigured"
-              [class.border-amber-500\/40]="!p.isConfigured"
-              [class.bg-amber-500\/10]="!p.isConfigured"
-              [class.text-amber-200]="!p.isConfigured">
-          <i class="pi" [class.pi-check-circle]="p.isConfigured" [class.pi-exclamation-triangle]="!p.isConfigured"></i>
+        <span
+          class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border"
+          [class.border-emerald-500\/30]="p.isConfigured"
+          [class.bg-emerald-500\/10]="p.isConfigured"
+          [class.text-emerald-300]="p.isConfigured"
+          [class.border-amber-500\/40]="!p.isConfigured"
+          [class.bg-amber-500\/10]="!p.isConfigured"
+          [class.text-amber-200]="!p.isConfigured"
+        >
+          <i
+            class="pi"
+            [class.pi-check-circle]="p.isConfigured"
+            [class.pi-exclamation-triangle]="!p.isConfigured"
+          ></i>
           <span class="font-medium">{{ p.name }}</span>
           <span class="text-slate-400">· {{ p.supportedAccountTypes.join(', ') }}</span>
-          @if (!p.isConfigured) { <span>· API key missing</span> }
+          @if (!p.isConfigured) {
+            <span>· API key missing</span>
+          }
         </span>
       }
     </div>
@@ -74,28 +108,28 @@
   <div class="surface p-5 mb-4 grid grid-cols-2 md:grid-cols-5 gap-4">
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Market value</div>
-      <div class="text-xl font-semibold mt-1">{{ totals().marketValue | money:'CHF' }}</div>
+      <div class="text-xl font-semibold mt-1">{{ totals().marketValue | money: 'CHF' }}</div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Cost basis</div>
-      <div class="text-xl font-semibold mt-1">{{ totals().costBasis | money:'CHF' }}</div>
+      <div class="text-xl font-semibold mt-1">{{ totals().costBasis | money: 'CHF' }}</div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Unrealized P&amp;L</div>
       <div class="text-xl font-semibold mt-1" [ngClass]="toneClass(totals().pnl)">
-        {{ totals().pnl | money:'CHF' }}
+        {{ totals().pnl | money: 'CHF' }}
       </div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">P&amp;L %</div>
       <div class="text-xl font-semibold mt-1" [ngClass]="toneClass(totals().pnl)">
-        {{ totals().pnlPercent | number:'1.0-2' }}%
+        {{ totals().pnlPercent | number: '1.0-2' }}%
       </div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Total return</div>
       <div class="text-xl font-semibold mt-1" [ngClass]="toneClass(totals().totalReturn)">
-        {{ totals().totalReturn | money:'CHF' }}
+        {{ totals().totalReturn | money: 'CHF' }}
       </div>
     </div>
   </div>
@@ -104,7 +138,9 @@
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-4">
       <section class="surface p-4">
         <div class="flex items-center justify-between gap-3 mb-3">
-          <h2 class="font-medium flex items-center gap-2"><i class="pi pi-chart-pie text-emerald-300"></i> Allocation</h2>
+          <h2 class="font-medium flex items-center gap-2">
+            <i class="pi pi-chart-pie text-emerald-300"></i> Allocation
+          </h2>
           <span class="text-xs text-slate-500">{{ a.totals.positionCount }} positions</span>
         </div>
         <div class="space-y-3">
@@ -112,19 +148,23 @@
             <div>
               <div class="flex items-center justify-between gap-3 text-sm">
                 <span class="truncate">{{ row.name }}</span>
-                <span>{{ row.marketValue | money:a.baseCurrency }}</span>
+                <span>{{ row.marketValue | money: a.baseCurrency }}</span>
               </div>
               <div class="mt-1 h-2 rounded bg-slate-800 overflow-hidden">
                 <div class="h-full bg-emerald-400" [style.width.%]="row.percent"></div>
               </div>
-              <div class="text-[11px] text-slate-500 mt-1">{{ row.percent | number:'1.0-1' }}%</div>
+              <div class="text-[11px] text-slate-500 mt-1">
+                {{ row.percent | number: '1.0-1' }}%
+              </div>
             </div>
           }
         </div>
       </section>
 
       <section class="surface p-4">
-        <h2 class="font-medium flex items-center gap-2 mb-3"><i class="pi pi-sitemap text-sky-300"></i> Largest positions</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-3">
+          <i class="pi pi-sitemap text-sky-300"></i> Largest positions
+        </h2>
         <div class="space-y-2">
           @for (row of a.allocationBySymbol.slice(0, 6); track row.name) {
             <div class="grid grid-cols-[80px_1fr_auto] gap-3 items-center text-sm">
@@ -132,28 +172,36 @@
               <div class="h-2 rounded bg-slate-800 overflow-hidden">
                 <div class="h-full bg-sky-400" [style.width.%]="row.percent"></div>
               </div>
-              <span>{{ row.percent | number:'1.0-1' }}%</span>
+              <span>{{ row.percent | number: '1.0-1' }}%</span>
             </div>
           }
         </div>
       </section>
 
       <section class="surface p-4">
-        <h2 class="font-medium flex items-center gap-2 mb-3"><i class="pi pi-chart-line text-amber-300"></i> Movers</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-3">
+          <i class="pi pi-chart-line text-amber-300"></i> Movers
+        </h2>
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-3">
           @for (row of a.topPerformers.slice(0, 3); track 'top-' + row.id) {
             <div class="flex items-center justify-between gap-3 text-sm">
-              <span class="min-w-0"><span class="font-mono">{{ row.symbol }}</span> <span class="text-slate-500 truncate">{{ row.accountName }}</span></span>
+              <span class="min-w-0"
+                ><span class="font-mono">{{ row.symbol }}</span>
+                <span class="text-slate-500 truncate">{{ row.accountName }}</span></span
+              >
               <span [ngClass]="toneClass(row.totalReturn)">
-                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money:a.baseCurrency }}
+                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money: a.baseCurrency }}
               </span>
             </div>
           }
           @for (row of a.worstPerformers.slice(0, 2); track 'worst-' + row.id) {
             <div class="flex items-center justify-between gap-3 text-sm">
-              <span class="min-w-0"><span class="font-mono">{{ row.symbol }}</span> <span class="text-slate-500 truncate">{{ row.accountName }}</span></span>
+              <span class="min-w-0"
+                ><span class="font-mono">{{ row.symbol }}</span>
+                <span class="text-slate-500 truncate">{{ row.accountName }}</span></span
+              >
               <span [ngClass]="toneClass(row.totalReturn)">
-                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money:a.baseCurrency }}
+                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money: a.baseCurrency }}
               </span>
             </div>
           }
@@ -164,41 +212,57 @@
 
   <div class="surface p-3 mb-4 flex items-center gap-3">
     <label class="text-xs uppercase tracking-wide text-slate-400">Account</label>
-    <select class="select !w-72" [ngModel]="accountFilter()" (ngModelChange)="accountFilter.set($event)">
+    <select
+      class="select !w-72"
+      [ngModel]="accountFilter()"
+      (ngModelChange)="accountFilter.set($event)"
+    >
       <option [ngValue]="null">All investment accounts</option>
-      @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+      @for (a of accounts(); track a.id) {
+        <option [ngValue]="a.id">{{ a.name }}</option>
+      }
     </select>
   </div>
 
   @if (loading()) {
     <div class="space-y-2">
-      @for (_ of [1,2,3]; track _) { <div class="surface h-24 animate-pulse"></div> }
+      @for (_ of [1, 2, 3]; track _) {
+        <div class="surface h-24 animate-pulse"></div>
+      }
     </div>
   } @else if (groups().length === 0) {
     <div class="surface p-8 text-center">
       <i class="pi pi-chart-line text-4xl text-violet-300/70"></i>
       <div class="mt-3 text-lg">No holdings yet.</div>
       <p class="text-sm text-slate-400 mt-2">
-        Create an investment or crypto account, then add Buy transactions with a symbol, quantity and price.
+        Create an investment or crypto account, then add Buy transactions with a symbol, quantity
+        and price.
       </p>
     </div>
   } @else {
     <div class="space-y-4">
       @for (g of groups(); track g.accountId) {
         <section class="surface overflow-hidden">
-          <header class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3">
+          <header
+            class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3"
+          >
             <div>
               <div class="font-medium">{{ g.accountName }}</div>
-              <div class="text-xs text-slate-500">{{ g.holdings.length }} position{{ g.holdings.length === 1 ? '' : 's' }} · {{ g.currency }}</div>
+              <div class="text-xs text-slate-500">
+                {{ g.holdings.length }} position{{ g.holdings.length === 1 ? '' : 's' }} ·
+                {{ g.currency }}
+              </div>
             </div>
             <div class="text-right">
-              <div class="font-medium">{{ g.marketValue | money:g.currency }}</div>
+              <div class="font-medium">{{ g.marketValue | money: g.currency }}</div>
               <div class="text-xs" [ngClass]="toneClass(g.totalReturn)">
-                total {{ g.totalReturn >= 0 ? '+' : '' }}{{ g.totalReturn | money:g.currency }}
+                total {{ g.totalReturn >= 0 ? '+' : '' }}{{ g.totalReturn | money: g.currency }}
               </div>
             </div>
           </header>
-          <div class="hidden md:grid grid-cols-[140px_1fr_120px_140px_140px_140px_60px] gap-3 px-4 py-2 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">
+          <div
+            class="hidden md:grid grid-cols-[140px_1fr_120px_140px_140px_140px_60px] gap-3 px-4 py-2 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800"
+          >
             <div>Symbol</div>
             <div>Quantity</div>
             <div class="text-right">Avg cost</div>
@@ -210,75 +274,113 @@
           <div class="divide-y divide-slate-800">
             @for (h of g.holdings; track h.id) {
               <div class="px-4 py-3">
-                <div class="grid grid-cols-1 md:grid-cols-[140px_1fr_120px_140px_140px_140px_60px] gap-3 items-center">
+                <div
+                  class="grid grid-cols-1 md:grid-cols-[140px_1fr_120px_140px_140px_140px_60px] gap-3 items-center"
+                >
                   <div>
                     <div class="font-mono font-medium">{{ h.symbol }}</div>
-                    @if (h.name) { <div class="text-xs text-slate-500 truncate">{{ h.name }}</div> }
-                  </div>
-                  <div class="text-sm">
-                    {{ h.quantity | number:'1.0-8' }}
-                    @if (h.lastPriceAt) {
-                      <span class="text-xs text-slate-500 ml-2">price set {{ h.lastPriceAt | date:'MMM d' }}</span>
+                    @if (h.name) {
+                      <div class="text-xs text-slate-500 truncate">{{ h.name }}</div>
                     }
                   </div>
-                  <div class="text-right text-sm text-slate-300">{{ h.averageCost | money:h.currency:'1.2-4' }}</div>
+                  <div class="text-sm">
+                    {{ h.quantity | number: '1.0-8' }}
+                    @if (h.lastPriceAt) {
+                      <span class="text-xs text-slate-500 ml-2"
+                        >price set {{ h.lastPriceAt | date: 'MMM d' }}</span
+                      >
+                    }
+                  </div>
+                  <div class="text-right text-sm text-slate-300">
+                    {{ h.averageCost | money: h.currency : '1.2-4' }}
+                  </div>
                   <div class="text-right text-sm">
                     @if (h.lastPrice != null) {
-                      {{ h.lastPrice | money:h.currency:'1.2-4' }}
+                      {{ h.lastPrice | money: h.currency : '1.2-4' }}
                     } @else {
                       <span class="text-slate-500">—</span>
                     }
                   </div>
                   <div class="text-right text-sm">
                     @if (h.marketValue != null) {
-                      {{ h.marketValue | money:h.currency }}
+                      {{ h.marketValue | money: h.currency }}
                     } @else {
-                      <span class="text-slate-500">cost: {{ h.costBasis | money:h.currency }}</span>
+                      <span class="text-slate-500"
+                        >cost: {{ h.costBasis | money: h.currency }}</span
+                      >
                     }
                   </div>
                   <div class="text-right text-sm" [ngClass]="toneClass(h.unrealizedPnL)">
                     @if (h.unrealizedPnL != null) {
-                      {{ h.unrealizedPnL >= 0 ? '+' : '' }}{{ h.unrealizedPnL | money:h.currency }}
-                      <div class="text-[11px]">{{ h.unrealizedPnLPercent | number:'1.0-2' }}%</div>
+                      {{ h.unrealizedPnL >= 0 ? '+' : '' }}{{ h.unrealizedPnL | money: h.currency }}
+                      <div class="text-[11px]">{{ h.unrealizedPnLPercent | number: '1.0-2' }}%</div>
                       <div class="text-[11px]" [ngClass]="toneClass(h.totalReturn)">
-                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | money:h.currency }}
+                        total {{ h.totalReturn >= 0 ? '+' : ''
+                        }}{{ h.totalReturn | money: h.currency }}
                       </div>
                     } @else {
                       <span class="text-slate-500">—</span>
                       <div class="text-[11px]" [ngClass]="toneClass(h.totalReturn)">
-                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | money:h.currency }}
+                        total {{ h.totalReturn >= 0 ? '+' : ''
+                        }}{{ h.totalReturn | money: h.currency }}
                       </div>
                     }
                   </div>
                   <div class="text-right">
                     @if (editingId() === h.id) {
-                      <button class="btn btn-ghost !p-2" type="button" (click)="cancelEdit()" title="Cancel">
+                      <button
+                        class="btn btn-ghost !p-2"
+                        type="button"
+                        (click)="cancelEdit()"
+                        title="Cancel"
+                      >
                         <i class="pi pi-times"></i>
                       </button>
                     } @else {
-                      <button class="btn btn-ghost !p-2" type="button" (click)="startEdit(h)" title="Update price">
+                      <button
+                        class="btn btn-ghost !p-2"
+                        type="button"
+                        (click)="startEdit(h)"
+                        title="Update price"
+                      >
                         <i class="pi pi-pencil"></i>
                       </button>
                     }
                   </div>
                 </div>
                 @if (editingId() === h.id) {
-                  <div class="mt-3 rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 space-y-3">
+                  <div
+                    class="mt-3 rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 space-y-3"
+                  >
                     <div class="grid grid-cols-1 md:grid-cols-[160px_1fr_1fr] gap-3">
                       <div>
                         <label class="label">Last price ({{ h.currency }})</label>
-                        <input class="input" type="number" step="0.0001" min="0"
-                               [(ngModel)]="priceInput" name="price-{{ h.id }}" />
+                        <input
+                          class="input"
+                          type="number"
+                          step="0.0001"
+                          min="0"
+                          [(ngModel)]="priceInput"
+                          name="price-{{ h.id }}"
+                        />
                       </div>
                       <div>
                         <label class="label">Display name</label>
-                        <input class="input" [(ngModel)]="nameInput" name="name-{{ h.id }}"
-                               placeholder="e.g. Tesla Inc." />
+                        <input
+                          class="input"
+                          [(ngModel)]="nameInput"
+                          name="name-{{ h.id }}"
+                          placeholder="e.g. Tesla Inc."
+                        />
                       </div>
                       <div>
                         <label class="label">Provider ID</label>
-                        <input class="input" [(ngModel)]="providerIdInput" name="provider-{{ h.id }}"
-                               placeholder="e.g. bitcoin" />
+                        <input
+                          class="input"
+                          [(ngModel)]="providerIdInput"
+                          name="provider-{{ h.id }}"
+                          placeholder="e.g. bitcoin"
+                        />
                       </div>
                     </div>
                     <div>
@@ -286,16 +388,31 @@
                       <input class="input" [(ngModel)]="notesInput" name="notes-{{ h.id }}" />
                     </div>
                     <p class="text-xs text-slate-400">
-                      Provider ID overrides the symbol when fetching live prices (e.g. CoinGecko expects
-                      <span class="font-mono">bitcoin</span> rather than <span class="font-mono">BTC</span>).
-                      Leave blank to auto-resolve by ticker.
+                      Provider ID overrides the symbol when fetching live prices (e.g. CoinGecko
+                      expects
+                      <span class="font-mono">bitcoin</span> rather than
+                      <span class="font-mono">BTC</span>). Leave blank to auto-resolve by ticker.
                     </p>
                     <div class="flex gap-2 justify-end">
-                      <button type="button" class="btn btn-danger" (click)="remove(h)" [disabled]="saving() === h.id">
+                      <button
+                        type="button"
+                        class="btn btn-danger"
+                        (click)="remove(h)"
+                        [disabled]="saving() === h.id"
+                      >
                         <i class="pi pi-trash"></i>
                       </button>
-                      <button type="button" class="btn btn-primary" (click)="savePrice(h)" [disabled]="saving() === h.id">
-                        @if (saving() === h.id) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        (click)="savePrice(h)"
+                        [disabled]="saving() === h.id"
+                      >
+                        @if (saving() === h.id) {
+                          <i class="pi pi-spin pi-spinner"></i>
+                        } @else {
+                          <i class="pi pi-check"></i>
+                        }
                         Save
                       </button>
                     </div>
@@ -307,7 +424,9 @@
         </section>
       }
       @if (error()) {
-        <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+        <div
+          class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+        >
           {{ error() }}
         </div>
       }

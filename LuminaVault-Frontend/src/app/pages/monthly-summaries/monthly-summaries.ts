@@ -24,7 +24,10 @@ export class MonthlySummariesComponent {
   private api = inject(MonthlySummariesApi);
   private refStore = inject(FinanceReferenceStore);
   private toast = inject(ToastService);
-  protected crud = inject<CrudFormController<MonthlyAccountSummaryInput, MonthlyAccountSummary>>(CrudFormController);
+  protected crud =
+    inject<CrudFormController<MonthlyAccountSummaryInput, MonthlyAccountSummary>>(
+      CrudFormController,
+    );
   // Pass-through signals so the template keeps reading editingId()/saving()/error() unchanged.
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
@@ -46,38 +49,51 @@ export class MonthlySummariesComponent {
   model: MonthlyAccountSummaryInput = this.defaultModel();
 
   netPreview = computed(() => (Number(this.income()) || 0) - (Number(this.expenses()) || 0));
-  currencyPreview = computed(() =>
-    this.accounts().find(a => a.id === this.selectedAccountId())?.currency ?? 'CHF');
+  currencyPreview = computed(
+    () => this.accounts().find((a) => a.id === this.selectedAccountId())?.currency ?? 'CHF',
+  );
   selectedMonthLabel = computed(() =>
-    new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' })
-      .format(new Date(this.monthStartIso())));
+    new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(
+      new Date(this.monthStartIso()),
+    ),
+  );
 
   availableYears = computed(() => {
-    return Array.from(new Set(
-      this.summaries().map(s => new Date(s.month).getFullYear()).filter(year => !Number.isNaN(year)),
-    )).sort((a, b) => b - a);
+    return Array.from(
+      new Set(
+        this.summaries()
+          .map((s) => new Date(s.month).getFullYear())
+          .filter((year) => !Number.isNaN(year)),
+      ),
+    ).sort((a, b) => b - a);
   });
   filteredSummaries = computed(() => {
     const year = this.yearFilter();
     if (!year) return this.summaries();
-    return this.summaries().filter(s => new Date(s.month).getFullYear() === year);
+    return this.summaries().filter((s) => new Date(s.month).getFullYear() === year);
   });
 
   constructor() {
     this.crud.configure({
-      create: input => this.api.createMonthlySummary(input),
+      create: (input) => this.api.createMonthlySummary(input),
       update: (id, input) => this.api.updateMonthlySummary(id, input),
-      delete: id => this.api.deleteMonthlySummary(id),
+      delete: (id) => this.api.deleteMonthlySummary(id),
       toastSubject: 'Monthly summary',
       saveErrorFallback: 'Save failed.',
-      onSaved: () => { this.reset(); this.fetchSummaries(); },
-      onRemoved: () => { this.reset(); this.fetchSummaries(); },
+      onSaved: () => {
+        this.reset();
+        this.fetchSummaries();
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetchSummaries();
+      },
     });
     forkJoin({
       accounts: this.refStore.loadAccounts(),
       summaries: this.api.listMonthlySummaries(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.accounts.set(r.accounts);
         this.summaries.set(r.summaries);
         if (r.accounts[0]) {
@@ -93,7 +109,10 @@ export class MonthlySummariesComponent {
   fetchSummaries() {
     this.loading.set(true);
     this.api.listMonthlySummaries({ accountId: this.accountFilter || undefined }).subscribe({
-      next: summaries => { this.summaries.set(summaries); this.loading.set(false); },
+      next: (summaries) => {
+        this.summaries.set(summaries);
+        this.loading.set(false);
+      },
       error: () => this.loading.set(false),
     });
   }
@@ -151,21 +170,23 @@ export class MonthlySummariesComponent {
     if (!id) return;
     this.reconciling.set(true);
     this.error.set(null);
-    this.api.reconcileMonthlySummary(id, {
-      isReconciled,
-      notes: this.reconciliationNotes,
-    }).subscribe({
-      next: summary => {
-        this.reconciling.set(false);
-        this.editingSummary.set(summary);
-        this.toast.success(isReconciled ? 'Summary reconciled.' : 'Reconciliation cleared.');
-        this.fetchSummaries();
-      },
-      error: e => {
-        this.reconciling.set(false);
-        this.error.set(e?.error?.error ?? 'Reconciliation failed.');
-      },
-    });
+    this.api
+      .reconcileMonthlySummary(id, {
+        isReconciled,
+        notes: this.reconciliationNotes,
+      })
+      .subscribe({
+        next: (summary) => {
+          this.reconciling.set(false);
+          this.editingSummary.set(summary);
+          this.toast.success(isReconciled ? 'Summary reconciled.' : 'Reconciliation cleared.');
+          this.fetchSummaries();
+        },
+        error: (e) => {
+          this.reconciling.set(false);
+          this.error.set(e?.error?.error ?? 'Reconciliation failed.');
+        },
+      });
   }
 
   reset() {

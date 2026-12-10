@@ -1,0 +1,5 @@
+services:
+  backend:
+    image: ${LUMINA_SMOKE_PROJECT:?}-backend:smoke
+  web:
+    image: ${LUMINA_SMOKE_PROJECT:?}-web:smoke

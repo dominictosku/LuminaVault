@@ -5,7 +5,7 @@ import { BillingIntervalUnit, Subscription, SubscriptionStatus } from '../../cor
 /// default-direction rules can be reasoned about and tested on their own.
 
 export type SubscriptionSortColumn =
-  | 'name' | 'category' | 'account' | 'status' | 'billing' | 'price' | 'monthly' | 'due';
+  'name' | 'category' | 'account' | 'status' | 'billing' | 'price' | 'monthly' | 'due';
 export type SubscriptionSortDir = 'asc' | 'desc';
 export interface SubscriptionSortState {
   column: SubscriptionSortColumn;
@@ -15,8 +15,14 @@ export interface SubscriptionSortState {
 export const DEFAULT_SORT: SubscriptionSortState = { column: 'due', dir: 'asc' };
 
 export const SORT_COLUMN_LABELS: Record<SubscriptionSortColumn, string> = {
-  name: 'Name', category: 'Category', account: 'Account', status: 'Status',
-  billing: 'Billing', price: 'Price', monthly: 'Monthly', due: 'Due',
+  name: 'Name',
+  category: 'Category',
+  account: 'Account',
+  status: 'Status',
+  billing: 'Billing',
+  price: 'Price',
+  monthly: 'Monthly',
+  due: 'Due',
 };
 
 /// Numbers/amounts default to descending ("highest first"); everything else ascending.
@@ -44,14 +50,18 @@ const LEGACY_TOKENS: Record<string, SubscriptionSortState> = {
 /// tokens that older URLs / saved presets may still carry. Falls back to the default.
 export function parseSort(value: string | null | undefined): SubscriptionSortState {
   if (value && LEGACY_TOKENS[value]) return LEGACY_TOKENS[value];
-  const match = /^(name|category|account|status|billing|price|monthly|due)-(asc|desc)$/.exec(value ?? '');
-  if (match) return { column: match[1] as SubscriptionSortColumn, dir: match[2] as SubscriptionSortDir };
+  const match = /^(name|category|account|status|billing|price|monthly|due)-(asc|desc)$/.exec(
+    value ?? '',
+  );
+  if (match)
+    return { column: match[1] as SubscriptionSortColumn, dir: match[2] as SubscriptionSortDir };
   return { ...DEFAULT_SORT };
 }
 
 /// Sort a copy of the list by the given column + direction.
 export function sortSubscriptions(
-  list: readonly Subscription[], sort: SubscriptionSortState,
+  list: readonly Subscription[],
+  sort: SubscriptionSortState,
 ): Subscription[] {
   const mul = sort.dir === 'asc' ? 1 : -1;
   return [...list].sort((a, b) => mul * compareColumn(a, b, sort.column));
@@ -59,21 +69,42 @@ export function sortSubscriptions(
 
 /// Ascending comparator for a single column; direction is applied by the caller. Ties
 /// fall back to name (and due for status) so ordering stays stable and sensible.
-export function compareColumn(a: Subscription, b: Subscription, column: SubscriptionSortColumn): number {
+export function compareColumn(
+  a: Subscription,
+  b: Subscription,
+  column: SubscriptionSortColumn,
+): number {
   switch (column) {
-    case 'name': return a.name.localeCompare(b.name);
-    case 'category': return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
-    case 'account': return (a.accountName ?? '').localeCompare(b.accountName ?? '') || a.name.localeCompare(b.name);
-    case 'status': return statusRank(a.status) - statusRank(b.status) || dateMs(a.nextDueOn) - dateMs(b.nextDueOn);
-    case 'billing': return intervalDays(a) - intervalDays(b) || a.name.localeCompare(b.name);
-    case 'price': return a.amount - b.amount;
-    case 'monthly': return a.monthlyAmount - b.monthlyAmount;
+    case 'name':
+      return a.name.localeCompare(b.name);
+    case 'category':
+      return a.category.localeCompare(b.category) || a.name.localeCompare(b.name);
+    case 'account':
+      return (
+        (a.accountName ?? '').localeCompare(b.accountName ?? '') || a.name.localeCompare(b.name)
+      );
+    case 'status':
+      return (
+        statusRank(a.status) - statusRank(b.status) || dateMs(a.nextDueOn) - dateMs(b.nextDueOn)
+      );
+    case 'billing':
+      return intervalDays(a) - intervalDays(b) || a.name.localeCompare(b.name);
+    case 'price':
+      return a.amount - b.amount;
+    case 'monthly':
+      return a.monthlyAmount - b.monthlyAmount;
     case 'due':
-    default: return dateMs(a.nextDueOn) - dateMs(b.nextDueOn);
+    default:
+      return dateMs(a.nextDueOn) - dateMs(b.nextDueOn);
   }
 }
 
-const INTERVAL_DAYS: Record<BillingIntervalUnit, number> = { Day: 1, Week: 7, Month: 30, Year: 365 };
+const INTERVAL_DAYS: Record<BillingIntervalUnit, number> = {
+  Day: 1,
+  Week: 7,
+  Month: 30,
+  Year: 365,
+};
 
 /// Approximate length of one billing cycle in days, for sorting the Billing column.
 function intervalDays(s: Subscription): number {

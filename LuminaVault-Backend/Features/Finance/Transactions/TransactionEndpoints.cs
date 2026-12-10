@@ -34,12 +34,12 @@ internal static class TransactionEndpoints
             CancellationToken ct) =>
         {
             var (updated, error, notFound) = await service.UpdateAsync(id, input, ct);
-            if (notFound) return Results.NotFound();
+            if (notFound) return Problem.NotFound();
             return error ?? Results.Ok(updated);
         }).Produces<FinanceTransactionDto>();
 
         transactions.MapDelete("/{id:int}", async (int id, TransactionService service, CancellationToken ct) =>
-            await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+            await service.DeleteAsync(id, ct) ? Results.NoContent() : Problem.NotFound());
 
         transactions.MapPost("/bulk", async (
             [FromBody] BulkTransactionInput input,

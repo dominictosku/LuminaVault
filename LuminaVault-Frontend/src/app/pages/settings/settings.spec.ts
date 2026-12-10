@@ -25,7 +25,10 @@ describe('SettingsComponent & tab panels', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: ToastService, useValue: { success: toastSuccess, info: toastInfo, warning: vi.fn(), error: vi.fn() } },
+        {
+          provide: ToastService,
+          useValue: { success: toastSuccess, info: toastInfo, warning: vi.fn(), error: vi.fn() },
+        },
         {
           provide: DesktopNotificationService,
           useValue: {
@@ -116,7 +119,8 @@ describe('SettingsComponent & tab panels', () => {
           useValue: {
             listAssetCategories: () => of([]),
             listFinanceCategories: () => of([]),
-            deleteAssetCategory: () => throwError(() => ({ error: { error: 'Category is protected.' } })),
+            deleteAssetCategory: () =>
+              throwError(() => ({ error: { error: 'Category is protected.' } })),
           },
         },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn().mockResolvedValue(true) } },

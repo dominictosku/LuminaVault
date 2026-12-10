@@ -22,7 +22,7 @@ public class CashFlowForecastService
         var today = DateTime.UtcNow.Date;
         var to = today.AddDays(days);
 
-        var rates = await CurrencyConversion.LoadRates(db);
+        var rates = await CurrencyConversion.LoadRates(db, ct);
 
         // Forecast is a read-only projection — AsNoTracking everywhere so we don't
         // build change-tracker entries we'll throw away after rendering the chart.

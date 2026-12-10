@@ -11,7 +11,7 @@ public class JwtOptions
     public string Issuer { get; set; } = "lumina-vault";
     public string Audience { get; set; } = "lumina-vault";
     public string Key { get; set; } = "";
-    public int ExpiryHours { get; set; } = 24 * 30;
+    public int ExpiryMinutes { get; set; } = 10;
 }
 
 public class JwtService
@@ -28,20 +28,21 @@ public class JwtService
         _creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
     }
 
-    public string Issue(User user)
+    public string Issue(User user, string sessionId)
     {
         var claims = new[]
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim(JwtRegisteredClaimNames.UniqueName, user.Username),
             new Claim(SecurityStampClaim, user.SecurityStamp),
+            new Claim("sid", sessionId),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
         var token = new JwtSecurityToken(
             issuer: _opt.Issuer,
             audience: _opt.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(_opt.ExpiryHours),
+            expires: DateTime.UtcNow.AddMinutes(Math.Clamp(_opt.ExpiryMinutes, 1, 15)),
             signingCredentials: _creds);
         return new JwtSecurityTokenHandler().WriteToken(token);
     }

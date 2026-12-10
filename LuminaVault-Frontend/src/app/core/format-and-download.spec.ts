@@ -13,19 +13,26 @@ describe('format and download utilities', () => {
   });
 
   it('extracts backend error messages from HttpErrorResponse JSON and Blob payloads', async () => {
-    expect(extractHttpError({ error: { error: 'Duplicate name.' } }, 'Fallback')).toBe('Duplicate name.');
+    expect(extractHttpError({ error: { error: 'Duplicate name.' } }, 'Fallback')).toBe(
+      'Duplicate name.',
+    );
     expect(extractHttpError({}, 'Fallback')).toBe('Fallback');
 
     const blobErr = new HttpErrorResponse({
       status: 400,
-      error: new Blob([JSON.stringify({ error: 'Invalid ODS workbook.' })], { type: 'application/json' }),
+      error: new Blob([JSON.stringify({ error: 'Invalid ODS workbook.' })], {
+        type: 'application/json',
+      }),
     });
     expect(await extractBlobHttpError(blobErr, 'Export failed.')).toBe('Invalid ODS workbook.');
   });
 
   it('parses RFC 5987 and quoted Content-Disposition filenames', () => {
     expect(
-      fileNameFromContentDisposition(`attachment; filename*=UTF-8''LuminaVault%202026.ods`, 'fallback.ods'),
+      fileNameFromContentDisposition(
+        `attachment; filename*=UTF-8''LuminaVault%202026.ods`,
+        'fallback.ods',
+      ),
     ).toBe('LuminaVault 2026.ods');
     expect(
       fileNameFromContentDisposition(`attachment; filename="backup.zip"`, 'fallback.zip'),
@@ -41,6 +48,9 @@ describe('format and download utilities', () => {
     const paths = buildSvgAreaPaths([100, 200, 150], bounds, 1000, 220, 16, 12);
     expect(paths.linePath.startsWith('M ')).toBe(true);
     expect(paths.areaPath.endsWith('Z')).toBe(true);
-    expect(buildSvgAreaPaths([], bounds, 1000, 220, 16, 12)).toEqual({ linePath: '', areaPath: '' });
+    expect(buildSvgAreaPaths([], bounds, 1000, 220, 16, 12)).toEqual({
+      linePath: '',
+      areaPath: '',
+    });
   });
 });

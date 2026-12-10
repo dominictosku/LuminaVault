@@ -39,7 +39,8 @@ export class SubscriptionsApi {
   }
 
   generateDueSubscriptions(lookAheadDays?: number) {
-    const params = lookAheadDays != null ? new HttpParams().set('lookAheadDays', lookAheadDays) : undefined;
+    const params =
+      lookAheadDays != null ? new HttpParams().set('lookAheadDays', lookAheadDays) : undefined;
     return this.http.post<SubscriptionGenerateDueResult>(
       '/api/finance/subscriptions/generate-due',
       {},
@@ -50,6 +51,9 @@ export class SubscriptionsApi {
   uploadSubscriptionAttachment(subscriptionId: number, file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<DocumentAttachment>(`/api/finance/subscriptions/${subscriptionId}/attachments`, fd);
+    return this.http.post<DocumentAttachment>(
+      `/api/finance/subscriptions/${subscriptionId}/attachments`,
+      fd,
+    );
   }
 }

@@ -29,12 +29,12 @@ export class NotificationsComponent {
   filteredItems = computed(() => {
     const f = this.filter();
     const list = this.items();
-    if (f === 'dismissed') return list.filter(n => n.status === 'Dismissed');
-    if (f === 'unread') return list.filter(n => n.status === 'Unread');
-    return list.filter(n => n.status !== 'Dismissed');
+    if (f === 'dismissed') return list.filter((n) => n.status === 'Dismissed');
+    if (f === 'unread') return list.filter((n) => n.status === 'Unread');
+    return list.filter((n) => n.status !== 'Dismissed');
   });
 
-  unreadCount = computed(() => this.items().filter(n => n.status === 'Unread').length);
+  unreadCount = computed(() => this.items().filter((n) => n.status === 'Unread').length);
 
   constructor() {
     this.fetch();
@@ -50,7 +50,7 @@ export class NotificationsComponent {
       next: ({ active, dismissed }) => {
         const merged = [...active, ...dismissed];
         const seen = new Set<number>();
-        this.items.set(merged.filter(n => !seen.has(n.id) && seen.add(n.id)));
+        this.items.set(merged.filter((n) => !seen.has(n.id) && seen.add(n.id)));
         this.loading.set(false);
       },
       error: () => {
@@ -67,7 +67,7 @@ export class NotificationsComponent {
   open(n: Notification) {
     if (n.status === 'Unread') {
       this.api.markRead(n.id).subscribe({
-        next: updated => {
+        next: (updated) => {
           this.replace(updated);
           this.center.refresh();
         },
@@ -80,7 +80,7 @@ export class NotificationsComponent {
   dismiss(n: Notification, event: MouseEvent) {
     event.stopPropagation();
     this.api.dismiss(n.id).subscribe({
-      next: updated => {
+      next: (updated) => {
         this.replace(updated);
         this.center.refresh();
       },
@@ -92,7 +92,7 @@ export class NotificationsComponent {
     event.stopPropagation();
     this.api.remove(n.id).subscribe({
       next: () => {
-        this.items.update(list => list.filter(item => item.id !== n.id));
+        this.items.update((list) => list.filter((item) => item.id !== n.id));
         this.toast.success('Notification removed.');
         this.center.refresh();
       },
@@ -136,14 +136,18 @@ export class NotificationsComponent {
   }
 
   severityIcon(severity: NotificationSeverity): string {
-    return severity === 'Critical' ? 'pi-exclamation-triangle text-red-300'
-         : severity === 'Warning' ? 'pi-exclamation-circle text-amber-300'
-         : 'pi-info-circle text-sky-300';
+    return severity === 'Critical'
+      ? 'pi-exclamation-triangle text-red-300'
+      : severity === 'Warning'
+        ? 'pi-exclamation-circle text-amber-300'
+        : 'pi-info-circle text-sky-300';
   }
 
-  isUnread(s: NotificationStatus) { return s === 'Unread'; }
+  isUnread(s: NotificationStatus) {
+    return s === 'Unread';
+  }
 
   private replace(updated: Notification) {
-    this.items.update(list => list.map(n => n.id === updated.id ? updated : n));
+    this.items.update((list) => list.map((n) => (n.id === updated.id ? updated : n)));
   }
 }

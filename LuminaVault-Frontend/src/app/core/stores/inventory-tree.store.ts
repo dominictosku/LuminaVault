@@ -33,7 +33,7 @@ export class InventoryTreeStore {
   private categoriesInFlight: Observable<AssetCategory[]> | null = null;
 
   constructor() {
-    this.bus.invalidated$.subscribe(domain => {
+    this.bus.invalidated$.subscribe((domain) => {
       if (domain === 'all') {
         this.clear();
       } else if (domain === 'inventory-tree') {
@@ -51,29 +51,31 @@ export class InventoryTreeStore {
     if (!force && this.treeInFlight) return this.treeInFlight;
 
     const req$ = this.inventoryApi.listHouses().pipe(
-      switchMap(houses => {
+      switchMap((houses) => {
         if (!houses.length) {
           return of<InventoryTree>({ houses: [], rooms: [], furniture: [] });
         }
-        return forkJoin(houses.map(h => this.inventoryApi.listRooms(h.id))).pipe(
-          map(roomArrays => roomArrays.flat()),
-          switchMap(rooms => {
+        return forkJoin(houses.map((h) => this.inventoryApi.listRooms(h.id))).pipe(
+          map((roomArrays) => roomArrays.flat()),
+          switchMap((rooms) => {
             if (!rooms.length) {
               return of<InventoryTree>({ houses, rooms: [], furniture: [] });
             }
-            return forkJoin(rooms.map(r => this.inventoryApi.listFurniture(r.id))).pipe(
-              map(furnArrays => ({ houses, rooms, furniture: furnArrays.flat() })),
+            return forkJoin(rooms.map((r) => this.inventoryApi.listFurniture(r.id))).pipe(
+              map((furnArrays) => ({ houses, rooms, furniture: furnArrays.flat() })),
             );
           }),
         );
       }),
-      tap(tree => {
+      tap((tree) => {
         this.houses.set(tree.houses);
         this.rooms.set(tree.rooms);
         this.furniture.set(tree.furniture);
         this.treeLoaded = true;
       }),
-      finalize(() => { this.treeInFlight = null; }),
+      finalize(() => {
+        this.treeInFlight = null;
+      }),
       shareReplay(1),
     );
     this.treeInFlight = req$;
@@ -85,11 +87,13 @@ export class InventoryTreeStore {
     if (!force && this.categoriesInFlight) return this.categoriesInFlight;
 
     const req$ = this.settingsApi.listAssetCategories().pipe(
-      tap(rows => {
+      tap((rows) => {
         this.assetCategories.set(rows);
         this.categoriesLoaded = true;
       }),
-      finalize(() => { this.categoriesInFlight = null; }),
+      finalize(() => {
+        this.categoriesInFlight = null;
+      }),
       shareReplay(1),
     );
     this.categoriesInFlight = req$;

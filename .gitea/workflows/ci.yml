@@ -9,6 +9,9 @@ on:
       - "v*"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,14 +43,8 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Restore
-        run: dotnet restore LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj
-
-      - name: Build
-        run: dotnet build LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj --no-restore --configuration Release
-
-      - name: Test
-        run: dotnet test LuminaVault-Backend.Tests/LuminaVault-Backend.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"
+      - name: Backend quality, tests, coverage and dependency audit
+        run: bash scripts/ci/backend.sh
 
   frontend:
     name: Frontend (build + test)
@@ -68,17 +65,26 @@ jobs:
           cache: 'npm'
           cache-dependency-path: LuminaVault-Frontend/package-lock.json
 
-      - name: Install
-        run: npm ci
+      - name: Frontend quality, API drift, tests and build
+        run: bash ../scripts/ci/frontend.sh
 
-      - name: Lint type-check
-        run: npx tsc --noEmit -p tsconfig.app.json
-
-      - name: Test
-        run: npm test -- --watch=false
-
-      - name: Build
-        run: npm run build -- --configuration production
+  e2e:
+    name: Browser smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --prefix LuminaVault-Frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: LuminaVault-Frontend
+      - run: npm run test:e2e
+        working-directory: LuminaVault-Frontend
 
   licenses:
     name: License notice consistency
@@ -130,6 +136,7 @@ jobs:
       - backend
       - frontend
       - licenses
+      - e2e
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -151,6 +158,9 @@ jobs:
             -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-web:sha-${SHORT_SHA}" \
             -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-web:latest" \
             LuminaVault-Frontend
+
+      - name: Smoke test hardened containers
+        run: bash scripts/ci/container-smoke.sh
 
       - name: Push images to Gitea Registry
         if: github.event_name != 'pull_request'

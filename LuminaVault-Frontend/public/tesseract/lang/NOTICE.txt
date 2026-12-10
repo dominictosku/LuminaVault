@@ -1,9 +1,10 @@
-English OCR language model for Tesseract.js
+English and German OCR language models for Tesseract.js
 
-File: eng.traineddata.gz (4.0.0_best_int)
+Files: eng.traineddata.gz, deu.traineddata.gz (4.0.0_best_int)
 Upstream: naptha/tessdata, Tesseract OCR project and contributors
-Source: https://github.com/naptha/tessdata/blob/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int/eng.traineddata.gz
-SHA-256: 45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91
+Source: https://github.com/naptha/tessdata/tree/806cd9adc8c6e8abc11c782db1818c990576bebc/4.0.0_best_int
+SHA-256 (eng): 45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91
+SHA-256 (deu): f5618a8b8d07f6c7a633ce243bf075bb90f4145bb15c9264734c7cc63aa33205
 License: Apache-2.0; see LICENSE.txt in this directory.
-The compressed file is redistributed unchanged.
+The compressed files are redistributed unchanged.
 Additional worker, WASM and native-library notices: /THIRD_PARTY_NOTICES.txt

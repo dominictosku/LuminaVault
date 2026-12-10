@@ -41,7 +41,7 @@ export class LoansComponent {
   statuses = LOAN_STATUSES;
   model: LoanInput = this.defaultModel();
 
-  activeLoans = computed(() => this.loans().filter(l => l.status === 'Active'));
+  activeLoans = computed(() => this.loans().filter((l) => l.status === 'Active'));
   totals = computed(() => {
     const loans = this.activeLoans();
     return {
@@ -56,9 +56,9 @@ export class LoansComponent {
 
   constructor() {
     this.crud.configure({
-      create: input => this.api.createLoan(input),
+      create: (input) => this.api.createLoan(input),
       update: (id, input) => this.api.updateLoan(id, input),
-      delete: id => this.api.deleteLoan(id),
+      delete: (id) => this.api.deleteLoan(id),
       toastSubject: 'Loan',
       // Loans page refreshes its open schedule panel after a save so the chart reflects
       // the new principal/rate/extra-payment values, not just the list row.
@@ -66,7 +66,7 @@ export class LoansComponent {
         const refreshId = this.selectedScheduleId();
         this.reset();
         this.fetch();
-        if (refreshId) this.api.loanSchedule(refreshId).subscribe(s => this.schedule.set(s));
+        if (refreshId) this.api.loanSchedule(refreshId).subscribe((s) => this.schedule.set(s));
       },
       onRemoved: () => {
         this.reset();
@@ -84,7 +84,7 @@ export class LoansComponent {
       loans: this.api.listLoans(this.includeClosed()),
       accounts: this.refStore.loadAccounts(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.loans.set(r.loans);
         this.accounts.set(r.accounts);
         this.loading.set(false);
@@ -126,16 +126,31 @@ export class LoansComponent {
     this.selectedScheduleId.set(loan.id);
     this.scheduleLoading.set(true);
     this.api.loanSchedule(loan.id).subscribe({
-      next: s => { this.schedule.set(s); this.scheduleLoading.set(false); },
-      error: () => { this.scheduleLoading.set(false); this.schedule.set(null); },
+      next: (s) => {
+        this.schedule.set(s);
+        this.scheduleLoading.set(false);
+      },
+      error: () => {
+        this.scheduleLoading.set(false);
+        this.schedule.set(null);
+      },
     });
   }
 
   save() {
-    if (!this.model.name.trim()) { this.crud.error.set('Loan name is required.'); return; }
-    if ((Number(this.model.principal) || 0) <= 0) { this.crud.error.set('Principal must be greater than zero.'); return; }
-    if ((Number(this.model.termMonths) || 0) <= 0) { this.crud.error.set('Term must be at least one month.'); return; }
-    const account = this.accounts().find(a => a.id === this.model.accountId);
+    if (!this.model.name.trim()) {
+      this.crud.error.set('Loan name is required.');
+      return;
+    }
+    if ((Number(this.model.principal) || 0) <= 0) {
+      this.crud.error.set('Principal must be greater than zero.');
+      return;
+    }
+    if ((Number(this.model.termMonths) || 0) <= 0) {
+      this.crud.error.set('Term must be at least one month.');
+      return;
+    }
+    const account = this.accounts().find((a) => a.id === this.model.accountId);
     const input: LoanInput = {
       ...this.model,
       name: this.model.name.trim(),
@@ -145,7 +160,9 @@ export class LoansComponent {
       annualInterestRate: Number(this.model.annualInterestRate) || 0,
       termMonths: Number(this.model.termMonths) || 0,
       extraMonthlyPayment: Number(this.model.extraMonthlyPayment) || 0,
-      startDate: this.startDateValue ? new Date(this.startDateValue).toISOString() : new Date().toISOString(),
+      startDate: this.startDateValue
+        ? new Date(this.startDateValue).toISOString()
+        : new Date().toISOString(),
     };
     this.crud.save(input);
   }
@@ -159,7 +176,7 @@ export class LoansComponent {
   }
 
   onAccountChange() {
-    const account = this.accounts().find(a => a.id === this.model.accountId);
+    const account = this.accounts().find((a) => a.id === this.model.accountId);
     if (account) this.model.currency = account.currency;
   }
 
@@ -175,7 +192,9 @@ export class LoansComponent {
   }
 
   paidPercent(loan: Loan) {
-    return loan.principal <= 0 ? 0 : ((loan.principal - loan.currentBalance) / loan.principal) * 100;
+    return loan.principal <= 0
+      ? 0
+      : ((loan.principal - loan.currentBalance) / loan.principal) * 100;
   }
 
   statusClass(status: LoanStatus) {
@@ -188,7 +207,10 @@ export class LoansComponent {
 
   scheduleProgressBuckets(rows: LoanSchedule['rows']) {
     // Year-level buckets keep the table to a tractable size even on a 30-year mortgage.
-    const buckets = new Map<number, { year: number; principal: number; interest: number; balance: number }>();
+    const buckets = new Map<
+      number,
+      { year: number; principal: number; interest: number; balance: number }
+    >();
     for (const r of rows) {
       const year = new Date(r.paymentDate).getFullYear();
       const b = buckets.get(year) ?? { year, principal: 0, interest: 0, balance: r.balance };

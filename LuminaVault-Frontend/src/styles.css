@@ -1,110 +1,177 @@
-@import "tailwindcss";
-@import "primeicons/primeicons.css";
+@import 'tailwindcss';
+@import 'primeicons/primeicons.css';
 
 :root {
   color-scheme: dark;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Inter,
+    sans-serif;
   background: radial-gradient(1200px 800px at 80% -10%, #1a1530 0%, #0b0a13 60%) #0b0a13;
 }
 
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #2a2540; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #3a335a; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2540;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a335a;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
 
 .glass {
-  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .surface {
-  background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.75rem;
 }
 
 .surface-muted {
-  background: rgba(255,255,255,0.035);
-  border: 1px solid rgba(255,255,255,0.07);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 0.65rem;
 }
 
 .btn {
-  display: inline-flex; align-items: center; gap: 0.5rem;
-  padding: 0.55rem 0.95rem; border-radius: 0.7rem;
-  font-weight: 500; font-size: 0.92rem;
-  transition: transform 120ms ease, background 160ms ease, box-shadow 200ms ease;
-  cursor: pointer; user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 0.7rem;
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition:
+    transform 120ms ease,
+    background 160ms ease,
+    box-shadow 200ms ease;
+  cursor: pointer;
+  user-select: none;
   border: 1px solid transparent;
 }
-.btn:active { transform: scale(0.97); }
+.btn:active {
+  transform: scale(0.97);
+}
 .btn-primary {
   background: linear-gradient(135deg, #8b5cf6, #ec4899);
   color: white;
   box-shadow: 0 6px 20px -8px rgba(139, 92, 246, 0.6);
 }
-.btn-primary:hover { box-shadow: 0 8px 24px -8px rgba(139, 92, 246, 0.8); }
+.btn-primary:hover {
+  box-shadow: 0 8px 24px -8px rgba(139, 92, 246, 0.8);
+}
 .btn-ghost {
-  background: rgba(255,255,255,0.04);
-  border-color: rgba(255,255,255,0.08);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
   color: #e5e7eb;
 }
-.btn-ghost:hover { background: rgba(255,255,255,0.08); }
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
 .btn-danger {
-  background: rgba(239,68,68,0.15);
-  border-color: rgba(239,68,68,0.4);
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
   color: #fca5a5;
 }
-.btn-danger:hover { background: rgba(239,68,68,0.25); }
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+}
 .btn-warning {
-  background: rgba(245,158,11,0.15);
-  border-color: rgba(245,158,11,0.4);
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.4);
   color: #fcd34d;
 }
-.btn-warning:hover { background: rgba(245,158,11,0.25); }
+.btn-warning:hover {
+  background: rgba(245, 158, 11, 0.25);
+}
 
 /* In the `components` layer so Tailwind utilities (pl-9, w-44, py-1, …) can override
    these base styles. Unlayered rules win against the utilities layer in Tailwind v4,
    which is why `.input pl-9` left the search icon overlapping the text. */
 @layer components {
-  .input, .select, .textarea {
+  .input,
+  .select,
+  .textarea {
     width: 100%;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     color: #e5e7eb;
     padding: 0.6rem 0.85rem;
     border-radius: 0.6rem;
     outline: none;
-    transition: border-color 160ms ease, box-shadow 160ms ease;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease;
     font-size: 0.95rem;
   }
-  .input:focus, .select:focus, .textarea:focus {
+  .input:focus,
+  .select:focus,
+  .textarea:focus {
     border-color: #a78bfa;
-    box-shadow: 0 0 0 3px rgba(167,139,250,0.18);
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
   }
 }
-.label { display:block; font-size: 0.78rem; color:#a3a0b8; margin-bottom: 0.3rem; letter-spacing: 0.02em; text-transform: uppercase; }
-
-.tag {
-  display:inline-flex; padding: 2px 8px; border-radius: 999px;
-  background: rgba(139,92,246,0.15);
-  color:#c4b5fd; font-size:0.72rem; border:1px solid rgba(139,92,246,0.3);
+.label {
+  display: block;
+  font-size: 0.78rem;
+  color: #a3a0b8;
+  margin-bottom: 0.3rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
-.fade-in { animation: fadeIn 200ms ease both; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.tag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.15);
+  color: #c4b5fd;
+  font-size: 0.72rem;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+}
+
+.fade-in {
+  animation: fadeIn 200ms ease both;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 
 .hero-glow {
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(600px 300px at 30% 20%, rgba(139,92,246,0.18), transparent 60%),
-              radial-gradient(500px 300px at 80% 80%, rgba(236,72,153,0.12), transparent 60%);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(600px 300px at 30% 20%, rgba(139, 92, 246, 0.18), transparent 60%),
+    radial-gradient(500px 300px at 80% 80%, rgba(236, 72, 153, 0.12), transparent 60%);
 }
 
 .chart-tooltip {
@@ -115,19 +182,35 @@ html, body {
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);
-  border: 1px solid rgba(255,255,255,0.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.55rem;
-  background: rgba(12,10,22,0.94);
-  box-shadow: 0 18px 45px -25px rgba(0,0,0,0.85);
+  background: rgba(12, 10, 22, 0.94);
+  box-shadow: 0 18px 45px -25px rgba(0, 0, 0, 0.85);
   color: #e5e7eb;
   padding: 0.45rem 0.6rem;
   font-size: 0.72rem;
   line-height: 1.35;
-  transition: opacity 140ms ease, transform 140ms ease;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
 }
 
 .group:hover > .chart-tooltip,
 .group:focus-within > .chart-tooltip {
   opacity: 1;
   transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

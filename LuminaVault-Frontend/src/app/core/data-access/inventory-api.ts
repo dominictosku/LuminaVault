@@ -36,17 +36,20 @@ export class InventoryApi {
   }
 
   createHouse(name: string, description?: string) {
-    return this.http.post<House>('/api/houses', { name, description })
+    return this.http
+      .post<House>('/api/houses', { name, description })
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   updateHouse(id: number, name: string, description?: string) {
-    return this.http.put<House>(`/api/houses/${id}`, { name, description })
+    return this.http
+      .put<House>(`/api/houses/${id}`, { name, description })
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteHouse(id: number) {
-    return this.http.delete<void>(`/api/houses/${id}`)
+    return this.http
+      .delete<void>(`/api/houses/${id}`)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
@@ -55,17 +58,20 @@ export class InventoryApi {
   }
 
   createRoom(houseId: number, room: Omit<Room, 'id' | 'houseId'>) {
-    return this.http.post<Room>(`/api/houses/${houseId}/rooms`, room)
+    return this.http
+      .post<Room>(`/api/houses/${houseId}/rooms`, room)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   updateRoom(id: number, room: Omit<Room, 'id' | 'houseId'>) {
-    return this.http.put<Room>(`/api/rooms/${id}`, room)
+    return this.http
+      .put<Room>(`/api/rooms/${id}`, room)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteRoom(id: number) {
-    return this.http.delete<void>(`/api/rooms/${id}`)
+    return this.http
+      .delete<void>(`/api/rooms/${id}`)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
@@ -77,7 +83,8 @@ export class InventoryApi {
     roomId: number,
     furniture: Omit<Furniture, 'id' | 'roomId' | 'itemCount' | 'containerCount'>,
   ) {
-    return this.http.post<Furniture>(`/api/rooms/${roomId}/furniture`, furniture)
+    return this.http
+      .post<Furniture>(`/api/rooms/${roomId}/furniture`, furniture)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
@@ -85,12 +92,14 @@ export class InventoryApi {
     id: number,
     furniture: Omit<Furniture, 'id' | 'roomId' | 'itemCount' | 'containerCount'>,
   ) {
-    return this.http.put<Furniture>(`/api/furniture/${id}`, furniture)
+    return this.http
+      .put<Furniture>(`/api/furniture/${id}`, furniture)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteFurniture(id: number) {
-    return this.http.delete<void>(`/api/furniture/${id}`)
+    return this.http
+      .delete<void>(`/api/furniture/${id}`)
       .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
@@ -119,7 +128,8 @@ export class InventoryApi {
     if (opts.furnitureId) params = params.set('furnitureId', opts.furnitureId);
     if (opts.containerId) params = params.set('containerId', opts.containerId);
     if (opts.roomId) params = params.set('roomId', opts.roomId);
-    if (opts.needsBatteryCharge != null) params = params.set('needsBatteryCharge', opts.needsBatteryCharge);
+    if (opts.needsBatteryCharge != null)
+      params = params.set('needsBatteryCharge', opts.needsBatteryCharge);
     if (opts.cursor) params = params.set('cursor', opts.cursor);
     if (opts.pageSize) params = params.set('pageSize', opts.pageSize);
     return this.http.get<ItemPage>('/api/items', { params });
@@ -131,7 +141,9 @@ export class InventoryApi {
   listAllItems(opts: ItemQuery = {}): Observable<Item[]> {
     const pageSize = 500;
     return this.listItems({ ...opts, pageSize }).pipe(
-      expand(page => (page.nextCursor ? this.listItems({ ...opts, pageSize, cursor: page.nextCursor }) : EMPTY)),
+      expand((page) =>
+        page.nextCursor ? this.listItems({ ...opts, pageSize, cursor: page.nextCursor }) : EMPTY,
+      ),
       reduce((all, page) => all.concat(page.items), [] as Item[]),
     );
   }

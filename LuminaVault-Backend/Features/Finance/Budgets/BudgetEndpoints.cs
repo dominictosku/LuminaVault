@@ -62,7 +62,7 @@ internal static class BudgetEndpoints
         budgets.MapPut("/{id:int}", async (int id, [FromBody] FinanceBudgetInput input, AppDbContext db, CategorySpendingService spending, CancellationToken ct) =>
         {
             var budget = await db.FinanceBudgets.FindAsync([id], ct);
-            if (budget is null) return Results.NotFound();
+            if (budget is null) return Problem.NotFound();
             var validation = ValidateBudget(input);
             if (validation is not null) return validation;
             var category = input.Category.Trim();
@@ -79,7 +79,7 @@ internal static class BudgetEndpoints
         budgets.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var budget = await db.FinanceBudgets.FindAsync(id);
-            if (budget is null) return Results.NotFound();
+            if (budget is null) return Problem.NotFound();
             db.FinanceBudgets.Remove(budget);
             await db.SaveChangesAsync();
             return Results.NoContent();

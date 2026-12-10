@@ -15,7 +15,10 @@ describe('LoginComponent two-factor challenge', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { login, register: vi.fn() } },
-        { provide: AuthApi, useValue: { authStatus: () => of({ hasUser: true, requiresSetupSecret: false }) } },
+        {
+          provide: AuthApi,
+          useValue: { authStatus: () => of({ hasUser: true, requiresSetupSecret: false }) },
+        },
         { provide: Router, useValue: { navigate } },
       ],
     });
@@ -25,7 +28,13 @@ describe('LoginComponent two-factor challenge', () => {
   }
 
   const challenge = () =>
-    throwError(() => new HttpErrorResponse({ status: 401, error: { twoFactorRequired: true } }));
+    throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 401,
+          error: { twoFactorRequired: true, challengeToken: 'mfa-challenge' },
+        }),
+    );
 
   it('switches to the code step when the backend reports twoFactorRequired', () => {
     const { component, login, navigate } = create();
@@ -51,7 +60,7 @@ describe('LoginComponent two-factor challenge', () => {
     component.totpCode = '123456';
     component.submit(); // code step -> success
 
-    expect(login).toHaveBeenLastCalledWith('tester', 'password123', '123456', undefined);
+    expect(login).toHaveBeenLastCalledWith('tester', '', '123456', undefined, 'mfa-challenge');
     expect(navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
@@ -66,7 +75,13 @@ describe('LoginComponent two-factor challenge', () => {
 
     component.submit();
 
-    expect(login).toHaveBeenLastCalledWith('tester', 'password123', undefined, 'ABCDE-FGHIJ');
+    expect(login).toHaveBeenLastCalledWith(
+      'tester',
+      'password123',
+      undefined,
+      'ABCDE-FGHIJ',
+      undefined,
+    );
   });
 
   it('shows an invalid-credentials error for a non-2FA 401', () => {

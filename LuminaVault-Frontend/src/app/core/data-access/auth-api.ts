@@ -1,3 +1,4 @@
+import { TwoFactorDisableResponse, DeviceSessionDto } from '../models/api.generated';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
@@ -12,14 +13,28 @@ import {
 export class AuthApi {
   private http = inject(HttpClient);
 
+  sessions() {
+    return this.http.get<DeviceSessionDto[]>('/api/auth/sessions');
+  }
+  revokeSession(id: string) {
+    return this.http.delete<void>(`/api/auth/sessions/${encodeURIComponent(id)}`);
+  }
+
   authStatus() {
     return this.http.get<AuthStatus>('/api/auth/status');
   }
 
-  login(username: string, password: string, totpCode?: string, recoveryCode?: string) {
+  login(
+    username: string,
+    password: string,
+    totpCode?: string,
+    recoveryCode?: string,
+    challengeToken?: string,
+  ) {
     return this.http.post<AuthResponse>('/api/auth/login', {
-      username,
-      password,
+      username: challengeToken ? null : username,
+      password: challengeToken ? null : password,
+      challengeToken,
       totpCode: totpCode || null,
       recoveryCode: recoveryCode || null,
     });
@@ -38,7 +53,7 @@ export class AuthApi {
   }
 
   twoFactorDisable(password: string) {
-    return this.http.post<TwoFactorStatus>('/api/auth/2fa/disable', { password });
+    return this.http.post<TwoFactorDisableResponse>('/api/auth/2fa/disable', { password });
   }
 
   register(username: string, password: string, setupSecret?: string) {

@@ -25,41 +25,67 @@ export class SceneAnimator {
     this.clearAnimations();
 
     const closeAllFurniture = () => {
-      for (const f of furniture) for (const o of f.openables) {
-        this.trackTween(gsap.to(o.obj.position, {
-          x: o.closed.position.x, y: o.closed.position.y, z: o.closed.position.z,
-          duration: 0.6, ease: 'power2.inOut',
-        }));
-        this.trackTween(gsap.to(o.obj.rotation, {
-          x: o.closed.rotation.x, y: o.closed.rotation.y, z: o.closed.rotation.z,
-          duration: 0.6, ease: 'power2.inOut',
-        }));
-      }
+      for (const f of furniture)
+        for (const o of f.openables) {
+          this.trackTween(
+            gsap.to(o.obj.position, {
+              x: o.closed.position.x,
+              y: o.closed.position.y,
+              z: o.closed.position.z,
+              duration: 0.6,
+              ease: 'power2.inOut',
+            }),
+          );
+          this.trackTween(
+            gsap.to(o.obj.rotation, {
+              x: o.closed.rotation.x,
+              y: o.closed.rotation.y,
+              z: o.closed.rotation.z,
+              duration: 0.6,
+              ease: 'power2.inOut',
+            }),
+          );
+        }
     };
 
     const fadeMarker = (m: THREE.Mesh, target: number, duration: number, delay = 0) => {
       const mats: THREE.Material[] = [];
-      m.traverse(o => {
+      m.traverse((o) => {
         const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
         if (!mat) return;
         const arr = Array.isArray(mat) ? mat : [mat];
-        for (const a of arr) { a.transparent = true; mats.push(a); }
+        for (const a of arr) {
+          a.transparent = true;
+          mats.push(a);
+        }
       });
       for (const mat of mats) this.trackTween(gsap.to(mat, { opacity: target, duration, delay }));
     };
 
     const hideAllFurnitureItems = () => {
-      furniture.forEach(f => f.itemMarkers.forEach(m => {
-        fadeMarker(m, 0, 0.3);
-        this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
-      }));
+      furniture.forEach((f) =>
+        f.itemMarkers.forEach((m) => {
+          fadeMarker(m, 0, 0.3);
+          this.trackTween(
+            gsap.delayedCall(0.3, () => {
+              m.visible = false;
+            }),
+          );
+        }),
+      );
     };
 
     const hideAllLooseItems = () => {
-      rooms.forEach(r => r.looseItemMarkers.forEach(m => {
-        fadeMarker(m, 0, 0.3);
-        this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
-      }));
+      rooms.forEach((r) =>
+        r.looseItemMarkers.forEach((m) => {
+          fadeMarker(m, 0, 0.3);
+          this.trackTween(
+            gsap.delayedCall(0.3, () => {
+              m.visible = false;
+            }),
+          );
+        }),
+      );
     };
 
     const revealMarkers = (markers: THREE.Mesh[]) => {
@@ -68,7 +94,14 @@ export class SceneAnimator {
         const target = (m.userData['basePos'] as THREE.Vector3).clone();
         m.position.set(target.x, target.y - 0.5, target.z);
         fadeMarker(m, 1, 0.4, i * 0.04);
-        this.trackTween(gsap.to(m.position, { y: target.y, duration: 0.6, delay: i * 0.04, ease: 'back.out(1.6)' }));
+        this.trackTween(
+          gsap.to(m.position, {
+            y: target.y,
+            duration: 0.6,
+            delay: i * 0.04,
+            ease: 'back.out(1.6)',
+          }),
+        );
       });
     };
 
@@ -76,7 +109,9 @@ export class SceneAnimator {
       this.flyTo(new THREE.Vector3(12, 14, 16), new THREE.Vector3(2, 0, 2));
       for (const r of rooms) {
         this.trackTween(gsap.to(r.wallMat, { opacity: 0.18, duration: 0.6 }));
-        this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: 0.85, duration: 0.6 }));
+        this.trackTween(
+          gsap.to(r.glowEdges.material as THREE.Material, { opacity: 0.85, duration: 0.6 }),
+        );
       }
       hideAllFurnitureItems();
       hideAllLooseItems();
@@ -84,7 +119,7 @@ export class SceneAnimator {
     }
 
     if (state.mode === 'room' && state.room) {
-      const room = rooms.find(rm => rm.data.id === state.room!.id);
+      const room = rooms.find((rm) => rm.data.id === state.room!.id);
       if (!room) return;
       const view = roomCameraView(room.data);
       this.flyTo(
@@ -94,27 +129,44 @@ export class SceneAnimator {
       for (const r of rooms) {
         const focused = r.data.id === state.room.id;
         this.trackTween(gsap.to(r.wallMat, { opacity: focused ? 0.05 : 0.02, duration: 0.5 }));
-        this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: focused ? 1 : 0.15, duration: 0.5 }));
+        this.trackTween(
+          gsap.to(r.glowEdges.material as THREE.Material, {
+            opacity: focused ? 1 : 0.15,
+            duration: 0.5,
+          }),
+        );
       }
       hideAllFurnitureItems();
       closeAllFurniture();
 
-      rooms.forEach(r => {
+      rooms.forEach((r) => {
         if (r.data.id === state.room!.id) {
           revealMarkers(r.looseItemMarkers);
         } else {
-          r.looseItemMarkers.forEach(m => {
-            this.trackTween(gsap.to(m.material as THREE.Material, { opacity: 0, duration: 0.3, onComplete: () => { m.visible = false; } }));
+          r.looseItemMarkers.forEach((m) => {
+            this.trackTween(
+              gsap.to(m.material as THREE.Material, {
+                opacity: 0,
+                duration: 0.3,
+                onComplete: () => {
+                  m.visible = false;
+                },
+              }),
+            );
           });
         }
       });
     }
 
     if (state.mode === 'furniture' && state.furniture) {
-      const fmesh = furniture.find(fm => fm.data.id === state.furniture!.id);
+      const fmesh = furniture.find((fm) => fm.data.id === state.furniture!.id);
       if (!fmesh) return;
       const wp = fmesh.group.position;
-      const view = furnitureCameraView({ x: wp.x, y: wp.y, z: wp.z }, fmesh.group.rotation.y, fmesh.data.height);
+      const view = furnitureCameraView(
+        { x: wp.x, y: wp.y, z: wp.z },
+        fmesh.group.rotation.y,
+        fmesh.data.height,
+      );
       this.flyTo(
         new THREE.Vector3(view.camPos.x, view.camPos.y, view.camPos.z),
         new THREE.Vector3(view.target.x, view.target.y, view.target.z),
@@ -123,38 +175,67 @@ export class SceneAnimator {
       for (const f of furniture) {
         const opening = f.data.id === fmesh.data.id;
         for (const o of f.openables) {
-          const target = opening ? o.open : { position: o.closed.position, rotation: o.closed.rotation };
+          const target = opening
+            ? o.open
+            : { position: o.closed.position, rotation: o.closed.rotation };
           if (target.position) {
-            this.trackTween(gsap.to(o.obj.position, {
-              x: target.position.x, y: target.position.y, z: target.position.z,
-              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut',
-            }));
+            this.trackTween(
+              gsap.to(o.obj.position, {
+                x: target.position.x,
+                y: target.position.y,
+                z: target.position.z,
+                duration: 0.9,
+                ease: opening ? 'power3.out' : 'power2.inOut',
+              }),
+            );
           } else if (!opening) {
-            this.trackTween(gsap.to(o.obj.position, {
-              x: o.closed.position.x, y: o.closed.position.y, z: o.closed.position.z,
-              duration: 0.6, ease: 'power2.inOut',
-            }));
+            this.trackTween(
+              gsap.to(o.obj.position, {
+                x: o.closed.position.x,
+                y: o.closed.position.y,
+                z: o.closed.position.z,
+                duration: 0.6,
+                ease: 'power2.inOut',
+              }),
+            );
           }
           if (target.rotation) {
-            this.trackTween(gsap.to(o.obj.rotation, {
-              x: target.rotation.x, y: target.rotation.y, z: target.rotation.z,
-              duration: 0.9, ease: opening ? 'power3.out' : 'power2.inOut',
-            }));
+            this.trackTween(
+              gsap.to(o.obj.rotation, {
+                x: target.rotation.x,
+                y: target.rotation.y,
+                z: target.rotation.z,
+                duration: 0.9,
+                ease: opening ? 'power3.out' : 'power2.inOut',
+              }),
+            );
           } else if (!opening) {
-            this.trackTween(gsap.to(o.obj.rotation, {
-              x: o.closed.rotation.x, y: o.closed.rotation.y, z: o.closed.rotation.z,
-              duration: 0.6, ease: 'power2.inOut',
-            }));
+            this.trackTween(
+              gsap.to(o.obj.rotation, {
+                x: o.closed.rotation.x,
+                y: o.closed.rotation.y,
+                z: o.closed.rotation.z,
+                duration: 0.6,
+                ease: 'power2.inOut',
+              }),
+            );
           }
         }
       }
 
       revealMarkers(fmesh.itemMarkers);
-      furniture.filter(f => f.data.id !== fmesh.data.id)
-        .forEach(f => f.itemMarkers.forEach(m => {
-          fadeMarker(m, 0, 0.3);
-          this.trackTween(gsap.delayedCall(0.3, () => { m.visible = false; }));
-        }));
+      furniture
+        .filter((f) => f.data.id !== fmesh.data.id)
+        .forEach((f) =>
+          f.itemMarkers.forEach((m) => {
+            fadeMarker(m, 0, 0.3);
+            this.trackTween(
+              gsap.delayedCall(0.3, () => {
+                m.visible = false;
+              }),
+            );
+          }),
+        );
       hideAllLooseItems();
     }
   }
@@ -168,11 +249,19 @@ export class SceneAnimator {
       positions[i * 3] = pos.x;
       positions[i * 3 + 1] = pos.y;
       positions[i * 3 + 2] = pos.z;
-      velocities.push(new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(2));
+      velocities.push(
+        new THREE.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(
+          2,
+        ),
+      );
     }
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
-      color: 0xff6fb3, size: 0.08, transparent: true, opacity: 1, depthWrite: false,
+      color: 0xff6fb3,
+      size: 0.08,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
     });
     const pts = new THREE.Points(geo, mat);
     this.scene.add(pts);
@@ -223,15 +312,33 @@ export class SceneAnimator {
   private flyTo(camPos: THREE.Vector3, target: THREE.Vector3) {
     const tl = gsap.timeline();
     this.activeTimelines.push(tl);
-    tl.to(this.camera.position, {
-      x: camPos.x, y: camPos.y, z: camPos.z,
-      duration: 1.2, ease: 'power3.inOut',
-      onUpdate: () => { if (!this.disposed) this.controls.update(); },
-    }, 0);
-    tl.to(this.controls.target, {
-      x: target.x, y: target.y, z: target.z,
-      duration: 1.2, ease: 'power3.inOut',
-      onUpdate: () => { if (!this.disposed) this.controls.update(); },
-    }, 0);
+    tl.to(
+      this.camera.position,
+      {
+        x: camPos.x,
+        y: camPos.y,
+        z: camPos.z,
+        duration: 1.2,
+        ease: 'power3.inOut',
+        onUpdate: () => {
+          if (!this.disposed) this.controls.update();
+        },
+      },
+      0,
+    );
+    tl.to(
+      this.controls.target,
+      {
+        x: target.x,
+        y: target.y,
+        z: target.z,
+        duration: 1.2,
+        ease: 'power3.inOut',
+        onUpdate: () => {
+          if (!this.disposed) this.controls.update();
+        },
+      },
+      0,
+    );
   }
 }

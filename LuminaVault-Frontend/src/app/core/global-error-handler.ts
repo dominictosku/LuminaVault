@@ -20,9 +20,6 @@ export class GlobalErrorHandler implements ErrorHandler {
   }
 
   private looksLikeHttpError(error: unknown): boolean {
-    return typeof error === 'object'
-      && error !== null
-      && 'status' in error
-      && 'url' in error;
+    return typeof error === 'object' && error !== null && 'status' in error && 'url' in error;
   }
 }

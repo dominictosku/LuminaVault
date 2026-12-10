@@ -15,5 +15,14 @@ export type {
 } from './api.generated';
 
 export const FURNITURE_KINDS: FurnitureKind[] = [
-  'Cabinet', 'Drawer', 'Shelf', 'Wardrobe', 'Desk', 'Table', 'Sofa', 'Bed', 'Box', 'Other',
+  'Cabinet',
+  'Drawer',
+  'Shelf',
+  'Wardrobe',
+  'Desk',
+  'Table',
+  'Sofa',
+  'Bed',
+  'Box',
+  'Other',
 ];

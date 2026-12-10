@@ -36,14 +36,14 @@ internal static class BankCsvEndpoints
     {
         var g = app.MapGroup("/api/data/import/bank-csv").RequireAuthorization().WithTags("Data");
 
-        g.MapPost("/preview", ([FromForm] IFormFile file) =>
+        g.MapPost("/preview", ([FromForm] IFormFile file, CancellationToken ct) =>
         {
             if (FormFileValidation.RequireExtension(file, ".csv", "Choose a CSV file.",
                     "Only .csv files are supported.") is { } fileFailure)
                 return fileFailure;
 
             using var stream = file.OpenReadStream();
-            var preview = BankCsvImportService.Preview(stream);
+            var preview = BankCsvImportService.Preview(stream, ct);
             return preview is null
                 ? Problem.BadRequest("The CSV file does not contain a header row.")
                 : TypedResults.Ok(preview);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LuminaVault.Data;
+using LuminaVault.Storage;
 using LuminaVault.Validation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -37,42 +38,49 @@ public static class OdsEndpoints
     {
         var g = app.MapGroup("/api/data").RequireAuthorization().WithTags("Data");
 
-        g.MapGet("/export/ods", async (AppDbContext db, CancellationToken ct) =>
+        g.MapGet("/export/ods", async (AppDbContext db, StoragePaths storage, CancellationToken ct) =>
         {
-            var accounts = await db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct);
-            var transactions = await db.FinanceTransactions.AsNoTracking()
+            // Enumerate each no-tracking query only when its sheet is written; the
+            // export never holds the complete transaction/inventory tables in memory.
+            await db.Database.OpenConnectionAsync(ct);
+            var accounts = db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).AsEnumerable();
+            var transactions = db.FinanceTransactions.AsNoTracking()
                 .Include(t => t.Account).Include(t => t.TransferAccount).Include(t => t.Splits)
                 .OrderByDescending(t => t.OccurredOn).ThenByDescending(t => t.Id)
-                .ToListAsync(ct);
-            var holdings = await db.Holdings.AsNoTracking()
+                .AsEnumerable();
+            var holdings = db.Holdings.AsNoTracking()
                 .Include(h => h.Account)
                 .OrderBy(h => h.Account!.Name).ThenBy(h => h.Symbol)
-                .ToListAsync(ct);
-            var monthlySummaries = await db.MonthlyAccountSummaries.AsNoTracking()
+                .AsEnumerable();
+            var monthlySummaries = db.MonthlyAccountSummaries.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderByDescending(s => s.Month).ThenBy(s => s.Account!.Name)
-                .ToListAsync(ct);
-            var budgets = await db.FinanceBudgets.AsNoTracking()
+                .AsEnumerable();
+            var budgets = db.FinanceBudgets.AsNoTracking()
                 .OrderByDescending(b => b.Month).ThenBy(b => b.Category)
-                .ToListAsync(ct);
-            var balanceSnapshots = await db.AccountBalanceSnapshots.AsNoTracking()
+                .AsEnumerable();
+            var balanceSnapshots = db.AccountBalanceSnapshots.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderByDescending(s => s.SnapshotDate).ThenBy(s => s.Account!.Name)
-                .ToListAsync(ct);
-            var subscriptions = await db.Subscriptions.AsNoTracking()
+                .AsEnumerable();
+            var subscriptions = db.Subscriptions.AsNoTracking()
                 .Include(s => s.Account)
                 .OrderBy(s => s.NextDueOn)
-                .ToListAsync(ct);
-            var assetCategories = await db.AssetCategories.AsNoTracking()
+                .AsEnumerable();
+            var assetCategories = db.AssetCategories.AsNoTracking()
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-                .ToListAsync(ct);
-            var financeCategories = await db.FinanceCategories.AsNoTracking()
+                .AsEnumerable();
+            var financeCategories = db.FinanceCategories.AsNoTracking()
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-                .ToListAsync(ct);
-            var assets = await db.Items.AsNoTracking().OrderBy(i => i.Name).ToListAsync(ct);
-            var loans = await db.Loans.AsNoTracking().Include(l => l.Account).OrderBy(l => l.Name).ToListAsync(ct);
+                .AsEnumerable();
+            var assets = db.Items.AsNoTracking().OrderBy(i => i.Name).AsEnumerable();
+            var loans = db.Loans.AsNoTracking().Include(l => l.Account).OrderBy(l => l.Name).AsEnumerable();
 
-            var bytes = OdsWriter.Build(new[]
+            var exportDir = Directory.CreateDirectory(Path.Combine(storage.DataDirectory, ".exports"));
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(exportDir.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var stream = new FileStream(Path.Combine(exportDir.FullName, Guid.NewGuid().ToString("N") + ".ods"),
+                FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+            try { OdsWriter.Write(stream, new[]
             {
                 OdsExport.Accounts(accounts),
                 OdsExport.Transactions(transactions),
@@ -85,10 +93,12 @@ public static class OdsEndpoints
                 OdsExport.FinanceCategories(financeCategories),
                 OdsExport.Assets(assets),
                 OdsExport.Loans(loans),
-            });
+            }, ct);
 
             var fileName = $"LuminaVault-export-{DateTime.UtcNow:yyyy-MM-dd}.ods";
-            return Results.File(bytes, "application/vnd.oasis.opendocument.spreadsheet", fileName);
+            stream.Position = 0;
+            return Results.File(stream, "application/vnd.oasis.opendocument.spreadsheet", fileName);
+            } catch { await stream.DisposeAsync(); throw; }
         });
 
         // Big sheets can take a real moment to parse + insert; bump from the 30s default.
@@ -105,9 +115,9 @@ public static class OdsEndpoints
             // Order matters: accounts first (others FK to them), then categories,
             // then dependent entities. Wrap all steps in a transaction so an error
             // mid-import rolls back cleanly instead of leaving partial data.
-            await using var tx = await db.Database.BeginTransactionAsync();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var accountCount = await OdsImport.Accounts(tables, db, warnings);
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
             var financeCategoryCount = await OdsImport.FinanceCategories(tables, db, warnings);
             var subscriptionCount = await OdsImport.Subscriptions(tables, db, warnings);
             var assetCategoryCount = await OdsImport.AssetCategories(tables, db, warnings);
@@ -119,8 +129,8 @@ public static class OdsEndpoints
             await RecalculateImportedHoldings(db, holdingsProjection, ct);
             var holdingCount = await OdsImport.Holdings(tables, db, warnings);
             var loanCount = await OdsImport.Loans(tables, db, warnings);
-            await db.SaveChangesAsync();
-            await tx.CommitAsync();
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
 
             return Results.Ok(new OdsImportResult(
                 accountCount, transactionCount, holdingCount, monthlySummaryCount, subscriptionCount,
@@ -182,7 +192,7 @@ public static class OdsEndpoints
             var warnings = new List<string>();
             var counts = new ImportCounts();
 
-            await using var tx = await db.Database.BeginTransactionAsync();
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             switch (Normalize(mapping.Target))
             {
                 case "accounts":
@@ -220,7 +230,7 @@ public static class OdsEndpoints
             await ledger.RecalculateBalancesAsync(ct);
             if (counts.Transactions > 0)
                 await RecalculateImportedHoldings(db, holdingsProjection, ct);
-            await tx.CommitAsync();
+            await tx.CommitAsync(ct);
             return Results.Ok(new OdsImportResult(
                 counts.Accounts, counts.Transactions, counts.Holdings, counts.MonthlySummaries, counts.Subscriptions,
                 counts.FinanceCategories, counts.AssetCategories, counts.Assets, counts.Loans, warnings.ToArray()));

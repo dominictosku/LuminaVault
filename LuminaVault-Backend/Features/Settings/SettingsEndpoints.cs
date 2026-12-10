@@ -53,14 +53,14 @@ public static class SettingsEndpoints
             c => new FinanceCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt),
             RenameFinanceCategoryReferencesAsync);
 
-        g.MapGet("/finance-category-rules", async (AppDbContext db) =>
-            await db.FinanceCategoryRules
+        g.MapGet("/finance-category-rules", async (AppDbContext db, CancellationToken ct) =>
+            await db.FinanceCategoryRules.AsNoTracking()
                 .OrderBy(r => r.Priority)
                 .ThenBy(r => r.Pattern)
                 .Select(r => new FinanceCategoryRuleDto(
                     r.Id, r.Pattern, r.Category, r.MatchPayee, r.MatchDescription,
                     r.IsActive, r.Priority, r.CreatedAt, r.UpdatedAt))
-                .ToListAsync());
+                .ToListAsync(ct));
 
         g.MapPost("/finance-category-rules", async ([FromBody] FinanceCategoryRuleInput input, AppDbContext db) =>
         {
@@ -78,7 +78,7 @@ public static class SettingsEndpoints
         g.MapPut("/finance-category-rules/{id:int}", async (int id, [FromBody] FinanceCategoryRuleInput input, AppDbContext db) =>
         {
             var rule = await db.FinanceCategoryRules.FindAsync(id);
-            if (rule is null) return Results.NotFound();
+            if (rule is null) return Problem.NotFound();
             var validation = ValidateRule(input);
             if (validation is not null) return validation;
 
@@ -92,18 +92,18 @@ public static class SettingsEndpoints
         g.MapDelete("/finance-category-rules/{id:int}", async (int id, AppDbContext db) =>
         {
             var rule = await db.FinanceCategoryRules.FindAsync(id);
-            if (rule is null) return Results.NotFound();
+            if (rule is null) return Problem.NotFound();
             db.FinanceCategoryRules.Remove(rule);
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
 
-        g.MapGet("/exchange-rates", async (AppDbContext db) =>
-            await db.ExchangeRates
+        g.MapGet("/exchange-rates", async (AppDbContext db, CancellationToken ct) =>
+            await db.ExchangeRates.AsNoTracking()
                 .OrderBy(r => r.Currency)
                 .ThenByDescending(r => r.EffectiveDate)
                 .Select(r => new ExchangeRateDto(r.Id, r.Currency, r.EffectiveDate, r.RateToBase, r.UpdatedAt))
-                .ToListAsync());
+                .ToListAsync(ct));
 
         g.MapPost("/exchange-rates", async ([FromBody] ExchangeRateInput input, AppDbContext db) =>
         {
@@ -131,7 +131,7 @@ public static class SettingsEndpoints
         g.MapPut("/exchange-rates/{id:int}", async (int id, [FromBody] ExchangeRateInput input, AppDbContext db) =>
         {
             var rate = await db.ExchangeRates.FindAsync(id);
-            if (rate is null) return Results.NotFound();
+            if (rate is null) return Problem.NotFound();
             var validation = ValidateRate(input);
             if (validation is not null) return validation;
             var currency = input.Currency.Trim().ToUpperInvariant();
@@ -152,7 +152,7 @@ public static class SettingsEndpoints
         g.MapDelete("/exchange-rates/{id:int}", async (int id, AppDbContext db) =>
         {
             var rate = await db.ExchangeRates.FindAsync(id);
-            if (rate is null) return Results.NotFound();
+            if (rate is null) return Problem.NotFound();
             db.ExchangeRates.Remove(rate);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -222,13 +222,13 @@ public static class SettingsEndpoints
         where TEntity : class, INamedCategory, new()
         where TInput : INamedCategoryInput
     {
-        group.MapGet($"/{urlSegment}", async (AppDbContext db) =>
+        group.MapGet($"/{urlSegment}", async (AppDbContext db, CancellationToken ct) =>
             await dbSet(db)
                 .AsNoTracking()
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Name)
                 .Select(c => map(c))
-                .ToListAsync());
+                .ToListAsync(ct));
 
         group.MapPost($"/{urlSegment}", async ([FromBody] TInput input, AppDbContext db) =>
         {
@@ -252,7 +252,7 @@ public static class SettingsEndpoints
         group.MapPut($"/{urlSegment}/{{id:int}}", async (int id, [FromBody] TInput input, AppDbContext db) =>
         {
             var category = await dbSet(db).FindAsync(id);
-            if (category is null) return Results.NotFound();
+            if (category is null) return Problem.NotFound();
             var name = (input.Name ?? "").Trim();
             if (string.IsNullOrWhiteSpace(name))
                 return Problem.BadRequest("Category name is required.");
@@ -284,7 +284,7 @@ public static class SettingsEndpoints
         group.MapDelete($"/{urlSegment}/{{id:int}}", async (int id, AppDbContext db) =>
         {
             var category = await dbSet(db).FindAsync(id);
-            if (category is null) return Results.NotFound();
+            if (category is null) return Problem.NotFound();
             dbSet(db).Remove(category);
             await db.SaveChangesAsync();
             return Results.NoContent();

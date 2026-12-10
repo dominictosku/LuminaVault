@@ -53,42 +53,57 @@ interface RenderedLink {
       </div>
     } @else {
       <div class="relative">
-        <svg [attr.viewBox]="'0 0 ' + width + ' ' + height()" class="w-full overflow-visible"
-             [style.height.px]="height()">
+        <svg
+          [attr.viewBox]="'0 0 ' + width + ' ' + height()"
+          class="w-full overflow-visible"
+          [style.height.px]="height()"
+        >
           @for (link of links(); track link.source + '->' + link.target) {
-            <path [attr.d]="link.path"
-                  [attr.stroke]="link.color"
-                  [attr.stroke-width]="link.width"
-                  fill="none"
-                  [attr.opacity]="linkOpacity(link)"
-                  class="transition-opacity"
-                  (mouseenter)="hovered.set(link.source + '|' + link.target)"
-                  (mouseleave)="hovered.set(null)" />
+            <path
+              [attr.d]="link.path"
+              [attr.stroke]="link.color"
+              [attr.stroke-width]="link.width"
+              fill="none"
+              [attr.opacity]="linkOpacity(link)"
+              class="transition-opacity"
+              (mouseenter)="hovered.set(link.source + '|' + link.target)"
+              (mouseleave)="hovered.set(null)"
+            />
           }
           @for (node of nodes(); track node.id) {
             <g (mouseenter)="hovered.set(node.id)" (mouseleave)="hovered.set(null)">
-              <rect [attr.x]="node.x0"
-                    [attr.y]="node.y0"
-                    [attr.width]="node.x1 - node.x0"
-                    [attr.height]="Math.max(1, node.y1 - node.y0)"
-                    [attr.fill]="nodeColor(node.kind)"
-                    [attr.opacity]="nodeOpacity(node)"
-                    class="transition-opacity">
-                <title>{{ node.label }}: {{ node.amount | money:currency():'1.0-0' }} ({{ sharePercent(node) }}%)</title>
+              <rect
+                [attr.x]="node.x0"
+                [attr.y]="node.y0"
+                [attr.width]="node.x1 - node.x0"
+                [attr.height]="Math.max(1, node.y1 - node.y0)"
+                [attr.fill]="nodeColor(node.kind)"
+                [attr.opacity]="nodeOpacity(node)"
+                class="transition-opacity"
+              >
+                <title>
+                  {{ node.label }}: {{ node.amount | money: currency() : '1.0-0' }} ({{
+                    sharePercent(node)
+                  }}%)
+                </title>
               </rect>
-              <text [attr.x]="labelX(node)"
-                    [attr.y]="(node.y0 + node.y1) / 2"
-                    [attr.text-anchor]="labelAnchor(node)"
-                    dy="0.35em"
-                    class="fill-slate-300 text-[11px] pointer-events-none">
+              <text
+                [attr.x]="labelX(node)"
+                [attr.y]="(node.y0 + node.y1) / 2"
+                [attr.text-anchor]="labelAnchor(node)"
+                dy="0.35em"
+                class="fill-slate-300 text-[11px] pointer-events-none"
+              >
                 {{ truncate(node.label) }}
               </text>
-              <text [attr.x]="labelX(node)"
-                    [attr.y]="(node.y0 + node.y1) / 2 + 13"
-                    [attr.text-anchor]="labelAnchor(node)"
-                    dy="0.35em"
-                    class="fill-slate-500 text-[10px] pointer-events-none">
-                {{ node.amount | money:currency():'1.0-0' }}
+              <text
+                [attr.x]="labelX(node)"
+                [attr.y]="(node.y0 + node.y1) / 2 + 13"
+                [attr.text-anchor]="labelAnchor(node)"
+                dy="0.35em"
+                class="fill-slate-500 text-[10px] pointer-events-none"
+              >
+                {{ node.amount | money: currency() : '1.0-0' }}
               </text>
             </g>
           }
@@ -118,7 +133,11 @@ export class FinanceSankeyComponent {
   protected totalExpenses = computed(() => sumPositive(this.expenses()));
 
   protected height = computed(() => {
-    const sides = Math.max(this.consolidate(this.income()).length, this.consolidate(this.expenses()).length, 1);
+    const sides = Math.max(
+      this.consolidate(this.income()).length,
+      this.consolidate(this.expenses()).length,
+      1,
+    );
     return Math.max(280, 56 + sides * 38);
   });
 
@@ -127,7 +146,8 @@ export class FinanceSankeyComponent {
     const expenses = this.consolidate(this.expenses());
     const totalIn = sumPositive(income);
     const totalOut = sumPositive(expenses);
-    if (totalIn <= 0 && totalOut <= 0) return { nodes: [], links: [] as RenderedLink[], rendered: [] as RenderedNode[] };
+    if (totalIn <= 0 && totalOut <= 0)
+      return { nodes: [], links: [] as RenderedLink[], rendered: [] as RenderedNode[] };
 
     const nodes: SankeyNodeData[] = [];
     const links: SankeyLinkData[] = [];
@@ -161,18 +181,21 @@ export class FinanceSankeyComponent {
 
     // d3-sankey resolves string source/target IDs via nodeId() — no need to pre-index.
     const layout = sankey<SankeyNodeData, SankeyLinkData>()
-      .nodeId(n => n.id)
+      .nodeId((n) => n.id)
       .nodeAlign(sankeyJustify)
       .nodeWidth(12)
       .nodePadding(16)
-      .extent([[8, 8], [this.width - 8, this.height() - 8]]);
+      .extent([
+        [8, 8],
+        [this.width - 8, this.height() - 8],
+      ]);
     const graph = layout({
-      nodes: nodes.map(n => ({ ...n })),
-      links: links.map(l => ({ ...l })),
+      nodes: nodes.map((n) => ({ ...n })),
+      links: links.map((l) => ({ ...l })),
     });
 
     const pathFn = sankeyLinkHorizontal();
-    const renderedLinks: RenderedLink[] = graph.links.map(l => {
+    const renderedLinks: RenderedLink[] = graph.links.map((l) => {
       const sourceNode = l.source as RenderedNode;
       const targetNode = l.target as RenderedNode;
       return {
@@ -193,13 +216,15 @@ export class FinanceSankeyComponent {
   protected links = computed(() => this.graph().links);
 
   protected nodeColor(kind: SankeyNodeData['kind']) {
-    return ({
-      income: '#34d399',
-      expense: '#fb7185',
-      hub: '#a78bfa',
-      surplus: '#10b981',
-      shortfall: '#f43f5e',
-    } as const)[kind];
+    return (
+      {
+        income: '#34d399',
+        expense: '#fb7185',
+        hub: '#a78bfa',
+        surplus: '#10b981',
+        shortfall: '#f43f5e',
+      } as const
+    )[kind];
   }
 
   protected linkColor(sourceKind: SankeyNodeData['kind'], targetKind: SankeyNodeData['kind']) {
@@ -226,9 +251,10 @@ export class FinanceSankeyComponent {
   }
 
   protected sharePercent(node: SankeyNodeData) {
-    const denom = node.kind === 'income' || node.kind === 'shortfall'
-      ? Math.max(this.totalIncome(), this.totalExpenses())
-      : Math.max(this.totalExpenses(), this.totalIncome());
+    const denom =
+      node.kind === 'income' || node.kind === 'shortfall'
+        ? Math.max(this.totalIncome(), this.totalExpenses())
+        : Math.max(this.totalExpenses(), this.totalIncome());
     return denom <= 0 ? 0 : Math.round((node.amount / denom) * 1000) / 10;
   }
 
@@ -250,19 +276,20 @@ export class FinanceSankeyComponent {
       const [s, t] = hovered.split('|');
       return s === nodeId || t === nodeId;
     }
-    return this.links().some(l =>
-      (l.source === nodeId && l.target === hovered) || (l.source === hovered && l.target === nodeId));
+    return this.links().some(
+      (l) =>
+        (l.source === nodeId && l.target === hovered) ||
+        (l.source === hovered && l.target === nodeId),
+    );
   }
 
   /// Cap rows to `maxNodesPerSide` and fold the long tail into an "Other" bucket so
   /// users with many categories still get a readable diagram.
   private consolidate(rows: FinanceSankeyRow[]): FinanceSankeyRow[] {
-    const positive = rows.filter(r => r.amount > 0)
-      .sort((a, b) => b.amount - a.amount);
+    const positive = rows.filter((r) => r.amount > 0).sort((a, b) => b.amount - a.amount);
     if (positive.length <= this.maxNodesPerSide) return positive;
     const top = positive.slice(0, this.maxNodesPerSide - 1);
-    const other = positive.slice(this.maxNodesPerSide - 1)
-      .reduce((sum, r) => sum + r.amount, 0);
+    const other = positive.slice(this.maxNodesPerSide - 1).reduce((sum, r) => sum + r.amount, 0);
     return [...top, { category: 'Other', amount: other }];
   }
 }

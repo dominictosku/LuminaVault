@@ -21,6 +21,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
         int? lookAheadDays = null,
         CancellationToken ct = default)
     {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var today = DateTime.UtcNow.Date;
         var throughDate = today.AddDays(Math.Max(0, lookAheadDays ?? options.LookAheadDays));
         var subscriptions = await db.Subscriptions
@@ -32,24 +33,14 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
             .OrderBy(s => s.NextDueOn)
             .ToListAsync(ct);
 
-        // Prefetch existing subscription tags once instead of running an unindexed
-        // LIKE '%...%' query per due cycle inside the loop.
-        var existingTagCsvs = subscriptions.Count == 0
-            ? new List<string>()
-            : await db.FinanceTransactions
-                .AsNoTracking()
-                .Where(t => t.TagsCsv.Contains("subscription:"))
-                .Select(t => t.TagsCsv)
-                .ToListAsync(ct);
-        var existingTags = existingTagCsvs
-            .SelectMany(csv => csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var existingTags = (await db.FinanceTransactions.AsNoTracking()
+            .Where(t => t.RecurrenceKey != null).Select(t => t.RecurrenceKey!).ToListAsync(ct))
+            .ToHashSet(StringComparer.Ordinal);
 
         var created = new List<FinanceTransaction>();
         var touchedSubscriptions = new HashSet<Subscription>();
         var skipped = 0;
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var subscription in subscriptions)
         {
             if (subscription.AccountId is null)
@@ -83,6 +74,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
                         Description = $"Forecast from subscription: {subscription.Name}",
                         Notes = subscription.Notes,
                         TagsCsv = tag,
+                        RecurrenceKey = tag,
                     };
                     db.FinanceTransactions.Add(transaction);
                     created.Add(transaction);

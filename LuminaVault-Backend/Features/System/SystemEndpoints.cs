@@ -28,7 +28,7 @@ public static class SystemEndpoints
         {
             var remoteIp = ctx.Connection.RemoteIpAddress;
             if (remoteIp is null || !IPAddress.IsLoopback(remoteIp))
-                return Results.NotFound();
+                return Problem.NotFound();
 
             return await CheckHealth(db, env, loggerFactory, ct);
         })

@@ -2,8 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LuminaVault.Domain;
 
-public class Item
+public class Item : LuminaVault.Data.IVersionedEntity
 {
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
     public int Id { get; set; }
     [Required, MaxLength(160)] public string Name { get; set; } = "";
     [MaxLength(80)] public string? Category { get; set; }

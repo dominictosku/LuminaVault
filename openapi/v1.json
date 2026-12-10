@@ -313,6 +313,91 @@
         }
       }
     },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceSessionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/auth/change-password": {
       "post": {
         "tags": [
@@ -449,7 +534,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TwoFactorStatusResponse"
+                  "$ref": "#/components/schemas/TwoFactorDisableResponse"
                 }
               }
             }
@@ -3294,6 +3379,105 @@
             "description": "OK"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Data"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/data/backup/verify": {
+      "post": {
+        "tags": [
+          "Data"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "passphrase": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupVerification"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/data/backup/restore": {
+      "post": {
+        "tags": [
+          "Data"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackupRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/settings/asset-categories": {
@@ -4177,6 +4361,12 @@
               "null",
               "string"
             ]
+          },
+          "challengeToken": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4192,6 +4382,12 @@
           },
           "username": {
             "type": "string"
+          },
+          "refreshToken": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4206,6 +4402,92 @@
             "type": "boolean"
           },
           "requiresSetupSecret": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BackupExportRequest": {
+        "required": [
+          "passphrase"
+        ],
+        "type": "object",
+        "properties": {
+          "passphrase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BackupRestoreRequest": {
+        "required": [
+          "restoreId",
+          "password",
+          "confirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "restoreId": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupRestoreResponse": {
+        "required": [
+          "restartRequired",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "restartRequired": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "BackupVerification": {
+        "required": [
+          "restoreId",
+          "createdAt",
+          "files",
+          "bytes",
+          "includesEncryptionKeys"
+        ],
+        "type": "object",
+        "properties": {
+          "restoreId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "includesEncryptionKeys": {
             "type": "boolean"
           }
         }
@@ -4620,6 +4902,40 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DeviceSessionDto": {
+        "required": [
+          "id",
+          "device",
+          "createdAt",
+          "lastUsedAt",
+          "expiresAt",
+          "current"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
           }
         }
       },
@@ -5763,6 +6079,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5877,6 +6199,12 @@
             "items": {
               "$ref": "#/components/schemas/TransactionSplitInput"
             }
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6958,6 +7286,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7104,6 +7438,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -8327,6 +8667,17 @@
           }
         }
       },
+      "RefreshRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RefreshResult": {
         "required": [
           "updated",
@@ -8968,6 +9319,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9144,6 +9501,12 @@
             "$ref": "#/components/schemas/SubscriptionStatus"
           },
           "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
             "type": [
               "null",
               "string"
@@ -9593,7 +9956,8 @@
       "TwoFactorChallengeResponse": {
         "required": [
           "twoFactorRequired",
-          "error"
+          "error",
+          "challengeToken"
         ],
         "type": "object",
         "properties": {
@@ -9605,6 +9969,9 @@
               "null",
               "string"
             ]
+          },
+          "challengeToken": {
+            "type": "string"
           }
         }
       },
@@ -9619,6 +9986,30 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "TwoFactorDisableResponse": {
+        "required": [
+          "enabled",
+          "recoveryCodesRemaining",
+          "auth"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "recoveryCodesRemaining": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "auth": {
+            "$ref": "#/components/schemas/AuthResponse"
           }
         }
       },
@@ -9638,7 +10029,8 @@
       },
       "TwoFactorEnableResponse": {
         "required": [
-          "recoveryCodes"
+          "recoveryCodes",
+          "auth"
         ],
         "type": "object",
         "properties": {
@@ -9647,6 +10039,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "auth": {
+            "$ref": "#/components/schemas/AuthResponse"
           }
         }
       },

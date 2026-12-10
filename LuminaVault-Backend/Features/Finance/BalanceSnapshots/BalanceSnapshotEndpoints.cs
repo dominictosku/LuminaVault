@@ -14,15 +14,15 @@ internal static class BalanceSnapshotEndpoints
     {
         var balanceSnapshots = app.MapGroup("/api/finance/balance-snapshots").RequireAuthorization().WithTags("Finance");
 
-        balanceSnapshots.MapGet("/", async (AppDbContext db, int? accountId) =>
+        balanceSnapshots.MapGet("/", async (AppDbContext db, int? accountId, CancellationToken ct) =>
         {
-            var query = db.AccountBalanceSnapshots.Include(s => s.Account).AsQueryable();
+            var query = db.AccountBalanceSnapshots.AsNoTracking().Include(s => s.Account).AsQueryable();
             if (accountId.HasValue) query = query.Where(s => s.AccountId == accountId.Value);
             var result = await query
                 .OrderByDescending(s => s.SnapshotDate)
                 .ThenBy(s => s.Account!.Name)
                 .Take(200)
-                .ToListAsync();
+                .ToListAsync(ct);
             return TypedResults.Ok(result.Select(MapBalanceSnapshot).ToArray());
         });
 
@@ -46,7 +46,7 @@ internal static class BalanceSnapshotEndpoints
         balanceSnapshots.MapDelete("/{id:int}", async (int id, AppDbContext db, AccountBalanceLedger ledger) =>
         {
             var snapshot = await db.AccountBalanceSnapshots.FindAsync(id);
-            if (snapshot is null) return Results.NotFound();
+            if (snapshot is null) return Problem.NotFound();
             db.AccountBalanceSnapshots.Remove(snapshot);
             await ledger.SaveAndRecalculateBalancesAsync();
 

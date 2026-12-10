@@ -15,14 +15,14 @@ internal static class SubscriptionEndpoints
     {
         var subscriptions = app.MapGroup("/api/finance/subscriptions").RequireAuthorization().WithTags("Finance");
 
-        subscriptions.MapGet("/", async (AppDbContext db, bool includeInactive = false) =>
+        subscriptions.MapGet("/", async (AppDbContext db, bool includeInactive = false, CancellationToken ct = default) =>
         {
-            var query = db.Subscriptions.Include(s => s.Account).Include(s => s.Attachments).AsQueryable();
+            var query = db.Subscriptions.AsNoTracking().Include(s => s.Account).Include(s => s.Attachments).AsQueryable();
             if (!includeInactive) query = query.Where(s => s.Status != SubscriptionStatus.Cancelled);
             var result = await query
                 .OrderBy(s => s.Status == SubscriptionStatus.Active ? 0 : 1)
                 .ThenBy(s => s.NextDueOn)
-                .ToListAsync();
+                .ToListAsync(ct);
             return TypedResults.Ok(result.Select(MapSubscription).ToArray());
         });
 
@@ -41,7 +41,9 @@ internal static class SubscriptionEndpoints
         subscriptions.MapPut("/{id:int}", async (int id, [FromBody] SubscriptionInput input, AppDbContext db) =>
         {
             var subscription = await db.Subscriptions.Include(s => s.Account).Include(s => s.Attachments).FirstOrDefaultAsync(s => s.Id == id);
-            if (subscription is null) return Results.NotFound();
+            if (subscription is null) return Problem.NotFound();
+            if (input.Version is not null && input.Version != subscription.Version)
+                return Problem.Error(412, "This subscription changed. Reload it before saving.");
             var validation = await ValidateSubscription(input, db);
             if (validation is not null) return validation;
             ApplySubscription(subscription, input);
@@ -54,7 +56,7 @@ internal static class SubscriptionEndpoints
         subscriptions.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads) =>
         {
             var subscription = await db.Subscriptions.Include(s => s.Attachments).FirstOrDefaultAsync(s => s.Id == id);
-            if (subscription is null) return Results.NotFound();
+            if (subscription is null) return Problem.NotFound();
             var attachmentFiles = subscription.Attachments.Select(a => a.FileName).ToList();
             db.Subscriptions.Remove(subscription);
             await db.SaveChangesAsync();
@@ -84,7 +86,7 @@ internal static class SubscriptionEndpoints
                 .Include(s => s.Account)
                 .Include(s => s.Attachments)
                 .FirstOrDefaultAsync(s => s.Id == id, ct);
-            if (subscription is null) return Results.NotFound();
+            if (subscription is null) return Problem.NotFound();
             if (subscription.AccountId is null)
                 return Problem.BadRequest("Choose an account before generating transactions.");
             if (subscription.Status == SubscriptionStatus.Cancelled)
@@ -96,7 +98,7 @@ internal static class SubscriptionEndpoints
             var existing = await db.FinanceTransactions
                 .Include(t => t.Account)
                 .Include(t => t.TransferAccount)
-                .FirstOrDefaultAsync(t => t.TagsCsv.Contains(tag), ct);
+                .FirstOrDefaultAsync(t => t.RecurrenceKey == tag, ct);
 
             FinanceTransaction transaction;
             if (existing is not null)
@@ -127,6 +129,7 @@ internal static class SubscriptionEndpoints
                     Description = $"Generated from subscription: {subscription.Name}",
                     Notes = subscription.Notes,
                     TagsCsv = tag,
+                    RecurrenceKey = tag,
                 };
                 db.FinanceTransactions.Add(transaction);
             }
@@ -141,7 +144,12 @@ internal static class SubscriptionEndpoints
             // bumps Subscription.NextDueOn, and then recomputes balances. Wrap so a
             // crash can't leave a transaction inserted but the subscription's
             // NextDueOn not advanced (or vice versa).
-            await ledger.SaveAndRecalculateBalancesAsync(ct);
+            try { await ledger.SaveAndRecalculateBalancesAsync(ct); }
+            catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.Sqlite.SqliteException sqlite &&
+                sqlite.SqliteErrorCode == 19 && sqlite.Message.Contains("RecurrenceKey", StringComparison.Ordinal))
+            {
+                return Problem.Conflict("A transaction for this subscription due date already exists.");
+            }
 
             await LoadTransactionRefs(db, transaction);
             await db.Entry(subscription).Reference(s => s.Account).LoadAsync(ct);

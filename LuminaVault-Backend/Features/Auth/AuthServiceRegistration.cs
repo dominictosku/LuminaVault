@@ -26,6 +26,8 @@ public static class AuthServiceRegistration
         services.AddSingleton<SecurityStampCache>();
         services.AddSingleton<JwtService>();
         services.AddSingleton<TotpService>();
+        services.AddSingleton<AuthSecretProtector>();
+        services.AddScoped<SessionService>();
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -41,7 +43,7 @@ public static class AuthServiceRegistration
                     ValidateAudience = true,
                     ValidateIssuerSigningKey = true,
                     ValidateLifetime = true,
-                    ClockSkew = TimeSpan.FromMinutes(2),
+                    ClockSkew = TimeSpan.FromSeconds(15),
                     NameClaimType = JwtRegisteredClaimNames.UniqueName
                 };
                 o.Events = new JwtBearerEvents
@@ -76,6 +78,12 @@ public static class AuthServiceRegistration
 
                         if (!string.Equals(currentStamp, tokenStamp, StringComparison.Ordinal))
                             ctx.Fail("Token has been revoked.");
+                        var sessionId = ctx.Principal?.FindFirst("sid")?.Value;
+                        var sessionDb = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                        if (sessionId is null || !await sessionDb.UserSessions.AsNoTracking().AnyAsync(
+                            s => s.Id == sessionId && s.UserId == id && s.RevokedAt == null && s.ExpiresAt > DateTime.UtcNow,
+                            ctx.HttpContext.RequestAborted))
+                            ctx.Fail("Session has been revoked.");
                     }
                 };
             });

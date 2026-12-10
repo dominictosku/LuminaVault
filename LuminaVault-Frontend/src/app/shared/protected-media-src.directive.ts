@@ -18,7 +18,7 @@ export class ProtectedMediaSrcDirective implements OnDestroy {
     if (!url) return;
 
     this.sub = this.media.objectUrl(url).subscribe({
-      next: objectUrl => {
+      next: (objectUrl) => {
         this.objectUrl = objectUrl;
         this.element.nativeElement.src = objectUrl;
       },

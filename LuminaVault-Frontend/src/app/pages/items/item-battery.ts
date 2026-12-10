@@ -13,13 +13,15 @@ export function calculateBatteryStatus(
   lastChargedAt: string | null | undefined,
   purchaseDate: string | null | undefined,
   createdAt: string,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): BatteryStatus | null {
   if (!hasLithiumBattery) return null;
   const interval = Math.max(1, intervalMonths ?? 3);
   const baseline = lastChargedAt
     ? new Date(lastChargedAt)
-    : (purchaseDate ? new Date(purchaseDate) : new Date(createdAt));
+    : purchaseDate
+      ? new Date(purchaseDate)
+      : new Date(createdAt);
 
   const nextDue = new Date(baseline);
   nextDue.setUTCMonth(nextDue.getUTCMonth() + interval);
@@ -30,7 +32,9 @@ export function calculateBatteryStatus(
   nextDueDate.setUTCHours(0, 0, 0, 0);
 
   const overdue = today.getTime() >= nextDueDate.getTime();
-  const diffDays = Math.round(Math.abs(today.getTime() - nextDueDate.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.round(
+    Math.abs(today.getTime() - nextDueDate.getTime()) / (1000 * 60 * 60 * 24),
+  );
 
   return {
     overdue,

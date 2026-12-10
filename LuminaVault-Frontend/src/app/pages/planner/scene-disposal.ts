@@ -2,7 +2,19 @@ import * as THREE from 'three';
 
 function disposeMaterial(mat: THREE.Material, disposedTextures: Set<THREE.Texture>) {
   const m = mat as unknown as Record<string, unknown>;
-  for (const key of ['map', 'lightMap', 'bumpMap', 'normalMap', 'specularMap', 'envMap', 'alphaMap', 'aoMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) {
+  for (const key of [
+    'map',
+    'lightMap',
+    'bumpMap',
+    'normalMap',
+    'specularMap',
+    'envMap',
+    'alphaMap',
+    'aoMap',
+    'emissiveMap',
+    'roughnessMap',
+    'metalnessMap',
+  ]) {
     const tex = m[key];
     if (tex instanceof THREE.Texture && !disposedTextures.has(tex)) {
       disposedTextures.add(tex);
@@ -26,7 +38,11 @@ export function disposeObject3D(root: THREE.Object3D) {
     if (obj.userData['sharedAssets']) return;
 
     const mesh = obj as THREE.Mesh | THREE.LineSegments | THREE.Points | THREE.Sprite;
-    if ('geometry' in mesh && mesh.geometry instanceof THREE.BufferGeometry && !disposedGeometries.has(mesh.geometry)) {
+    if (
+      'geometry' in mesh &&
+      mesh.geometry instanceof THREE.BufferGeometry &&
+      !disposedGeometries.has(mesh.geometry)
+    ) {
       disposedGeometries.add(mesh.geometry);
       mesh.geometry.dispose();
     }

@@ -19,15 +19,27 @@ const ICON_CLASSES: Record<ToastKind, string> = {
   selector: 'app-toast-outlet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-[90vw] sm:max-w-md"
-         aria-live="polite" aria-atomic="false">
+    <div
+      class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-[90vw] sm:max-w-md"
+      aria-live="polite"
+      aria-atomic="false"
+    >
       @for (toast of toasts.toasts(); track toast.id) {
-        <div [class]="'pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-lg shadow-lg border backdrop-blur-md text-sm ' + toneClass(toast.kind)"
-             [attr.role]="toast.kind === 'error' ? 'alert' : 'status'">
+        <div
+          [class]="
+            'pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-lg shadow-lg border backdrop-blur-md text-sm ' +
+            toneClass(toast.kind)
+          "
+          [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
+        >
           <i [class]="iconFor(toast.kind) + ' mt-0.5'" aria-hidden="true"></i>
           <div class="flex-1 break-words">{{ toast.message }}</div>
-          <button type="button" (click)="toasts.dismiss(toast.id)"
-                  class="opacity-60 hover:opacity-100" aria-label="Dismiss notification">
+          <button
+            type="button"
+            (click)="toasts.dismiss(toast.id)"
+            class="opacity-60 hover:opacity-100"
+            aria-label="Dismiss notification"
+          >
             <i class="pi pi-times text-xs" aria-hidden="true"></i>
           </button>
         </div>

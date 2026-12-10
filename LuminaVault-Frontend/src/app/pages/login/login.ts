@@ -7,6 +7,7 @@ import {
   setConfiguredServerUrl,
   testServerConnection,
   isTauriEnvironment,
+  isInsecureRemoteServer,
 } from '../../core/api-base';
 import { AuthService } from '../../core/auth.service';
 import { AuthApi } from '../../core/data-access/auth-api';
@@ -27,6 +28,7 @@ export class LoginComponent {
   setupSecret = '';
   totpCode = '';
   recoveryCode = '';
+  challengeToken?: string;
   loading = signal(false);
   error = signal<string | null>(null);
   mode = signal<'login' | 'register'>('login');
@@ -57,7 +59,7 @@ export class LoginComponent {
 
   checkServerStatus() {
     this.api.authStatus().subscribe({
-      next: s => {
+      next: (s) => {
         this.serverConnected.set(true);
         this.mode.set(s.hasUser ? 'login' : 'register');
         this.requiresSetupSecret.set(s.requiresSetupSecret);
@@ -67,7 +69,9 @@ export class LoginComponent {
       },
       error: () => {
         this.serverConnected.set(false);
-        this.error.set(`Cannot reach the server at ${this.displayServerUrl()}. Is the backend running?`);
+        this.error.set(
+          `Cannot reach the server at ${this.displayServerUrl()}. Is the backend running?`,
+        );
       },
     });
   }
@@ -75,7 +79,7 @@ export class LoginComponent {
   toggleServerConfig() {
     this.serverUrlInput.set(getConfiguredServerUrl());
     this.testResult.set(null);
-    this.showServerConfig.update(v => !v);
+    this.showServerConfig.update((v) => !v);
   }
 
   async testConnection() {
@@ -87,6 +91,13 @@ export class LoginComponent {
   }
 
   saveServerConfig() {
+    if (
+      isInsecureRemoteServer(this.serverUrlInput()) &&
+      !window.confirm(
+        'This server uses unencrypted HTTP. Your password and vault data can be intercepted. Save this address anyway?',
+      )
+    )
+      return;
     setConfiguredServerUrl(this.serverUrlInput());
     this.showServerConfig.set(false);
     this.checkServerStatus();
@@ -108,20 +119,24 @@ export class LoginComponent {
     if (this.mode() === 'register') {
       this.auth.register(this.username, this.password, this.setupSecret).subscribe({
         next: () => this.onAuthed(),
-        error: e => this.onError(e),
+        error: (e) => this.onError(e),
       });
       return;
     }
 
-    const totp = this.step() === 'twoFactor' && !this.useRecovery() ? this.totpCode.trim() : undefined;
-    const recovery = this.step() === 'twoFactor' && this.useRecovery() ? this.recoveryCode.trim() : undefined;
-    this.auth.login(this.username, this.password, totp, recovery).subscribe({
+    const totp =
+      this.step() === 'twoFactor' && !this.useRecovery() ? this.totpCode.trim() : undefined;
+    const recovery =
+      this.step() === 'twoFactor' && this.useRecovery() ? this.recoveryCode.trim() : undefined;
+    this.auth.login(this.username, this.password, totp, recovery, this.challengeToken).subscribe({
       next: () => this.onAuthed(),
-      error: e => this.onError(e),
+      error: (e) => this.onError(e),
     });
   }
 
   backToCredentials() {
+    this.challengeToken = undefined;
+    this.password = '';
     this.step.set('credentials');
     this.error.set(null);
     this.totpCode = '';
@@ -138,10 +153,14 @@ export class LoginComponent {
     this.loading.set(false);
     // Correct password, but a second factor is needed: switch to (or stay on) the code step.
     if (e.status === 401 && e?.error?.twoFactorRequired) {
+      this.challengeToken = e.error.challengeToken;
+      this.password = '';
       this.step.set('twoFactor');
       this.error.set(e.error.error ?? null);
       return;
     }
-    this.error.set(e?.error?.error ?? (e.status === 401 ? 'Invalid credentials.' : 'Something went wrong.'));
+    this.error.set(
+      e?.error?.error ?? (e.status === 401 ? 'Invalid credentials.' : 'Something went wrong.'),
+    );
   }
 }

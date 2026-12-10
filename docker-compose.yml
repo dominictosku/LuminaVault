@@ -15,6 +15,14 @@ services:
       dockerfile: Dockerfile
     image: luminavault-backend:latest
     restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 2.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       # Single mount point for the SQLite DB, uploaded photos/models/attachments,
@@ -26,6 +34,7 @@ services:
       # Required only for first-user registration in Production. Once a user exists,
       # normal login does not use this value.
       LUMINA_SETUP_SECRET: ${LUMINA_SETUP_SECRET:-}
+      Backup__Passphrase: ${LUMINA_BACKUP_PASSPHRASE:-}
       # The web service fronts the API, so trust its X-Forwarded-For/Proto. Without this
       # the auth rate limiter and request logs would see every request as coming from the
       # nginx container IP — one shared bucket instead of per-client throttling.
@@ -54,15 +63,23 @@ services:
       dockerfile: Dockerfile
     image: luminavault-web:latest
     restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 2.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
     depends_on:
       backend:
         condition: service_healthy
     ports:
       # Change the host port if 8080 is taken. Same-origin nginx routes /api/* to
       # the backend service, so there is no second port to expose.
-      - "${LUMINA_WEB_PORT:-8080}:80"
+      - "${LUMINA_WEB_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8080/healthz"]
       interval: 30s
       timeout: 3s
       retries: 3

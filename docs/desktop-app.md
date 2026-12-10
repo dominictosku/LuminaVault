@@ -41,7 +41,7 @@ LuminaVault can be built and run as a lightweight native desktop application pow
 └────────────────────────────────────────────────────────┘
 ```
 
-- **Authentication:** Authenticates with the backend via Bearer JWT tokens stored securely in client storage.
+- **Authentication:** Short-lived bearer tokens stay in memory. Rotating refresh credentials are stored in the operating system keyring and scoped to the selected server. Remote HTTP addresses show an interception warning.
 - **CORS Handling:** The backend is configured to accept requests from Tauri desktop origins (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`) as well as dev origins (`http://localhost:4200`).
 
 ---
@@ -153,3 +153,13 @@ LuminaVault Desktop supports OS-level desktop notifications for:
 - **Critical warnings:** Negative balances or overdue payments.
 
 You can test notification dispatch or grant permissions at any time under **Settings → Server connection → Desktop notifications**.
+
+## Desktop and display improvements
+
+Closing the desktop window hides it when the system tray is available. The tray provides Open, Notifications, New expense and Quit actions and an unread count. Window size and position persist. Notifications are polled every 30 seconds while the application is running, including while minimized. Exports use a native save dialog.
+
+Ctrl+K / Cmd+K opens search and commands. Settings → Display preferences controls number formatting, display currency, receipt language and balance privacy. Currency conversion is for presentation using saved rates; the backend accounting and historical reports retain their CHF base. Preferences are local to the device.
+
+The web build has an installable manifest and service worker for static application assets. API responses are not cached, and vault access still needs the server. The service worker is disabled in Tauri.
+
+Signed automatic updates and a bundled backend remain deferred. Linux credential storage needs a working Secret Service/keyring; macOS and Windows use their native credential stores.

@@ -1,0 +1,9 @@
+node_modules
+.angular
+dist
+src-tauri
+public
+coverage
+playwright-report
+test-results
+src/app/core/models/api.generated.ts

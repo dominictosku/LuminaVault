@@ -12,7 +12,9 @@ import { ItemFormComponent } from './item-form';
 
 describe('ItemFormComponent zoneless signal reactivity', () => {
   function create() {
-    const createItem = vi.fn().mockReturnValue(of({ id: 99, name: 'Camera', tags: ['electronics', 'travel'] }));
+    const createItem = vi
+      .fn()
+      .mockReturnValue(of({ id: 99, name: 'Camera', tags: ['electronics', 'travel'] }));
     const navigate = vi.fn();
 
     TestBed.resetTestingModule();
@@ -28,7 +30,10 @@ describe('ItemFormComponent zoneless signal reactivity', () => {
             listContainers: () => of([]),
           },
         },
-        { provide: AttachmentsApi, useValue: { deleteAttachment: vi.fn(), attachmentUrl: vi.fn() } },
+        {
+          provide: AttachmentsApi,
+          useValue: { deleteAttachment: vi.fn(), attachmentUrl: vi.fn() },
+        },
         { provide: SettingsApi, useValue: { listAssetCategories: () => of([]) } },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn() } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
@@ -50,8 +55,8 @@ describe('ItemFormComponent zoneless signal reactivity', () => {
 
   it('recomputes tagPreview reactively and submits parsed tags on save', () => {
     const { component, createItem } = create();
-    component.model.name = 'Camera';
-    component.tagsRaw.set('electronics, travel, , photo');
+    component.form.controls.name.setValue('Camera');
+    component.form.controls.tagsRaw.setValue('electronics, travel, , photo');
 
     expect(component.tagPreview()).toEqual(['electronics', 'travel', 'photo']);
 
@@ -68,15 +73,15 @@ describe('ItemFormComponent zoneless signal reactivity', () => {
     const { component } = create();
     expect(component.batteryStatus()).toBeNull();
 
-    component.hasLithiumBattery.set(true);
-    component.batteryChargeIntervalMonths.set(3);
-    component.lastChargedAt.set('2020-01-01');
+    component.form.controls.hasLithiumBattery.setValue(true);
+    component.form.controls.batteryChargeIntervalMonths.setValue(3);
+    component.form.controls.lastChargedAt.setValue('2020-01-01');
 
     const overdue = component.batteryStatus();
     expect(overdue).not.toBeNull();
     expect(overdue!.overdue).toBe(true);
 
-    component.lastChargedAt.set(new Date().toISOString().substring(0, 10));
+    component.form.controls.lastChargedAt.setValue(new Date().toISOString().substring(0, 10));
     expect(component.batteryStatus()!.overdue).toBe(false);
   });
 });

@@ -37,30 +37,30 @@ internal static class LoanEndpoints
     {
         var loans = app.MapGroup("/api/finance/loans").RequireAuthorization().WithTags("Finance");
 
-        loans.MapGet("/", async (AppDbContext db, bool includeClosed = false) =>
+        loans.MapGet("/", async (AppDbContext db, bool includeClosed = false, CancellationToken ct = default) =>
         {
-            var query = db.Loans.Include(l => l.Account).AsQueryable();
+            var query = db.Loans.AsNoTracking().Include(l => l.Account).AsQueryable();
             if (!includeClosed)
                 query = query.Where(l => l.Status == LoanStatus.Active);
             var result = await query
                 .OrderBy(l => l.Status == LoanStatus.Active ? 0 : 1)
                 .ThenBy(l => l.Name)
-                .ToListAsync();
+                .ToListAsync(ct);
             var asOf = DateTime.UtcNow.Date;
             return TypedResults.Ok(result.Select(l => MapLoan(l, asOf)).ToArray());
         });
 
-        loans.MapGet("/{id:int}", async (int id, AppDbContext db) =>
+        loans.MapGet("/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
         {
-            var loan = await db.Loans.AsNoTracking().Include(l => l.Account).FirstOrDefaultAsync(l => l.Id == id);
-            if (loan is null) return Results.NotFound();
+            var loan = await db.Loans.AsNoTracking().Include(l => l.Account).FirstOrDefaultAsync(l => l.Id == id, ct);
+            if (loan is null) return Problem.NotFound();
             return Results.Ok(MapLoan(loan, DateTime.UtcNow.Date));
         }).Produces<LoanDto>();
 
-        loans.MapGet("/{id:int}/schedule", async (int id, AppDbContext db) =>
+        loans.MapGet("/{id:int}/schedule", async (int id, AppDbContext db, CancellationToken ct) =>
         {
-            var loan = await db.Loans.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id);
-            if (loan is null) return Results.NotFound();
+            var loan = await db.Loans.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, ct);
+            if (loan is null) return Problem.NotFound();
             var schedule = LoanAmortization.Build(loan, DateTime.UtcNow.Date);
             return Results.Ok(new LoanScheduleDto(
                 loan.Id, loan.Name, schedule.MonthlyPayment, schedule.TotalPayments,
@@ -87,7 +87,7 @@ internal static class LoanEndpoints
         loans.MapPut("/{id:int}", async (int id, [FromBody] LoanInput input, AppDbContext db) =>
         {
             var loan = await db.Loans.Include(l => l.Account).FirstOrDefaultAsync(l => l.Id == id);
-            if (loan is null) return Results.NotFound();
+            if (loan is null) return Problem.NotFound();
             var validation = await ValidateLoan(input, db);
             if (validation is not null) return validation;
             ApplyLoan(loan, input);
@@ -100,7 +100,7 @@ internal static class LoanEndpoints
         loans.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var loan = await db.Loans.FindAsync(id);
-            if (loan is null) return Results.NotFound();
+            if (loan is null) return Problem.NotFound();
             db.Loans.Remove(loan);
             await db.SaveChangesAsync();
             return Results.NoContent();

@@ -2,27 +2,48 @@
   <div class="flex items-center justify-between gap-4 mb-6">
     <div>
       <h1 class="text-2xl font-semibold tracking-tight">Subscriptions</h1>
-      <p class="text-slate-400 text-sm mt-1">{{ activeCount() }} active · {{ monthlyTotal() | money:'CHF' }}/mo</p>
+      <p class="text-slate-400 text-sm mt-1">
+        {{ activeCount() }} active · {{ monthlyTotal() | money: 'CHF' }}/mo
+      </p>
     </div>
     <div class="flex gap-2 items-center">
       <div class="flex rounded-lg border border-white/10 overflow-hidden mr-1">
-        <button type="button" class="px-3 py-2 transition" title="Card view" aria-label="Card view"
-                [class.bg-white/10]="viewMode() === 'cards'"
-                [class.text-amber-200]="viewMode() === 'cards'"
-                [class.text-slate-400]="viewMode() !== 'cards'"
-                (click)="setViewMode('cards')">
+        <button
+          type="button"
+          class="px-3 py-2 transition"
+          title="Card view"
+          aria-label="Card view"
+          [class.bg-white/10]="viewMode() === 'cards'"
+          [class.text-amber-200]="viewMode() === 'cards'"
+          [class.text-slate-400]="viewMode() !== 'cards'"
+          (click)="setViewMode('cards')"
+        >
           <i class="pi pi-th-large"></i>
         </button>
-        <button type="button" class="px-3 py-2 transition border-l border-white/10" title="Table view" aria-label="Table view"
-                [class.bg-white/10]="viewMode() === 'table'"
-                [class.text-amber-200]="viewMode() === 'table'"
-                [class.text-slate-400]="viewMode() !== 'table'"
-                (click)="setViewMode('table')">
+        <button
+          type="button"
+          class="px-3 py-2 transition border-l border-white/10"
+          title="Table view"
+          aria-label="Table view"
+          [class.bg-white/10]="viewMode() === 'table'"
+          [class.text-amber-200]="viewMode() === 'table'"
+          [class.text-slate-400]="viewMode() !== 'table'"
+          (click)="setViewMode('table')"
+        >
           <i class="pi pi-list"></i>
         </button>
       </div>
-      <button class="btn btn-ghost" type="button" (click)="generateDueSubscriptions()" [disabled]="generatingDue()">
-        @if (generatingDue()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-bell"></i> }
+      <button
+        class="btn btn-ghost"
+        type="button"
+        (click)="generateDueSubscriptions()"
+        [disabled]="generatingDue()"
+      >
+        @if (generatingDue()) {
+          <i class="pi pi-spin pi-spinner"></i>
+        } @else {
+          <i class="pi pi-bell"></i>
+        }
         Forecast due
       </button>
       <button class="btn btn-primary" (click)="newSubscription()">
@@ -34,32 +55,67 @@
   <div class="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-4">
     <section class="space-y-3">
       @if (automationMessage()) {
-        <div class="surface p-3 border border-emerald-500/30 bg-emerald-500/5 text-sm text-emerald-200 flex items-center gap-2">
+        <div
+          class="surface p-3 border border-emerald-500/30 bg-emerald-500/5 text-sm text-emerald-200 flex items-center gap-2"
+        >
           <i class="pi pi-check-circle"></i>
           <span>{{ automationMessage() }}</span>
         </div>
       }
 
-      <div class="surface p-3 grid grid-cols-1 md:grid-cols-[1fr_150px_180px] xl:grid-cols-[1fr_135px_150px_160px_170px] gap-3">
+      <div
+        class="surface p-3 grid grid-cols-1 md:grid-cols-[1fr_150px_180px] xl:grid-cols-[1fr_135px_150px_160px_170px] gap-3"
+      >
         <div class="relative">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"></i>
-          <input class="input pl-9" placeholder="Search name, provider, notes"
-                 [ngModel]="query()" (ngModelChange)="query.set($event || ''); filterChanged()" />
+          <input
+            aria-label="Search"
+            class="input pl-9"
+            placeholder="Search name, provider, notes"
+            [ngModel]="query()"
+            (ngModelChange)="query.set($event || ''); filterChanged()"
+          />
         </div>
-        <select class="select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); filterChanged()">
+        <select
+          aria-label="Filter by status"
+          class="select"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event); filterChanged()"
+        >
           <option [ngValue]="null">All statuses</option>
-          @for (status of statuses; track status) { <option [ngValue]="status">{{ status }}</option> }
+          @for (status of statuses; track status) {
+            <option [ngValue]="status">{{ status }}</option>
+          }
         </select>
-        <select class="select" [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event); filterChanged()">
+        <select
+          aria-label="Filter by category"
+          class="select"
+          [ngModel]="categoryFilter()"
+          (ngModelChange)="categoryFilter.set($event); filterChanged()"
+        >
           <option [ngValue]="null">All categories</option>
-          @for (category of categories(); track category) { <option [ngValue]="category">{{ category }}</option> }
+          @for (category of categories(); track category) {
+            <option [ngValue]="category">{{ category }}</option>
+          }
         </select>
-        <select class="select" [ngModel]="accountFilter()" (ngModelChange)="accountFilter.set($event); filterChanged()">
+        <select
+          aria-label="Filter by account"
+          class="select"
+          [ngModel]="accountFilter()"
+          (ngModelChange)="accountFilter.set($event); filterChanged()"
+        >
           <option [ngValue]="null">All accounts</option>
           <option [ngValue]="0">No account</option>
-          @for (account of accounts(); track account.id) { <option [ngValue]="account.id">{{ account.name }}</option> }
+          @for (account of accounts(); track account.id) {
+            <option [ngValue]="account.id">{{ account.name }}</option>
+          }
         </select>
-        <select class="select" [ngModel]="sortToken()" (ngModelChange)="setSortToken($event)" aria-label="Sort by">
+        <select
+          class="select"
+          [ngModel]="sortToken()"
+          (ngModelChange)="setSortToken($event)"
+          aria-label="Sort by"
+        >
           <option value="due-asc">Due soon</option>
           <option value="due-desc">Due latest</option>
           <option value="monthly-desc">Monthly high</option>
@@ -72,28 +128,64 @@
 
       <div class="surface p-3 flex flex-wrap items-center gap-2">
         @if (hasActiveFilters()) {
-          @if (query()) { <button class="tag" type="button" (click)="clearFilter('q')">Search: {{ query() }} ×</button> }
-          @if (statusFilter()) { <button class="tag" type="button" (click)="clearFilter('status')">Status: {{ statusFilter() }} ×</button> }
-          @if (categoryFilter()) { <button class="tag" type="button" (click)="clearFilter('category')">Category: {{ categoryFilter() }} ×</button> }
-          @if (accountFilter() != null) { <button class="tag" type="button" (click)="clearFilter('account')">Account filter ×</button> }
-          @if (sortToken() !== 'due-asc') { <button class="tag" type="button" (click)="clearFilter('sort')">Sort: {{ sortLabel() }} ×</button> }
-          <button class="btn btn-ghost !py-1 !px-2 text-xs" type="button" (click)="clearFilters()">Clear all</button>
+          @if (query()) {
+            <button class="tag" type="button" (click)="clearFilter('q')">
+              Search: {{ query() }} ×
+            </button>
+          }
+          @if (statusFilter()) {
+            <button class="tag" type="button" (click)="clearFilter('status')">
+              Status: {{ statusFilter() }} ×
+            </button>
+          }
+          @if (categoryFilter()) {
+            <button class="tag" type="button" (click)="clearFilter('category')">
+              Category: {{ categoryFilter() }} ×
+            </button>
+          }
+          @if (accountFilter() != null) {
+            <button class="tag" type="button" (click)="clearFilter('account')">
+              Account filter ×
+            </button>
+          }
+          @if (sortToken() !== 'due-asc') {
+            <button class="tag" type="button" (click)="clearFilter('sort')">
+              Sort: {{ sortLabel() }} ×
+            </button>
+          }
+          <button class="btn btn-ghost !py-1 !px-2 text-xs" type="button" (click)="clearFilters()">
+            Clear all
+          </button>
         } @else {
           <span class="text-xs text-slate-500">No active filters</span>
         }
         <div class="ml-auto flex flex-wrap gap-2">
-          <select class="select !w-44" (change)="applyFilterPreset(filterPresets()[$any($event.target).selectedIndex - 1])">
+          <select
+            class="select !w-44"
+            (change)="applyFilterPreset(filterPresets()[$any($event.target).selectedIndex - 1])"
+          >
             <option>Apply preset</option>
-            @for (preset of filterPresets(); track preset.name) { <option>{{ preset.name }}</option> }
+            @for (preset of filterPresets(); track preset.name) {
+              <option>{{ preset.name }}</option>
+            }
           </select>
-          <input class="input !w-36" placeholder="Preset name" [(ngModel)]="presetName" />
-          <button class="btn btn-ghost" type="button" (click)="saveFilterPreset()"><i class="pi pi-save"></i></button>
+          <input
+            aria-label="Filter preset name"
+            class="input !w-36"
+            placeholder="Preset name"
+            [(ngModel)]="presetName"
+          />
+          <button class="btn btn-ghost" type="button" (click)="saveFilterPreset()">
+            <i class="pi pi-save"></i>
+          </button>
         </div>
       </div>
 
       @if (loading()) {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          @for (_ of [1,2,3,4,5,6]; track _) { <div class="surface h-36 animate-pulse"></div> }
+          @for (_ of [1, 2, 3, 4, 5, 6]; track _) {
+            <div class="surface h-36 animate-pulse"></div>
+          }
         </div>
       } @else if (subscriptions().length === 0) {
         <div class="surface p-8 text-center">
@@ -121,63 +213,127 @@
               <thead class="text-slate-400 text-xs uppercase tracking-wide">
                 <tr class="border-b border-white/10">
                   <th class="text-left font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('name')" (click)="sortByColumn('name')">Name {{ sortArrow('name') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('name')"
+                      (click)="sortByColumn('name')"
+                    >
+                      Name {{ sortArrow('name') }}
+                    </button>
                   </th>
                   <th class="text-left font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('category')" (click)="sortByColumn('category')">Category {{ sortArrow('category') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('category')"
+                      (click)="sortByColumn('category')"
+                    >
+                      Category {{ sortArrow('category') }}
+                    </button>
                   </th>
                   <th class="text-left font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('account')" (click)="sortByColumn('account')">Account {{ sortArrow('account') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('account')"
+                      (click)="sortByColumn('account')"
+                    >
+                      Account {{ sortArrow('account') }}
+                    </button>
                   </th>
                   <th class="text-left font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('status')" (click)="sortByColumn('status')">Status {{ sortArrow('status') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('status')"
+                      (click)="sortByColumn('status')"
+                    >
+                      Status {{ sortArrow('status') }}
+                    </button>
                   </th>
                   <th class="text-left font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('billing')" (click)="sortByColumn('billing')">Billing {{ sortArrow('billing') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('billing')"
+                      (click)="sortByColumn('billing')"
+                    >
+                      Billing {{ sortArrow('billing') }}
+                    </button>
                   </th>
                   <th class="text-right font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('price')" (click)="sortByColumn('price')">Price {{ sortArrow('price') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('price')"
+                      (click)="sortByColumn('price')"
+                    >
+                      Price {{ sortArrow('price') }}
+                    </button>
                   </th>
                   <th class="text-right font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('monthly')" (click)="sortByColumn('monthly')">Monthly {{ sortArrow('monthly') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('monthly')"
+                      (click)="sortByColumn('monthly')"
+                    >
+                      Monthly {{ sortArrow('monthly') }}
+                    </button>
                   </th>
                   <th class="text-right font-medium px-4 py-2.5">
-                    <button type="button" class="inline-flex items-center gap-1 transition hover:text-slate-200"
-                            [class.text-amber-200]="isSorted('due')" (click)="sortByColumn('due')">Next due {{ sortArrow('due') }}</button>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 transition hover:text-slate-200"
+                      [class.text-amber-200]="isSorted('due')"
+                      (click)="sortByColumn('due')"
+                    >
+                      Next due {{ sortArrow('due') }}
+                    </button>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 @for (s of filteredSubscriptions(); track s.id) {
-                  <tr class="border-t border-white/5 hover:bg-white/5 cursor-pointer transition"
-                      [class.bg-amber-400/10]="editingId() === s.id"
-                      (click)="editSubscription(s)">
+                  <tr
+                    class="border-t border-white/5 hover:bg-white/5 cursor-pointer transition"
+                    [class.bg-amber-400/10]="editingId() === s.id"
+                    (click)="editSubscription(s)"
+                  >
                     <td class="px-4 py-2.5">
                       <div class="font-medium truncate max-w-[16rem]">{{ s.name }}</div>
-                      @if (s.provider) { <div class="text-xs text-slate-500 truncate max-w-[16rem]">{{ s.provider }}</div> }
+                      @if (s.provider) {
+                        <div class="text-xs text-slate-500 truncate max-w-[16rem]">
+                          {{ s.provider }}
+                        </div>
+                      }
                     </td>
                     <td class="px-4 py-2.5 text-slate-300">{{ s.category }}</td>
                     <td class="px-4 py-2.5 text-slate-300">{{ s.accountName || '—' }}</td>
                     <td class="px-4 py-2.5">
                       <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
-                        <span class="w-1.5 h-1.5 rounded-full shrink-0"
-                              [class.bg-emerald-400]="s.status === 'Active'"
-                              [class.bg-amber-400]="s.status === 'Paused'"
-                              [class.bg-slate-500]="s.status === 'Cancelled'"></span>
+                        <span
+                          class="w-1.5 h-1.5 rounded-full shrink-0"
+                          [class.bg-emerald-400]="s.status === 'Active'"
+                          [class.bg-amber-400]="s.status === 'Paused'"
+                          [class.bg-slate-500]="s.status === 'Cancelled'"
+                        ></span>
                         <span class="text-slate-300">{{ s.status }}</span>
                       </span>
                     </td>
-                    <td class="px-4 py-2.5 text-slate-400 whitespace-nowrap">{{ formatIntervalSummary(s.billingIntervalUnit, s.billingIntervalCount) }}</td>
-                    <td class="px-4 py-2.5 text-right whitespace-nowrap">{{ s.amount | money:s.currency }}</td>
-                    <td class="px-4 py-2.5 text-right font-medium whitespace-nowrap">{{ s.monthlyAmount | money:s.currency }}</td>
-                    <td class="px-4 py-2.5 text-right text-slate-400 whitespace-nowrap">{{ s.nextDueOn | date:'MMM d' }}</td>
+                    <td class="px-4 py-2.5 text-slate-400 whitespace-nowrap">
+                      {{ formatIntervalSummary(s.billingIntervalUnit, s.billingIntervalCount) }}
+                    </td>
+                    <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                      {{ s.amount | money: s.currency }}
+                    </td>
+                    <td class="px-4 py-2.5 text-right font-medium whitespace-nowrap">
+                      {{ s.monthlyAmount | money: s.currency }}
+                    </td>
+                    <td class="px-4 py-2.5 text-right text-slate-400 whitespace-nowrap">
+                      {{ s.nextDueOn | date: 'MMM d' }}
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -186,9 +342,12 @@
         } @else {
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             @for (s of filteredSubscriptions(); track s.id) {
-              <button type="button" class="surface p-4 text-left hover:border-amber-300/40 transition"
-                      [class.border-amber-300/60]="editingId() === s.id"
-                      (click)="editSubscription(s)">
+              <button
+                type="button"
+                class="surface p-4 text-left hover:border-amber-300/40 transition"
+                [class.border-amber-300/60]="editingId() === s.id"
+                (click)="editSubscription(s)"
+              >
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <div class="font-medium truncate">{{ s.name }}</div>
@@ -196,24 +355,28 @@
                       {{ s.provider || s.category }} · {{ s.accountName || 'No account' }}
                     </div>
                   </div>
-                  <span class="text-xs px-2 py-1 rounded"
-                        [class.bg-emerald-400/10]="s.status === 'Active'"
-                        [class.text-emerald-300]="s.status === 'Active'"
-                        [class.bg-amber-400/10]="s.status === 'Paused'"
-                        [class.text-amber-300]="s.status === 'Paused'"
-                        [class.bg-slate-700]="s.status === 'Cancelled'"
-                        [class.text-slate-300]="s.status === 'Cancelled'">
+                  <span
+                    class="text-xs px-2 py-1 rounded"
+                    [class.bg-emerald-400/10]="s.status === 'Active'"
+                    [class.text-emerald-300]="s.status === 'Active'"
+                    [class.bg-amber-400/10]="s.status === 'Paused'"
+                    [class.text-amber-300]="s.status === 'Paused'"
+                    [class.bg-slate-700]="s.status === 'Cancelled'"
+                    [class.text-slate-300]="s.status === 'Cancelled'"
+                  >
                     {{ s.status }}
                   </span>
                 </div>
                 <div class="mt-5 flex items-end justify-between gap-3">
                   <div>
-                    <div class="text-2xl font-semibold">{{ s.monthlyAmount | money:s.currency }}</div>
+                    <div class="text-2xl font-semibold">
+                      {{ s.monthlyAmount | money: s.currency }}
+                    </div>
                     <div class="text-xs text-slate-500">monthly equivalent</div>
                   </div>
                   <div class="text-right">
-                    <div class="text-sm">{{ s.amount | money:s.currency }}</div>
-                    <div class="text-xs text-slate-500">due {{ s.nextDueOn | date:'MMM d' }}</div>
+                    <div class="text-sm">{{ s.amount | money: s.currency }}</div>
+                    <div class="text-xs text-slate-500">due {{ s.nextDueOn | date: 'MMM d' }}</div>
                   </div>
                 </div>
               </button>
@@ -229,67 +392,97 @@
         {{ editingId() ? 'Edit subscription' : 'New subscription' }}
       </h2>
 
-      <form (ngSubmit)="save()" class="space-y-4">
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
         <div>
           <label class="label">Name</label>
-          <input class="input" name="name" [(ngModel)]="model.name" required />
+          <input class="input" name="name" formControlName="name" required />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label" for="sub-category">Category</label>
-            <select id="sub-category" class="select" name="category"
-                    [ngModel]="selectedCategory()" (ngModelChange)="selectedCategory.set($event)">
-              @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
+            <select id="sub-category" class="select" name="category" formControlName="category">
+              @for (c of categories(); track c) {
+                <option [ngValue]="c">{{ c }}</option>
+              }
             </select>
           </div>
           <div>
             <label class="label">Provider</label>
-            <input class="input" name="provider" [(ngModel)]="model.provider" />
+            <input class="input" name="provider" formControlName="provider" />
           </div>
         </div>
         <div>
           <label class="label">Account</label>
-          <select class="select" name="account" [(ngModel)]="model.accountId">
+          <select class="select" name="account" formControlName="accountId">
             <option [ngValue]="null">No account</option>
-            @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+            @for (a of accounts(); track a.id) {
+              <option [ngValue]="a.id">{{ a.name }}</option>
+            }
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label">Price</label>
-            <input class="input" type="number" step="0.01" min="0" name="amount" [(ngModel)]="model.amount" required />
+            <input
+              class="input"
+              type="number"
+              step="0.01"
+              min="0"
+              name="amount"
+              formControlName="amount"
+              required
+            />
           </div>
           <div>
             <label class="label">Currency</label>
-            <input class="input" name="currency" maxlength="8" [(ngModel)]="model.currency" />
+            <input class="input" name="currency" maxlength="8" formControlName="currency" />
           </div>
         </div>
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="label !mb-0">Billing interval</label>
-            <div class="text-xs text-slate-400">Every {{ model.billingIntervalCount ?? 1 }} {{ (model.billingIntervalUnit ?? 'Month').toLowerCase() }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}</div>
+            <div class="text-xs text-slate-400">
+              Every {{ model.billingIntervalCount ?? 1 }}
+              {{ (model.billingIntervalUnit ?? 'Month').toLowerCase()
+              }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}
+            </div>
           </div>
           <div class="grid grid-cols-[5rem_1fr] gap-2">
-            <input class="input" type="number" min="1" step="1" name="intervalCount"
-                   [(ngModel)]="model.billingIntervalCount" aria-label="Billing interval count" />
-            <select class="select" name="intervalUnit" [(ngModel)]="model.billingIntervalUnit"
-                    aria-label="Billing interval unit">
+            <input
+              class="input"
+              type="number"
+              min="1"
+              step="1"
+              name="intervalCount"
+              formControlName="billingIntervalCount"
+              aria-label="Billing interval count"
+            />
+            <select
+              class="select"
+              name="intervalUnit"
+              formControlName="billingIntervalUnit"
+              aria-label="Billing interval unit"
+            >
               @for (u of intervalUnits; track u) {
-                <option [ngValue]="u">{{ u }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}</option>
+                <option [ngValue]="u">
+                  {{ u }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}
+                </option>
               }
             </select>
           </div>
           <div class="flex flex-wrap gap-1.5 mt-2">
             @for (preset of intervalPresets; track preset.label) {
-              <button type="button"
-                      class="text-xs px-2.5 py-1 rounded-full border transition"
-                      [class.border-violet-400]="intervalPresetMatches(preset)"
-                      [class.bg-violet-400/20]="intervalPresetMatches(preset)"
-                      [class.text-violet-100]="intervalPresetMatches(preset)"
-                      [class.border-white/10]="!intervalPresetMatches(preset)"
-                      [class.text-slate-300]="!intervalPresetMatches(preset)"
-                      [class.hover:bg-white/5]="!intervalPresetMatches(preset)"
-                      (click)="applyIntervalPreset(preset)">
+              <button
+                type="button"
+                class="text-xs px-2.5 py-1 rounded-full border transition"
+                [class.border-violet-400]="intervalPresetMatches(preset)"
+                [class.bg-violet-400/20]="intervalPresetMatches(preset)"
+                [class.text-violet-100]="intervalPresetMatches(preset)"
+                [class.border-white/10]="!intervalPresetMatches(preset)"
+                [class.text-slate-300]="!intervalPresetMatches(preset)"
+                [class.hover:bg-white/5]="!intervalPresetMatches(preset)"
+                (click)="applyIntervalPreset(preset)"
+              >
                 {{ preset.label }}
               </button>
             }
@@ -298,28 +491,30 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label">Started</label>
-            <input class="input" type="date" name="started" [(ngModel)]="startedOn" />
+            <input class="input" type="date" name="started" [formControl]="startedOnControl" />
           </div>
           <div>
             <label class="label">Next due</label>
-            <input class="input" type="date" name="due" [(ngModel)]="nextDueOn" />
+            <input class="input" type="date" name="due" [formControl]="nextDueOnControl" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label">Status</label>
-            <select class="select" name="status" [(ngModel)]="model.status">
-              @for (s of statuses; track s) { <option [ngValue]="s">{{ s }}</option> }
+            <select class="select" name="status" formControlName="status">
+              @for (s of statuses; track s) {
+                <option [ngValue]="s">{{ s }}</option>
+              }
             </select>
           </div>
           <label class="flex items-end gap-2 text-sm text-slate-300 pb-2">
-            <input type="checkbox" name="autoRenew" [(ngModel)]="model.autoRenew" />
+            <input type="checkbox" name="autoRenew" formControlName="autoRenew" />
             Auto-renew
           </label>
         </div>
         <div>
           <label class="label">Notes</label>
-          <textarea class="textarea" rows="3" name="notes" [(ngModel)]="model.notes"></textarea>
+          <textarea class="textarea" rows="3" name="notes" formControlName="notes"></textarea>
         </div>
 
         @if (editingId()) {
@@ -331,17 +526,35 @@
               </div>
             </div>
             @if (!model.accountId) {
-              <div class="text-xs text-amber-200/90">Choose an account before generating transactions.</div>
+              <div class="text-xs text-amber-200/90">
+                Choose an account before generating transactions.
+              </div>
             }
             <div class="grid grid-cols-2 gap-2">
-              <button type="button" class="btn btn-ghost justify-center" (click)="generateTransaction('Pending')"
-                      [disabled]="generatingTransaction() || !model.accountId">
-                @if (generatingTransaction()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-clock"></i> }
+              <button
+                type="button"
+                class="btn btn-ghost justify-center"
+                (click)="generateTransaction('Pending')"
+                [disabled]="generatingTransaction() || !model.accountId"
+              >
+                @if (generatingTransaction()) {
+                  <i class="pi pi-spin pi-spinner"></i>
+                } @else {
+                  <i class="pi pi-clock"></i>
+                }
                 Forecast
               </button>
-              <button type="button" class="btn btn-primary justify-center" (click)="generateTransaction('Cleared')"
-                      [disabled]="generatingTransaction() || !model.accountId">
-                @if (generatingTransaction()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+              <button
+                type="button"
+                class="btn btn-primary justify-center"
+                (click)="generateTransaction('Cleared')"
+                [disabled]="generatingTransaction() || !model.accountId"
+              >
+                @if (generatingTransaction()) {
+                  <i class="pi pi-spin pi-spinner"></i>
+                } @else {
+                  <i class="pi pi-check"></i>
+                }
                 Create paid
               </button>
             </div>
@@ -353,10 +566,13 @@
             [attachments]="selectedSubscription()?.attachments ?? []"
             [uploadFn]="uploadSubscriptionAttachment"
             (changed)="fetchAll()"
-            (uploadError)="error.set($event)" />
+            (uploadError)="error.set($event)"
+          />
         }
         @if (error()) {
-          <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+          <div
+            class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+          >
             {{ error() }}
           </div>
         }
@@ -366,9 +582,15 @@
               <i class="pi pi-trash"></i>
             </button>
           }
-          <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">Cancel</button>
+          <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">
+            Cancel
+          </button>
           <button class="btn btn-primary flex-1 justify-center" type="submit" [disabled]="saving()">
-            @if (saving()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+            @if (saving()) {
+              <i class="pi pi-spin pi-spinner"></i>
+            } @else {
+              <i class="pi pi-check"></i>
+            }
             Save
           </button>
         </div>

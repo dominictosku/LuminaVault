@@ -16,7 +16,9 @@ describe('baseUrlInterceptor', () => {
   });
 
   it('keeps relative /api/ URLs unchanged in same-origin web mode', () => {
-    const next = vi.fn((req: HttpRequest<unknown>) => of(new HttpResponse({ status: 200, url: req.url })));
+    const next = vi.fn((req: HttpRequest<unknown>) =>
+      of(new HttpResponse({ status: 200, url: req.url })),
+    );
     baseUrlInterceptor(new HttpRequest('GET', '/api/items'), next).subscribe();
 
     expect(next).toHaveBeenCalledOnce();
@@ -25,7 +27,9 @@ describe('baseUrlInterceptor', () => {
 
   it('prepends configured server URL to /api/ requests', () => {
     setConfiguredServerUrl('https://vault.home.lan:8443/');
-    const next = vi.fn((req: HttpRequest<unknown>) => of(new HttpResponse({ status: 200, url: req.url })));
+    const next = vi.fn((req: HttpRequest<unknown>) =>
+      of(new HttpResponse({ status: 200, url: req.url })),
+    );
     baseUrlInterceptor(new HttpRequest('GET', '/api/finance/accounts'), next).subscribe();
 
     expect(next.mock.calls[0][0].url).toBe('https://vault.home.lan:8443/api/finance/accounts');
@@ -33,7 +37,9 @@ describe('baseUrlInterceptor', () => {
 
   it('leaves non-API and absolute URLs untouched', () => {
     setConfiguredServerUrl('https://vault.home.lan');
-    const next = vi.fn((req: HttpRequest<unknown>) => of(new HttpResponse({ status: 200, url: req.url })));
+    const next = vi.fn((req: HttpRequest<unknown>) =>
+      of(new HttpResponse({ status: 200, url: req.url })),
+    );
 
     baseUrlInterceptor(new HttpRequest('GET', '/models/Cabinet.glb'), next).subscribe();
     baseUrlInterceptor(new HttpRequest('GET', 'https://other.example/data'), next).subscribe();

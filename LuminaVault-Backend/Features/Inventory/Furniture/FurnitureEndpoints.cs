@@ -32,7 +32,7 @@ public static class FurnitureEndpoints
         rooms.MapPost("/{roomId:int}/furniture", async (int roomId, [FromBody] FurnitureInput input, AppDbContext db) =>
         {
             if (ValidateFurniture(input) is { } failure) return failure;
-            if (!await db.Rooms.AnyAsync(r => r.Id == roomId)) return Results.NotFound();
+            if (!await db.Rooms.AnyAsync(r => r.Id == roomId)) return Problem.NotFound();
             var f = new Furniture
             {
                 RoomId = roomId,
@@ -54,7 +54,7 @@ public static class FurnitureEndpoints
         {
             if (ValidateFurniture(input) is { } failure) return failure;
             var f = await db.Furniture.FindAsync(id);
-            if (f is null) return Results.NotFound();
+            if (f is null) return Problem.NotFound();
             f.Name = input.Name.Trim(); f.Kind = input.Kind;
             f.X = input.X; f.Y = input.Y; f.Z = input.Z;
             f.Width = input.Width; f.Depth = input.Depth; f.Height = input.Height;
@@ -69,7 +69,7 @@ public static class FurnitureEndpoints
         fg.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var f = await db.Furniture.FindAsync(id);
-            if (f is null) return Results.NotFound();
+            if (f is null) return Problem.NotFound();
             db.Furniture.Remove(f);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -84,7 +84,7 @@ public static class FurnitureEndpoints
         fg.MapPost("/{furnitureId:int}/containers", async (int furnitureId, [FromBody] ContainerInput input, AppDbContext db) =>
         {
             if (Validate.Required(input.Name, "Container name") is { } failure) return failure;
-            if (!await db.Furniture.AnyAsync(f => f.Id == furnitureId)) return Results.NotFound();
+            if (!await db.Furniture.AnyAsync(f => f.Id == furnitureId)) return Problem.NotFound();
             var c = new Container { FurnitureId = furnitureId, Name = input.Name.Trim(), Description = input.Description };
             db.Containers.Add(c);
             await db.SaveChangesAsync();
@@ -98,7 +98,7 @@ public static class FurnitureEndpoints
         {
             if (Validate.Required(input.Name, "Container name") is { } failure) return failure;
             var c = await db.Containers.FindAsync(id);
-            if (c is null) return Results.NotFound();
+            if (c is null) return Problem.NotFound();
             c.Name = input.Name.Trim(); c.Description = input.Description;
             await db.SaveChangesAsync();
             return Results.Ok(new ContainerDto(c.Id, c.FurnitureId, c.Name, c.Description,
@@ -108,7 +108,7 @@ public static class FurnitureEndpoints
         cg.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var c = await db.Containers.FindAsync(id);
-            if (c is null) return Results.NotFound();
+            if (c is null) return Problem.NotFound();
             db.Containers.Remove(c);
             await db.SaveChangesAsync();
             return Results.NoContent();

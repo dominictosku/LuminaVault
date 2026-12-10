@@ -21,15 +21,15 @@ internal static class NetWorthEndpoints
     {
         var group = app.MapGroup("/api/finance/net-worth").RequireAuthorization().WithTags("Finance");
 
-        group.MapGet("/history", async (AppDbContext db, DateTime? from, DateTime? to) =>
+        group.MapGet("/history", async (AppDbContext db, DateTime? from, DateTime? to, CancellationToken ct) =>
         {
-            var query = db.NetWorthSnapshots.AsQueryable();
+            var query = db.NetWorthSnapshots.AsNoTracking();
             if (from.HasValue) query = query.Where(s => s.SnapshotDate >= from.Value.Date);
             if (to.HasValue) query = query.Where(s => s.SnapshotDate <= to.Value.Date);
             var rows = await query
                 .OrderBy(s => s.SnapshotDate)
                 .Take(2000)
-                .ToListAsync();
+                .ToListAsync(ct);
             return TypedResults.Ok(rows.Select(Map).ToArray());
         });
 

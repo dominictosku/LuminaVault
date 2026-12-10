@@ -48,7 +48,7 @@ export class HoldingsComponent {
   filteredHoldings = computed(() => {
     const accountId = this.accountFilter();
     const list = this.holdings();
-    return accountId == null ? list : list.filter(h => h.accountId === accountId);
+    return accountId == null ? list : list.filter((h) => h.accountId === accountId);
   });
 
   groups = computed(() => aggregateHoldingsByAccount(this.filteredHoldings()));
@@ -67,12 +67,17 @@ export class HoldingsComponent {
       accounts: this.refStore.loadAccounts(),
       providers: this.api.listPriceProviders(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.holdings.set(r.holdings);
         this.analytics.set(r.analytics);
-        this.accounts.set(r.accounts.filter(a =>
-          a.type === 'Investment' || a.type === 'Crypto' || r.holdings.some(h => h.accountId === a.id)
-        ));
+        this.accounts.set(
+          r.accounts.filter(
+            (a) =>
+              a.type === 'Investment' ||
+              a.type === 'Crypto' ||
+              r.holdings.some((h) => h.accountId === a.id),
+          ),
+        );
         this.providers.set(r.providers);
         this.loading.set(false);
       },
@@ -111,14 +116,14 @@ export class HoldingsComponent {
     }
     this.saving.set(holding.id);
     this.api.updateHolding(holding.id, input).subscribe({
-      next: updated => {
+      next: (updated) => {
         this.saving.set(null);
-        this.holdings.update(list => list.map(h => h.id === updated.id ? updated : h));
+        this.holdings.update((list) => list.map((h) => (h.id === updated.id ? updated : h)));
         this.refreshAnalytics();
         this.cancelEdit();
         this.toast.success('Holding updated.');
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(null);
         this.error.set(e?.error?.error ?? 'Could not update price.');
       },
@@ -130,20 +135,24 @@ export class HoldingsComponent {
     this.error.set(null);
     const accountId = this.accountFilter() ?? undefined;
     this.api.refreshHoldingPrices(accountId).subscribe({
-      next: result => {
+      next: (result) => {
         this.lastRefresh.set(result);
         this.refreshing.set(false);
         const updated = result.updated ?? 0;
-        this.toast.success(updated === 0 ? 'Prices already up to date.' : `Refreshed ${updated} price${updated === 1 ? '' : 's'}.`);
+        this.toast.success(
+          updated === 0
+            ? 'Prices already up to date.'
+            : `Refreshed ${updated} price${updated === 1 ? '' : 's'}.`,
+        );
         forkJoin({
           holdings: this.api.listHoldings(),
           analytics: this.api.holdingAnalytics(),
-        }).subscribe(r => {
+        }).subscribe((r) => {
           this.holdings.set(r.holdings);
           this.analytics.set(r.analytics);
         });
       },
-      error: e => {
+      error: (e) => {
         this.refreshing.set(false);
         this.error.set(e?.error?.error ?? 'Could not refresh prices.');
       },
@@ -157,18 +166,19 @@ export class HoldingsComponent {
   async remove(holding: Holding) {
     const confirmed = await this.confirmDialog.confirm({
       title: `Delete ${holding.symbol}?`,
-      message: 'This removes the holding row. If trade transactions still exist, it will be re-created on the next recompute.',
+      message:
+        'This removes the holding row. If trade transactions still exist, it will be re-created on the next recompute.',
       confirmText: 'Delete',
     });
     if (!confirmed) return;
     this.api.deleteHolding(holding.id).subscribe({
       next: () => {
         this.toast.success('Holding removed.');
-        this.holdings.update(list => list.filter(h => h.id !== holding.id));
+        this.holdings.update((list) => list.filter((h) => h.id !== holding.id));
         this.refreshAnalytics();
         if (this.editingId() === holding.id) this.cancelEdit();
       },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not remove holding.'),
+      error: (e) => this.toast.error(e?.error?.error ?? 'Could not remove holding.'),
     });
   }
 
@@ -193,7 +203,7 @@ export class HoldingsComponent {
 
   private refreshAnalytics() {
     this.api.holdingAnalytics().subscribe({
-      next: analytics => this.analytics.set(analytics),
+      next: (analytics) => this.analytics.set(analytics),
       error: () => {},
     });
   }

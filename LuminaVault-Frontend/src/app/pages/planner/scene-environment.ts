@@ -53,8 +53,12 @@ export function createEnvironment(scene: THREE.Scene): PlannerEnvironment {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(starFieldPositions(1500), 3));
   const mat = new THREE.PointsMaterial({
-    size: 0.18, color: 0xc4b5fd, transparent: true, opacity: 0.7,
-    sizeAttenuation: true, depthWrite: false,
+    size: 0.18,
+    color: 0xc4b5fd,
+    transparent: true,
+    opacity: 0.7,
+    sizeAttenuation: true,
+    depthWrite: false,
   });
   const starField = new THREE.Points(geo, mat);
   scene.add(starField);

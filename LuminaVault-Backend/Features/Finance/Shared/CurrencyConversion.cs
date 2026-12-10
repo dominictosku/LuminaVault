@@ -28,6 +28,13 @@ internal static class CurrencyConversion
         AppDbContext db,
         CancellationToken ct = default)
     {
+        if (db.ReferenceCache is not null && db.Database.CurrentTransaction is null)
+            return await db.ReferenceCache.GetAsync("rates", () => ReadRateHistory(db, ct));
+        return await ReadRateHistory(db, ct);
+    }
+
+    private static async Task<Dictionary<string, List<ExchangeRatePoint>>> ReadRateHistory(AppDbContext db, CancellationToken ct)
+    {
         var rows = await db.ExchangeRates
             .AsNoTracking()
             .OrderBy(r => r.Currency)

@@ -1,6 +1,13 @@
 import {
-  AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy,
-  computed, inject, signal, viewChild,
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  computed,
+  inject,
+  signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -43,17 +50,19 @@ export class PlannerComponent implements AfterViewInit, OnDestroy {
 
   furnitureInRoom = computed(() => {
     const roomId = this.state().room?.id;
-    return roomId == null ? [] : this.furniture().filter(f => f.roomId === roomId);
+    return roomId == null ? [] : this.furniture().filter((f) => f.roomId === roomId);
   });
 
   looseItemsInRoom = computed(() => {
     const roomId = this.state().room?.id;
-    return roomId == null ? [] : this.items().filter(i => i.furnitureId == null && i.roomId === roomId);
+    return roomId == null
+      ? []
+      : this.items().filter((i) => i.furnitureId == null && i.roomId === roomId);
   });
 
   itemsInFurniture = computed(() => {
     const fid = this.state().furniture?.id;
-    return fid == null ? [] : this.items().filter(i => i.furnitureId === fid);
+    return fid == null ? [] : this.items().filter((i) => i.furnitureId === fid);
   });
 
   private engine: PlannerScene | null = null;
@@ -70,7 +79,9 @@ export class PlannerComponent implements AfterViewInit, OnDestroy {
     this.refresh();
   }
 
-  ngOnDestroy(): void { this.engine?.dispose(); }
+  ngOnDestroy(): void {
+    this.engine?.dispose();
+  }
 
   refresh() {
     forkJoin({
@@ -87,7 +98,9 @@ export class PlannerComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  countInRoom(roomId: number) { return this.itemCountByRoom().get(roomId) ?? 0; }
+  countInRoom(roomId: number) {
+    return this.itemCountByRoom().get(roomId) ?? 0;
+  }
 
   goOverview() {
     this.state.set({ mode: 'overview' });
@@ -98,20 +111,29 @@ export class PlannerComponent implements AfterViewInit, OnDestroy {
     this.engine?.setMode(this.state());
   }
   goFurniture(f: Furniture) {
-    const r = this.rooms().find(rr => rr.id === f.roomId);
+    const r = this.rooms().find((rr) => rr.id === f.roomId);
     this.state.set({ mode: 'furniture', furniture: f, room: r });
     this.engine?.setMode(this.state());
   }
-  openItem(i: Item) { this.router.navigate(['/items', i.id]); }
+  openItem(i: Item) {
+    this.router.navigate(['/items', i.id]);
+  }
 
   private persistFurniturePosition(f: Furniture, x: number, z: number) {
-    this.api.updateFurniture(f.id, {
-      name: f.name, kind: f.kind,
-      x, y: f.y, z,
-      width: f.width, depth: f.depth, height: f.height,
-      rotationY: f.rotationY,
-    }).subscribe({
-      error: () => this.toast.error('Could not save furniture position.'),
-    });
+    this.api
+      .updateFurniture(f.id, {
+        name: f.name,
+        kind: f.kind,
+        x,
+        y: f.y,
+        z,
+        width: f.width,
+        depth: f.depth,
+        height: f.height,
+        rotationY: f.rotationY,
+      })
+      .subscribe({
+        error: () => this.toast.error('Could not save furniture position.'),
+      });
   }
 }

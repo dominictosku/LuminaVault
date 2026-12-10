@@ -1,7 +1,9 @@
+import { typedForm } from '../../shared/crud-form/typed-form';
+import { Subject, switchMap, of, catchError } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InventoryApi } from '../../core/data-access/inventory-api';
 import { extractHttpError } from '../../core/format';
@@ -15,7 +17,13 @@ import { calculateBatteryStatus } from './item-battery';
 
 @Component({
   selector: 'app-item-form',
-  imports: [FormsModule, RouterLink, ProtectedMediaSrcDirective, DatePipe, DocumentAttachmentsPanelComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    ProtectedMediaSrcDirective,
+    DatePipe,
+    DocumentAttachmentsPanelComponent,
+  ],
   templateUrl: './item-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -27,6 +35,27 @@ export class ItemFormComponent {
   private router = inject(Router);
   private toast = inject(ToastService);
 
+  readonly form = typedForm({
+    version: null as string | null,
+    roomId: null as number | null,
+    tagsRaw: '',
+    purchaseDate: null as string | null,
+    hasLithiumBattery: false,
+    batteryChargeIntervalMonths: 3 as number | null,
+    lastChargedAt: null as string | null,
+    name: '',
+    description: '' as string | null,
+    category: null as string | null,
+    brand: '' as string | null,
+    model: '' as string | null,
+    serialNumber: '' as string | null,
+    value: null as number | null,
+    warrantyUntil: null as string | null,
+    quantity: 1,
+    notes: '' as string | null,
+    furnitureId: null as number | null,
+    containerId: null as number | null,
+  });
   id = signal<number | null>(null);
   current = signal<Item | null>(null);
   saving = signal(false);
@@ -40,38 +69,46 @@ export class ItemFormComponent {
   containers = signal<Container[]>([]);
   assetCategories = signal<AssetCategory[]>([]);
 
-  selectedRoomId = signal<number | null>(null);
-  selectedFurnitureId = signal<number | null>(null);
+  selectedRoomId = toSignal(this.form.controls.roomId.valueChanges, {
+    initialValue: this.form.controls.roomId.value,
+  });
+  selectedFurnitureId = toSignal(this.form.controls.furnitureId.valueChanges, {
+    initialValue: this.form.controls.furnitureId.value,
+  });
 
   furnitureInRoom = computed(() => {
     const id = this.selectedRoomId();
-    return id == null ? [] : this.furniture().filter(f => f.roomId === id);
+    return id == null ? [] : this.furniture().filter((f) => f.roomId === id);
   });
 
   // Reactive signals for fields consumed by computed() signals so zoneless CD updates them.
-  tagsRaw = signal('');
-  purchaseDate = signal<string | null>(null);
-  hasLithiumBattery = signal(false);
-  batteryChargeIntervalMonths = signal<number | null>(3);
-  lastChargedAt = signal<string | null>(null);
+  tagsRaw = toSignal(this.form.controls.tagsRaw.valueChanges, {
+    initialValue: this.form.controls.tagsRaw.value,
+  });
+  purchaseDate = toSignal(this.form.controls.purchaseDate.valueChanges, {
+    initialValue: this.form.controls.purchaseDate.value,
+  });
+  hasLithiumBattery = toSignal(this.form.controls.hasLithiumBattery.valueChanges, {
+    initialValue: this.form.controls.hasLithiumBattery.value,
+  });
+  batteryChargeIntervalMonths = toSignal(
+    this.form.controls.batteryChargeIntervalMonths.valueChanges,
+    { initialValue: this.form.controls.batteryChargeIntervalMonths.value },
+  );
+  lastChargedAt = toSignal(this.form.controls.lastChargedAt.valueChanges, {
+    initialValue: this.form.controls.lastChargedAt.value,
+  });
 
-  model = {
-    name: '',
-    description: '' as string | null,
-    category: null as string | null,
-    brand: '' as string | null,
-    model: '' as string | null,
-    serialNumber: '' as string | null,
-    value: null as number | null,
-    warrantyUntil: null as string | null,
-    quantity: 1,
-    notes: '' as string | null,
-    furnitureId: null as number | null,
-    containerId: null as number | null,
-  };
+  get model() {
+    return this.form.getRawValue();
+  }
 
   tagPreview = computed(() =>
-    this.tagsRaw().split(',').map(t => t.trim()).filter(t => t.length > 0));
+    this.tagsRaw()
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0),
+  );
 
   batteryStatus = computed(() => {
     if (!this.hasLithiumBattery()) return null;
@@ -85,29 +122,49 @@ export class ItemFormComponent {
     );
   });
 
+  private containerFetch = new Subject<number | null>();
   private pendingFurnitureParam: number | null = null;
 
   constructor() {
+    this.containerFetch
+      .pipe(
+        switchMap((id) =>
+          id ? this.api.listContainers(id).pipe(catchError(() => of([]))) : of([]),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((containers) => this.containers.set(containers));
+    this.form.controls.roomId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.form.controls.roomId.dirty) {
+        this.form.patchValue({ furnitureId: null, containerId: null });
+        this.containers.set([]);
+      }
+    });
+    this.form.controls.furnitureId.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
+      if (this.form.controls.furnitureId.dirty) this.form.controls.containerId.setValue(null);
+      this.containerFetch.next(id);
+    });
+
     const furnitureParam = this.route.snapshot.queryParamMap.get('furniture');
     if (furnitureParam && /^\d+$/.test(furnitureParam)) {
       this.pendingFurnitureParam = Number(furnitureParam);
     }
 
     this.treeStore.loadAssetCategories().subscribe({
-      next: categories => this.assetCategories.set(categories),
+      next: (categories) => this.assetCategories.set(categories),
       error: () => this.toast.error('Could not load asset categories.'),
     });
 
     this.treeStore.loadTree().subscribe({
-      next: r => {
+      next: (r) => {
         this.rooms.set(r.rooms);
         this.furniture.set(r.furniture);
         if (!this.id() && this.pendingFurnitureParam != null) {
-          const target = r.furniture.find(f => f.id === this.pendingFurnitureParam);
+          const target = r.furniture.find((f) => f.id === this.pendingFurnitureParam);
           if (target) {
-            this.selectedRoomId.set(target.roomId);
-            this.selectedFurnitureId.set(target.id);
-            this.model.furnitureId = target.id;
+            this.form.controls.roomId.setValue(target.roomId);
+            this.form.controls.furnitureId.setValue(target.id);
+            this.form.controls.furnitureId.setValue(target.id);
             this.refreshContainers();
           }
           this.pendingFurnitureParam = null;
@@ -116,33 +173,42 @@ export class ItemFormComponent {
       error: () => this.toast.error('Could not load rooms and furniture.'),
     });
 
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(p => {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((p) => {
       const idStr = p.get('id');
       if (idStr) {
         const id = +idStr;
         this.id.set(id);
         this.api.getItem(id).subscribe({
-          next: item => {
+          next: (item) => {
             this.current.set(item);
-            this.model.name = item.name;
-            this.model.category = item.category ?? null;
-            this.model.description = item.description ?? null;
-            this.model.brand = item.brand ?? null;
-            this.model.model = item.model ?? null;
-            this.model.serialNumber = item.serialNumber ?? null;
-            this.model.value = item.value ?? null;
-            this.purchaseDate.set(item.purchaseDate ? item.purchaseDate.substring(0, 10) : null);
-            this.model.warrantyUntil = item.warrantyUntil ? item.warrantyUntil.substring(0, 10) : null;
-            this.model.quantity = item.quantity;
-            this.model.notes = item.notes ?? null;
-            this.model.furnitureId = item.furnitureId ?? null;
-            this.model.containerId = item.containerId ?? null;
-            this.hasLithiumBattery.set(!!item.hasLithiumBattery);
-            this.batteryChargeIntervalMonths.set(item.batteryChargeIntervalMonths ?? 3);
-            this.lastChargedAt.set(item.lastChargedAt ? item.lastChargedAt.substring(0, 10) : null);
-            this.tagsRaw.set(item.tags.join(', '));
-            this.selectedRoomId.set(item.roomId ?? null);
-            this.selectedFurnitureId.set(item.furnitureId ?? null);
+            this.form.controls.version.setValue(item.version ?? null);
+            this.form.controls.name.setValue(item.name);
+            this.form.controls.category.setValue(item.category ?? null);
+            this.form.controls.description.setValue(item.description ?? null);
+            this.form.controls.brand.setValue(item.brand ?? null);
+            this.form.controls.model.setValue(item.model ?? null);
+            this.form.controls.serialNumber.setValue(item.serialNumber ?? null);
+            this.form.controls.value.setValue(item.value ?? null);
+            this.form.controls.purchaseDate.setValue(
+              item.purchaseDate ? item.purchaseDate.substring(0, 10) : null,
+            );
+            this.form.controls.warrantyUntil.setValue(
+              item.warrantyUntil ? item.warrantyUntil.substring(0, 10) : null,
+            );
+            this.form.controls.quantity.setValue(item.quantity);
+            this.form.controls.notes.setValue(item.notes ?? null);
+            this.form.controls.furnitureId.setValue(item.furnitureId ?? null);
+            this.form.controls.containerId.setValue(item.containerId ?? null);
+            this.form.controls.hasLithiumBattery.setValue(!!item.hasLithiumBattery);
+            this.form.controls.batteryChargeIntervalMonths.setValue(
+              item.batteryChargeIntervalMonths ?? 3,
+            );
+            this.form.controls.lastChargedAt.setValue(
+              item.lastChargedAt ? item.lastChargedAt.substring(0, 10) : null,
+            );
+            this.form.controls.tagsRaw.setValue(item.tags.join(', '));
+            this.form.controls.roomId.setValue(item.roomId ?? null);
+            this.form.controls.furnitureId.setValue(item.furnitureId ?? null);
             this.refreshContainers();
           },
           error: () => this.toast.error('Could not load asset.'),
@@ -152,37 +218,35 @@ export class ItemFormComponent {
   }
 
   onRoomChange(roomId: number | null) {
-    this.selectedRoomId.set(roomId);
-    this.selectedFurnitureId.set(null);
-    this.model.furnitureId = null;
-    this.model.containerId = null;
+    this.form.controls.roomId.setValue(roomId);
+    this.form.controls.furnitureId.setValue(null);
+    this.form.controls.furnitureId.setValue(null);
+    this.form.controls.containerId.setValue(null);
     this.containers.set([]);
   }
 
   onFurnitureChange(furnitureId: number | null) {
-    this.selectedFurnitureId.set(furnitureId);
-    this.model.furnitureId = furnitureId;
-    this.model.containerId = null;
+    this.form.controls.furnitureId.setValue(furnitureId);
+    this.form.controls.furnitureId.setValue(furnitureId);
+    this.form.controls.containerId.setValue(null);
     this.refreshContainers();
   }
 
   refreshContainers() {
-    const fid = this.selectedFurnitureId();
-    if (!fid) { this.containers.set([]); return; }
-    this.api.listContainers(fid).subscribe({
-      next: c => this.containers.set(c),
-      error: () => this.containers.set([]),
-    });
+    this.containerFetch.next(this.selectedFurnitureId());
   }
 
   markChargedToday() {
     const todayStr = new Date().toISOString().substring(0, 10);
-    this.lastChargedAt.set(todayStr);
+    this.form.controls.lastChargedAt.setValue(todayStr);
     if (this.id()) {
       this.api.chargeItem(this.id()!).subscribe({
-        next: updated => {
+        next: (updated) => {
           this.current.set(updated);
-          this.lastChargedAt.set(updated.lastChargedAt ? updated.lastChargedAt.substring(0, 10) : todayStr);
+          this.form.controls.version.setValue(updated.version ?? null);
+          this.form.controls.lastChargedAt.setValue(
+            updated.lastChargedAt ? updated.lastChargedAt.substring(0, 10) : todayStr,
+          );
           this.toast.success('Marked battery as charged today.');
         },
         error: () => this.toast.error('Failed to mark as charged.'),
@@ -193,7 +257,10 @@ export class ItemFormComponent {
   }
 
   save() {
-    if (!this.model.name.trim()) { this.error.set('Name required.'); return; }
+    if (!this.model.name.trim()) {
+      this.error.set('Name required.');
+      return;
+    }
     this.error.set(null);
     this.saving.set(true);
     const hasBattery = this.hasLithiumBattery();
@@ -204,7 +271,9 @@ export class ItemFormComponent {
       tags: this.tagPreview(),
       roomId: this.selectedRoomId(),
       purchaseDate: pDate ? new Date(pDate).toISOString() : null,
-      warrantyUntil: this.model.warrantyUntil ? new Date(this.model.warrantyUntil).toISOString() : null,
+      warrantyUntil: this.model.warrantyUntil
+        ? new Date(this.model.warrantyUntil).toISOString()
+        : null,
       hasLithiumBattery: hasBattery,
       batteryChargeIntervalMonths: hasBattery ? (this.batteryChargeIntervalMonths() ?? 3) : null,
       lastChargedAt: hasBattery && lastCharged ? new Date(lastCharged).toISOString() : null,
@@ -212,7 +281,7 @@ export class ItemFormComponent {
     const isUpdate = this.id() != null;
     const op = isUpdate ? this.api.updateItem(this.id()!, input) : this.api.createItem(input);
     op.subscribe({
-      next: r => {
+      next: (r) => {
         this.saving.set(false);
         if (!isUpdate) {
           this.toast.success('Asset created.');
@@ -222,7 +291,10 @@ export class ItemFormComponent {
           this.toast.success('Asset updated.');
         }
       },
-      error: e => { this.saving.set(false); this.error.set(e?.error?.error ?? 'Save failed.'); },
+      error: (e) => {
+        this.saving.set(false);
+        this.error.set(e?.error?.error ?? 'Save failed.');
+      },
     });
   }
 
@@ -240,7 +312,7 @@ export class ItemFormComponent {
         this.toast.success('Asset deleted.');
         this.router.navigate(['/items']);
       },
-      error: e => this.error.set(e?.error?.error ?? 'Delete failed.'),
+      error: (e) => this.error.set(e?.error?.error ?? 'Delete failed.'),
     });
   }
 
@@ -253,9 +325,9 @@ export class ItemFormComponent {
         this.uploading.set(false);
         input.value = '';
         this.toast.success('Photo uploaded.');
-        this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+        this.api.getItem(this.id()!).subscribe((i) => this.current.set(i));
       },
-      error: e => {
+      error: (e) => {
         this.uploading.set(false);
         input.value = '';
         this.error.set(e?.error?.error ?? 'Photo upload failed.');
@@ -267,9 +339,9 @@ export class ItemFormComponent {
     this.api.deletePhoto(id).subscribe({
       next: () => {
         this.toast.success('Photo removed.');
-        if (this.id()) this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+        if (this.id()) this.api.getItem(this.id()!).subscribe((i) => this.current.set(i));
       },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not remove photo.'),
+      error: (e) => this.toast.error(e?.error?.error ?? 'Could not remove photo.'),
     });
   }
 
@@ -277,7 +349,7 @@ export class ItemFormComponent {
 
   reloadItem() {
     if (this.id()) {
-      this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+      this.api.getItem(this.id()!).subscribe((i) => this.current.set(i));
     }
   }
 
@@ -293,7 +365,7 @@ export class ItemFormComponent {
         this.toast.success('3D model uploaded.');
         this.reloadItem();
       },
-      error: e => {
+      error: (e) => {
         this.uploadingModel.set(false);
         input.value = '';
         this.modelError.set(extractHttpError(e, 'Upload failed.'));
@@ -308,7 +380,7 @@ export class ItemFormComponent {
         this.toast.success('3D model removed.');
         this.reloadItem();
       },
-      error: e => this.toast.error(extractHttpError(e, 'Could not remove 3D model.')),
+      error: (e) => this.toast.error(extractHttpError(e, 'Could not remove 3D model.')),
     });
   }
 }

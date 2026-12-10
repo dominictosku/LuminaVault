@@ -51,16 +51,41 @@ export interface AuthRequest {
   setupSecret?: string | null;
   totpCode?: string | null;
   recoveryCode?: string | null;
+  challengeToken?: string | null;
 }
 
 export interface AuthResponse {
   token: string;
   username: string;
+  refreshToken?: string | null;
 }
 
 export interface AuthStatusResponse {
   hasUser: boolean;
   requiresSetupSecret: boolean;
+}
+
+export interface BackupExportRequest {
+  passphrase?: string | null;
+}
+
+export interface BackupRestoreRequest {
+  restoreId: string;
+  password: string;
+  confirmation: string;
+}
+
+export interface BackupRestoreResponse {
+  restartRequired: boolean;
+  message: string;
+}
+
+export interface BackupVerification {
+  restoreId: string;
+  createdAt: string;
+  files: number;
+  bytes: number;
+  includesEncryptionKeys: boolean;
 }
 
 export interface BankCsvImportResult {
@@ -137,6 +162,15 @@ export interface ContainerDto {
 export interface ContainerInput {
   name: string;
   description?: string | null;
+}
+
+export interface DeviceSessionDto {
+  id: string;
+  device: string;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+  current: boolean;
 }
 
 export interface DocumentAttachmentDto {
@@ -341,6 +375,7 @@ export interface FinanceTransactionDto {
   splits: TransactionSplitDto[];
   createdAt: string;
   updatedAt: string;
+  version?: string | null;
 }
 
 export interface FinanceTransactionInput {
@@ -359,6 +394,7 @@ export interface FinanceTransactionInput {
   quantity?: number | null;
   pricePerUnit?: number | null;
   splits?: TransactionSplitInput[] | null;
+  version?: string | null;
 }
 
 export type FinanceTransactionKind = "Income" | "Expense" | "Transfer" | "Buy" | "Sell" | "Dividend" | "Fee";
@@ -533,6 +569,7 @@ export interface ItemDto {
   lastChargedAt?: string | null;
   needsBatteryCharge?: boolean;
   nextBatteryChargeDue?: string | null;
+  version?: string | null;
 }
 
 export interface ItemInput {
@@ -554,6 +591,7 @@ export interface ItemInput {
   hasLithiumBattery?: boolean;
   batteryChargeIntervalMonths?: number | null;
   lastChargedAt?: string | null;
+  version?: string | null;
 }
 
 export interface ItemModelUploadDto {
@@ -773,6 +811,10 @@ export interface RefreshError {
   error: string;
 }
 
+export interface RefreshRequest {
+  refreshToken?: string | null;
+}
+
 export interface RefreshResult {
   updated: number;
   errors: RefreshError[];
@@ -884,6 +926,7 @@ export interface SubscriptionDto {
   attachments: DocumentAttachmentDto[];
   createdAt: string;
   updatedAt: string;
+  version?: string | null;
 }
 
 export interface SubscriptionGenerateDueResult {
@@ -920,6 +963,7 @@ export interface SubscriptionInput {
   autoRenew: boolean;
   status: SubscriptionStatus;
   notes?: string | null;
+  version?: string | null;
 }
 
 export interface SubscriptionRunwayDto {
@@ -1007,10 +1051,17 @@ export interface TransactionSplitInput {
 export interface TwoFactorChallengeResponse {
   twoFactorRequired: boolean;
   error: string | null;
+  challengeToken: string;
 }
 
 export interface TwoFactorDisableRequest {
   password?: string | null;
+}
+
+export interface TwoFactorDisableResponse {
+  enabled: boolean;
+  recoveryCodesRemaining: number;
+  auth: AuthResponse;
 }
 
 export interface TwoFactorEnableRequest {
@@ -1019,6 +1070,7 @@ export interface TwoFactorEnableRequest {
 
 export interface TwoFactorEnableResponse {
   recoveryCodes: string[];
+  auth: AuthResponse;
 }
 
 export interface TwoFactorSetupResponse {

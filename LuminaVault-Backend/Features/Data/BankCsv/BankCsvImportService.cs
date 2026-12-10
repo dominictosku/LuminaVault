@@ -34,9 +34,9 @@ public sealed class BankCsvImportService
         "Status"
     ];
 
-    public static BankCsvPreviewResult? Preview(Stream csvStream)
+    public static BankCsvPreviewResult? Preview(Stream csvStream, CancellationToken ct = default)
     {
-        var table = BankCsvReader.Read(csvStream);
+        using var table = BankCsvReader.Read(csvStream, ct);
         if (table.Headers.Length == 0) return null;
 
         return new BankCsvPreviewResult(
@@ -50,7 +50,7 @@ public sealed class BankCsvImportService
         BankCsvImportRequest request,
         CancellationToken ct = default)
     {
-        var table = BankCsvReader.Read(csvStream);
+        using var table = BankCsvReader.Read(csvStream, ct);
         var existingKeys = await ExistingDuplicateKeysAsync(request.AccountId, ct);
         var categoryRules = await _db.FinanceCategoryRules
             .AsNoTracking()
@@ -103,7 +103,7 @@ public sealed class BankCsvImportService
         }
 
         await _db.SaveChangesAsync(ct);
-        await _ledger.RecalculateBalancesAsync(ct);
+        await _ledger.RecalculateBalancesAsync([request.AccountId], ct);
         await tx.CommitAsync(ct);
 
         return new BankCsvImportResult(inserted, duplicates, skipped, warnings.ToArray());
@@ -145,7 +145,7 @@ public sealed class BankCsvImportService
             .Replace("'", "")
             .Replace(" ", "");
 
-        var isNegative = cleaned.StartsWith("(", StringComparison.Ordinal) && cleaned.EndsWith(")", StringComparison.Ordinal);
+        var isNegative = cleaned.StartsWith('(') && cleaned.EndsWith(')');
         cleaned = cleaned.Trim('(', ')');
 
         if (cleaned.Contains(',') && cleaned.Contains('.'))
@@ -220,8 +220,8 @@ public sealed class BankCsvImportService
         }
         else
         {
-            TryParseMoney(debitText, out var debit);
-            TryParseMoney(creditText, out var credit);
+            _ = TryParseMoney(debitText, out var debit);
+            _ = TryParseMoney(creditText, out var credit);
             if (debit == 0 && credit == 0)
             {
                 warnings.Add($"Skipped row with empty debit/credit amount: {payee}");

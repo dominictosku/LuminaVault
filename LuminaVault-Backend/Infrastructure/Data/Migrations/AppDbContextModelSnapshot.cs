@@ -257,7 +257,7 @@ namespace LuminaVault.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Category", "Month")
+                    b.HasIndex("Month", "Category")
                         .IsUnique();
 
                     b.ToTable("FinanceBudgets");
@@ -379,6 +379,10 @@ namespace LuminaVault.Migrations
                     b.Property<decimal?>("Quantity")
                         .HasColumnType("decimal(28,8)");
 
+                    b.Property<string>("RecurrenceKey")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
@@ -396,17 +400,30 @@ namespace LuminaVault.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-                    b.HasIndex("AccountId");
+                    b.HasKey("Id");
 
                     b.HasIndex("Category");
 
                     b.HasIndex("OccurredOn");
 
+                    b.HasIndex("RecurrenceKey")
+                        .IsUnique();
+
                     b.HasIndex("Symbol");
 
                     b.HasIndex("TransferAccountId");
+
+                    b.HasIndex("AccountId", "OccurredOn");
+
+                    b.HasIndex("OccurredOn", "Id")
+                        .IsDescending();
+
+                    b.HasIndex("Status", "OccurredOn");
 
                     b.ToTable("FinanceTransactions");
                 });
@@ -602,6 +619,11 @@ namespace LuminaVault.Migrations
                     b.Property<decimal?>("Value")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("WarrantyUntil")
                         .HasColumnType("TEXT");
 
@@ -611,7 +633,12 @@ namespace LuminaVault.Migrations
 
                     b.HasIndex("FurnitureId");
 
+                    b.HasIndex("HasLithiumBattery");
+
                     b.HasIndex("RoomId");
+
+                    b.HasIndex("UpdatedAt", "Id")
+                        .IsDescending();
 
                     b.ToTable("Items");
                 });
@@ -841,9 +868,30 @@ namespace LuminaVault.Migrations
                     b.HasIndex("Source")
                         .IsUnique();
 
-                    b.HasIndex("Status");
+                    b.HasIndex("Status", "CreatedAt")
+                        .IsDescending(false, true);
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("LuminaVault.Domain.RefreshCredential", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Consumed")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SessionId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Hash");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("RefreshCredentials");
                 });
 
             modelBuilder.Entity("LuminaVault.Domain.Room", b =>
@@ -996,6 +1044,11 @@ namespace LuminaVault.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
@@ -1040,10 +1093,18 @@ namespace LuminaVault.Migrations
             modelBuilder.Entity("LuminaVault.Domain.User", b =>
                 {
                     b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("LastTotpTimeStep")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("MfaChallengeExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MfaChallengeHash")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PasswordHash")
@@ -1062,7 +1123,6 @@ namespace LuminaVault.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("TwoFactorSecret")
-                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Username")
@@ -1075,7 +1135,43 @@ namespace LuminaVault.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_SingleUser", "Id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("LuminaVault.Domain.UserSession", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("LastUsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserSessions");
                 });
 
             modelBuilder.Entity("LuminaVault.Domain.AccountBalanceSnapshot", b =>
@@ -1213,6 +1309,17 @@ namespace LuminaVault.Migrations
                     b.Navigation("Account");
                 });
 
+            modelBuilder.Entity("LuminaVault.Domain.RefreshCredential", b =>
+                {
+                    b.HasOne("LuminaVault.Domain.UserSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+                });
+
             modelBuilder.Entity("LuminaVault.Domain.Room", b =>
                 {
                     b.HasOne("LuminaVault.Domain.House", "House")
@@ -1253,6 +1360,17 @@ namespace LuminaVault.Migrations
                         .IsRequired();
 
                     b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("LuminaVault.Domain.UserSession", b =>
+                {
+                    b.HasOne("LuminaVault.Domain.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("LuminaVault.Domain.Container", b =>

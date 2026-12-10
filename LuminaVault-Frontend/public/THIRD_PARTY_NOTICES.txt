@@ -10,6 +10,36 @@ Frontend production dependency graph (including copied OCR runtime assets).
 Development-only tools are not distributed in the application.
 
 ==============================================================================
+@angular/cdk@21.2.11
+Package: https://www.npmjs.com/package/@angular/cdk/v/21.2.11
+Declared license: MIT
+Author:
+Source: https://github.com/angular/components.git
+
+--- LICENSE ---
+The MIT License
+
+Copyright (c) 2026 Google LLC.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+==============================================================================
 @angular/common@21.2.11
 Package: https://www.npmjs.com/package/@angular/common/v/21.2.11
 Declared license: MIT
@@ -190,6 +220,36 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ==============================================================================
+@angular/service-worker@21.2.11
+Package: https://www.npmjs.com/package/@angular/service-worker/v/21.2.11
+Declared license: MIT
+Author: angular
+Source: https://github.com/angular/angular.git
+
+--- LICENSE ---
+The MIT License
+
+Copyright (c) 2010-2026 Google LLC. https://angular.dev/license
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+==============================================================================
 @standard-schema/spec@1.1.0
 Package: https://www.npmjs.com/package/@standard-schema/spec/v/1.1.0
 Declared license: MIT
@@ -222,7 +282,7 @@ SOFTWARE.
 @types/d3-path@1.0.11
 Package: https://www.npmjs.com/package/@types/d3-path/v/1.0.11
 Declared license: MIT
-Author: 
+Author:
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 
 --- LICENSE ---
@@ -252,7 +312,7 @@ Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 @types/d3-sankey@0.12.5
 Package: https://www.npmjs.com/package/@types/d3-sankey/v/0.12.5
 Declared license: MIT
-Author: 
+Author:
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 
 --- LICENSE ---
@@ -282,7 +342,7 @@ Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 @types/d3-shape@1.3.12
 Package: https://www.npmjs.com/package/@types/d3-shape/v/1.3.12
 Declared license: MIT
-Author: 
+Author:
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 
 --- LICENSE ---
@@ -580,7 +640,7 @@ THE SOFTWARE.
 dijkstrajs@1.0.3
 Package: https://www.npmjs.com/package/dijkstrajs/v/1.0.3
 Declared license: MIT
-Author: 
+Author:
 Source: git://github.com/tcort/dijkstrajs
 
 --- LICENSE.md ---
@@ -641,7 +701,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 gsap@3.15.0
 Package: https://www.npmjs.com/package/gsap/v/3.15.0
 Declared license: Standard 'no charge' license: https://gsap.com/standard-license.
-Author: 
+Author:
 Source: git+https://github.com/greensock/GSAP.git
 
 Copyright (c) 2008-2026, GreenSock. All rights reserved.
@@ -729,7 +789,7 @@ THIS SOFTWARE.
 is-url@1.2.4
 Package: https://www.npmjs.com/package/is-url/v/1.2.4
 Declared license: MIT
-Author: 
+Author:
 Source: https://github.com/segmentio/is-url
 
 --- LICENSE-MIT ---
@@ -965,6 +1025,54 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
+parse5@8.0.1
+Package: https://www.npmjs.com/package/parse5/v/8.0.1
+Declared license: MIT
+Author: Ivan Nikulin <ifaaan@gmail.com> (https://github.com/inikulin)
+Source: git://github.com/inikulin/parse5.git
+
+--- LICENSE ---
+Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+==============================================================================
+entities@8.0.0
+Package: https://www.npmjs.com/package/entities/v/8.0.0
+Declared license: BSD-2-Clause
+Author: Felix Boehm <me@feedic.com>
+Source: https://github.com/fb55/entities.git
+
+--- LICENSE ---
+Copyright (c) Felix Böhm
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
 path-exists@4.0.0
 Package: https://www.npmjs.com/package/path-exists/v/4.0.0
 Declared license: MIT
@@ -986,7 +1094,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 pngjs@5.0.0
 Package: https://www.npmjs.com/package/pngjs/v/5.0.0
 Declared license: MIT
-Author: 
+Author:
 Source: git://github.com/lukeapage/pngjs.git
 
 --- LICENSE ---
@@ -1210,7 +1318,7 @@ THIS SOFTWARE.
 yargs@15.4.1
 Package: https://www.npmjs.com/package/yargs/v/15.4.1
 Declared license: MIT
-Author: 
+Author:
 Source: https://github.com/yargs/yargs.git
 
 --- LICENSE ---
@@ -1552,7 +1660,7 @@ Source: https://github.com/reactivex/rxjs.git
  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  See the License for the specific language governing permissions and
  limitations under the License.
- 
+
 
 ==============================================================================
 set-blocking@2.0.0
@@ -1581,7 +1689,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 tesseract.js@7.0.0
 Package: https://www.npmjs.com/package/tesseract.js/v/7.0.0
 Declared license: Apache-2.0
-Author: 
+Author:
 Source: https://github.com/naptha/tesseract.js.git
 
 --- LICENSE.md ---
@@ -3282,7 +3390,7 @@ SHA-256 of upstream text: fbd6fed7938541d2c809c0826225fc85e551fdbfa8732b10f0c87e
 Copyright (c) 1988-1997 Sam Leffler
 Copyright (c) 1991-1997 Silicon Graphics, Inc.
 
-Permission to use, copy, modify, distribute, and sell this software and 
+Permission to use, copy, modify, distribute, and sell this software and
 its documentation for any purpose is hereby granted without fee, provided
 that (i) the above copyright notices and this permission notice appear in
 all copies of the software and related documentation, and (ii) the names of
@@ -3290,15 +3398,15 @@ Sam Leffler and Silicon Graphics may not be used in any advertising or
 publicity relating to the software without the specific, prior written
 permission of Sam Leffler and Silicon Graphics.
 
-THE SOFTWARE IS PROVIDED "AS-IS" AND WITHOUT WARRANTY OF ANY KIND, 
-EXPRESS, IMPLIED OR OTHERWISE, INCLUDING WITHOUT LIMITATION, ANY 
-WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.  
+THE SOFTWARE IS PROVIDED "AS-IS" AND WITHOUT WARRANTY OF ANY KIND,
+EXPRESS, IMPLIED OR OTHERWISE, INCLUDING WITHOUT LIMITATION, ANY
+WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 
 IN NO EVENT SHALL SAM LEFFLER OR SILICON GRAPHICS BE LIABLE FOR
 ANY SPECIAL, INCIDENTAL, INDIRECT OR CONSEQUENTIAL DAMAGES OF ANY KIND,
 OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER OR NOT ADVISED OF THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF 
-LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE 
+WHETHER OR NOT ADVISED OF THE POSSIBILITY OF DAMAGE, AND ON ANY THEORY OF
+LIABILITY, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 
 ==============================================================================
@@ -3883,7 +3991,7 @@ the following conditions:
     Neither the names of Mozilla,
     nor the names of its contributors may be used to endorse
     or promote products derived from this Software without specific prior
-    written permission. 
+    written permission.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
 OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF

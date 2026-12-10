@@ -36,7 +36,7 @@ public static class HouseEndpoints
         {
             if (Validate.Required(input.Name, "House name") is { } failure) return failure;
             var h = await db.Houses.FindAsync(id);
-            if (h is null) return Results.NotFound();
+            if (h is null) return Problem.NotFound();
             h.Name = input.Name.Trim();
             h.Description = input.Description;
             await db.SaveChangesAsync();
@@ -46,7 +46,7 @@ public static class HouseEndpoints
         g.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var h = await db.Houses.FindAsync(id);
-            if (h is null) return Results.NotFound();
+            if (h is null) return Problem.NotFound();
             db.Houses.Remove(h);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -61,7 +61,7 @@ public static class HouseEndpoints
         g.MapPost("/{houseId:int}/rooms", async (int houseId, [FromBody] RoomInput input, AppDbContext db) =>
         {
             if (ValidateRoom(input) is { } failure) return failure;
-            if (!await db.Houses.AnyAsync(h => h.Id == houseId)) return Results.NotFound();
+            if (!await db.Houses.AnyAsync(h => h.Id == houseId)) return Problem.NotFound();
             var r = new Room
             {
                 HouseId = houseId,
@@ -82,7 +82,7 @@ public static class HouseEndpoints
         {
             if (ValidateRoom(input) is { } failure) return failure;
             var room = await db.Rooms.FindAsync(id);
-            if (room is null) return Results.NotFound();
+            if (room is null) return Problem.NotFound();
             room.Name = input.Name.Trim();
             room.Color = string.IsNullOrWhiteSpace(input.Color) ? "#6366f1" : input.Color.Trim();
             room.X = input.X; room.Z = input.Z;
@@ -95,7 +95,7 @@ public static class HouseEndpoints
         r.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var room = await db.Rooms.FindAsync(id);
-            if (room is null) return Results.NotFound();
+            if (room is null) return Problem.NotFound();
             db.Rooms.Remove(room);
             await db.SaveChangesAsync();
             return Results.NoContent();

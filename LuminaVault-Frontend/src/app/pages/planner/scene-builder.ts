@@ -39,11 +39,7 @@ export interface SceneBuildContext {
   authToken: () => string | null;
 }
 
-export function buildRoomMesh(
-  r: Room,
-  looseItems: Item[],
-  ctx: SceneBuildContext,
-): RoomMesh {
+export function buildRoomMesh(r: Room, looseItems: Item[], ctx: SceneBuildContext): RoomMesh {
   const g = new THREE.Group();
   g.position.set(r.x, 0, r.z);
   g.userData['kind'] = 'room';
@@ -87,7 +83,11 @@ export function buildRoomMesh(
   const edgeSourceBox = new THREE.BoxGeometry(r.width, r.height, r.depth);
   const edgeGeo = new THREE.EdgesGeometry(edgeSourceBox);
   edgeSourceBox.dispose();
-  const edgeMat = new THREE.LineBasicMaterial({ color: colorObj, transparent: true, opacity: 0.85 });
+  const edgeMat = new THREE.LineBasicMaterial({
+    color: colorObj,
+    transparent: true,
+    opacity: 0.85,
+  });
   const edges = new THREE.LineSegments(edgeGeo, edgeMat);
   edges.position.set(r.width / 2, r.height / 2, r.depth / 2);
   g.add(edges);
@@ -99,7 +99,12 @@ export function buildRoomMesh(
   const looseItemMarkers: THREE.Mesh[] = [];
   looseItems.forEach((it, idx) => {
     const p = looseMarkerPosition(idx, looseItems.length, r.width, r.depth);
-    const orb = createItemMarker(it, new THREE.Vector3(p.x, p.y, p.z), { loose: true, modelMaxDim: 0.5 }, ctx);
+    const orb = createItemMarker(
+      it,
+      new THREE.Vector3(p.x, p.y, p.z),
+      { loose: true, modelMaxDim: 0.5 },
+      ctx,
+    );
     g.add(orb);
     looseItemMarkers.push(orb);
   });
@@ -131,20 +136,29 @@ export function buildFurnitureMeshNode(
 
   const procGroup = built.group;
   const openables = built.openables;
-  loadModelForKind(f.kind).then(loaded => {
-    if (!loaded || ctx.isStale()) return;
-    modelHolder.remove(procGroup);
-    disposeObject3D(procGroup);
-    const root = loaded.clone(true);
-    fitInto(root, f.width, f.height, f.depth);
-    modelHolder.add(root);
-    applyFurnitureId(modelHolder, f.id);
-  }).catch(() => { /* keep procedural */ });
+  loadModelForKind(f.kind)
+    .then((loaded) => {
+      if (!loaded || ctx.isStale()) return;
+      modelHolder.remove(procGroup);
+      disposeObject3D(procGroup);
+      const root = loaded.clone(true);
+      fitInto(root, f.width, f.height, f.depth);
+      modelHolder.add(root);
+      applyFurnitureId(modelHolder, f.id);
+    })
+    .catch(() => {
+      /* keep procedural */
+    });
 
   const markers: THREE.Mesh[] = [];
   items.forEach((it, idx) => {
     const p = furnitureMarkerPosition(idx, items.length, f.width, f.depth, f.height);
-    const marker = createItemMarker(it, new THREE.Vector3(p.x, p.y, p.z), { loose: false, modelMaxDim: 0.28 }, ctx);
+    const marker = createItemMarker(
+      it,
+      new THREE.Vector3(p.x, p.y, p.z),
+      { loose: false, modelMaxDim: 0.28 },
+      ctx,
+    );
     g.add(marker);
     markers.push(marker);
   });
@@ -159,10 +173,8 @@ function createItemMarker(
   opts: { loose: boolean; modelMaxDim: number },
   ctx: SceneBuildContext,
 ): THREE.Mesh {
-  const emissiveColor = item.needsBatteryCharge
-    ? 0xf59e0b
-    : (opts.loose ? 0xff6fb3 : 0xa78bfa);
-  const emissiveIntensity = item.needsBatteryCharge ? 1.8 : (opts.loose ? 1.4 : 1.2);
+  const emissiveColor = item.needsBatteryCharge ? 0xf59e0b : opts.loose ? 0xff6fb3 : 0xa78bfa;
+  const emissiveIntensity = item.needsBatteryCharge ? 1.8 : opts.loose ? 1.4 : 1.2;
   const orb = new THREE.Mesh(
     new THREE.IcosahedronGeometry(opts.loose ? 0.09 : 0.07, 1),
     new THREE.MeshStandardMaterial({
@@ -188,21 +200,25 @@ function createItemMarker(
     const url = resolveApiUrl(`${item.modelUrl}?t=${cacheBust}`);
     const token = ctx.authToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-    loadModelFromUrl(url, headers).then(loaded => {
-      if (!loaded) return;
-      if (ctx.isStale()) {
-        disposeObject3D(loaded);
-        return;
-      }
-      fitCentered(loaded, opts.modelMaxDim);
-      loaded.traverse(o => {
-        o.userData['itemId'] = item.id;
-        o.userData['item'] = item;
+    loadModelFromUrl(url, headers)
+      .then((loaded) => {
+        if (!loaded) return;
+        if (ctx.isStale()) {
+          disposeObject3D(loaded);
+          return;
+        }
+        fitCentered(loaded, opts.modelMaxDim);
+        loaded.traverse((o) => {
+          o.userData['itemId'] = item.id;
+          o.userData['item'] = item;
+        });
+        orb.add(loaded);
+        (orb.material as THREE.Material).visible = false;
+        orb.raycast = () => {};
+      })
+      .catch(() => {
+        /* keep orb */
       });
-      orb.add(loaded);
-      (orb.material as THREE.Material).visible = false;
-      orb.raycast = () => {};
-    }).catch(() => { /* keep orb */ });
   }
 
   return orb;

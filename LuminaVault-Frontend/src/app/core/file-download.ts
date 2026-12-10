@@ -1,3 +1,4 @@
+import { isTauriEnvironment } from './api-base';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { extractHttpError } from './format';
 
@@ -6,6 +7,17 @@ import { extractHttpError } from './format';
  * Safari/WebKit and Tauri WebViews never abort the download mid-flight.
  */
 export function downloadBlob(blob: Blob, fileName: string): void {
+  if (isTauriEnvironment()) {
+    void import('@tauri-apps/api/core')
+      .then(async ({ invoke }) => {
+        await invoke('save_export', {
+          fileName,
+          bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
+        });
+      })
+      .catch(() => window.alert('Could not save the export. Check the destination and try again.'));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -15,7 +27,10 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 /** Parses Content-Disposition filename (RFC 5987 + legacy quoted/bare) with fallback. */
-export function fileNameFromContentDisposition(contentDisposition: string | null, fallback: string): string {
+export function fileNameFromContentDisposition(
+  contentDisposition: string | null,
+  fallback: string,
+): string {
   if (!contentDisposition) return fallback;
 
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(contentDisposition)?.[1];
@@ -27,13 +42,18 @@ export function fileNameFromContentDisposition(contentDisposition: string | null
     }
   }
 
-  return /filename="([^"]+)"/i.exec(contentDisposition)?.[1]
-    ?? /filename=([^;]+)/i.exec(contentDisposition)?.[1]?.trim()
-    ?? fallback;
+  return (
+    /filename="([^"]+)"/i.exec(contentDisposition)?.[1] ??
+    /filename=([^;]+)/i.exec(contentDisposition)?.[1]?.trim() ??
+    fallback
+  );
 }
 
 /** Downloads an HttpResponse<Blob> using its Content-Disposition filename or fallback. */
-export function downloadHttpBlobResponse(response: HttpResponse<Blob>, fallbackFileName: string): string | null {
+export function downloadHttpBlobResponse(
+  response: HttpResponse<Blob>,
+  fallbackFileName: string,
+): string | null {
   const blob = response.body;
   if (!blob) return null;
   const fileName = fileNameFromContentDisposition(

@@ -29,7 +29,11 @@ const TWO_PI = Math.PI * 2;
 /// coords). idx/count spread markers evenly around a circle; the (idx % 3) stagger in
 /// Y keeps overlapping orbs from z-fighting.
 export function furnitureMarkerPosition(
-  idx: number, count: number, width: number, depth: number, height: number,
+  idx: number,
+  count: number,
+  width: number,
+  depth: number,
+  height: number,
 ): Vec3 {
   const angle = (idx / Math.max(count, 1)) * TWO_PI;
   const radius = Math.min(width, depth) * 0.35;
@@ -42,7 +46,12 @@ export function furnitureMarkerPosition(
 
 /// Ring placement for "loose" items pinned to a room rather than a furniture piece
 /// (room-local coords, origin at the room's near corner).
-export function looseMarkerPosition(idx: number, count: number, width: number, depth: number): Vec3 {
+export function looseMarkerPosition(
+  idx: number,
+  count: number,
+  width: number,
+  depth: number,
+): Vec3 {
   const radius = Math.min(width, depth) * 0.18;
   const angle = (idx / Math.max(count, 1)) * TWO_PI;
   return {
@@ -53,7 +62,12 @@ export function looseMarkerPosition(idx: number, count: number, width: number, d
 }
 
 /// The four translucent walls of a room as box specs (room-local coords).
-export function roomWallSpecs(width: number, height: number, depth: number, thickness = 0.05): WallSpec[] {
+export function roomWallSpecs(
+  width: number,
+  height: number,
+  depth: number,
+  thickness = 0.05,
+): WallSpec[] {
   const t = thickness;
   return [
     { w: width, h: height, d: t, x: width / 2, z: 0 },
@@ -64,9 +78,13 @@ export function roomWallSpecs(width: number, height: number, depth: number, thic
 }
 
 /// Camera placement that frames a whole room from a back-corner three-quarter angle.
-export function roomCameraView(
-  room: { x: number; z: number; width: number; depth: number; height: number },
-): CameraView {
+export function roomCameraView(room: {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+}): CameraView {
   const cx = room.x + room.width / 2;
   const cz = room.z + room.depth / 2;
   const dist = Math.max(room.width, room.depth) * 1.4;

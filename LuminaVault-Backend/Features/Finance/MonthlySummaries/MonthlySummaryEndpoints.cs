@@ -54,7 +54,7 @@ internal static class MonthlySummaryEndpoints
             var monthlySummary = await db.MonthlyAccountSummaries
                 .Include(s => s.Account)
                 .FirstOrDefaultAsync(s => s.Id == id, ct);
-            if (monthlySummary is null) return Results.NotFound();
+            if (monthlySummary is null) return Problem.NotFound();
             var validation = await ValidateMonthlySummary(input, db);
             if (validation is not null) return validation;
 
@@ -77,7 +77,7 @@ internal static class MonthlySummaryEndpoints
         monthlySummaries.MapDelete("/{id:int}", async (int id, AppDbContext db, AccountBalanceLedger ledger, CancellationToken ct) =>
         {
             var monthlySummary = await db.MonthlyAccountSummaries.FindAsync([id], ct);
-            if (monthlySummary is null) return Results.NotFound();
+            if (monthlySummary is null) return Problem.NotFound();
             db.MonthlyAccountSummaries.Remove(monthlySummary);
             await ledger.SaveAndRecalculateBalancesAsync(ct);
 
@@ -89,7 +89,7 @@ internal static class MonthlySummaryEndpoints
             var monthlySummary = await db.MonthlyAccountSummaries
                 .Include(s => s.Account)
                 .FirstOrDefaultAsync(s => s.Id == id, ct);
-            if (monthlySummary is null) return Results.NotFound();
+            if (monthlySummary is null) return Problem.NotFound();
             if (input.IsReconciled && monthlySummary.ClosingBalance is null)
                 return Problem.BadRequest("Add a closing balance before reconciling this month.");
 

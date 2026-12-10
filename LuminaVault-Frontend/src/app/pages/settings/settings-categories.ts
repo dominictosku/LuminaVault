@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SettingsApi } from '../../core/data-access/settings-api';
 import { extractHttpError } from '../../core/format';
@@ -35,17 +43,24 @@ type CategoryInput = AssetCategoryInput | FinanceCategoryInput;
 
         @if (loading()) {
           <div class="space-y-2">
-            @for (_ of [1, 2, 3, 4]; track _) { <div class="surface-muted h-12 animate-pulse"></div> }
+            @for (_ of [1, 2, 3, 4]; track _) {
+              <div class="surface-muted h-12 animate-pulse"></div>
+            }
           </div>
         } @else if (categories().length === 0) {
           <div class="text-sm text-slate-500">No categories yet.</div>
         } @else {
           <div class="divide-y divide-white/5">
             @for (category of categories(); track category.id) {
-              <button type="button"
-                      class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
-                      (click)="edit(category)">
-                <span class="w-3 h-3 rounded-sm shrink-0" [style.background]="category.color"></span>
+              <button
+                type="button"
+                class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
+                (click)="edit(category)"
+              >
+                <span
+                  class="w-3 h-3 rounded-sm shrink-0"
+                  [style.background]="category.color"
+                ></span>
                 <span class="font-medium flex-1">{{ category.name }}</span>
                 <span class="text-xs text-slate-500">#{{ category.sortOrder }}</span>
               </button>
@@ -77,16 +92,20 @@ type CategoryInput = AssetCategoryInput | FinanceCategoryInput;
           </div>
           <div class="flex gap-2 flex-wrap">
             @for (color of colors; track color) {
-              <button type="button" class="w-8 h-8 rounded-lg border border-white/10"
-                      [style.background]="color"
-                      [class.ring-2]="model.color === color"
-                      [class.ring-violet-300]="model.color === color"
-                      (click)="model.color = color">
-              </button>
+              <button
+                type="button"
+                class="w-8 h-8 rounded-lg border border-white/10"
+                [style.background]="color"
+                [class.ring-2]="model.color === color"
+                [class.ring-violet-300]="model.color === color"
+                (click)="model.color = color"
+              ></button>
             }
           </div>
           @if (error()) {
-            <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+            <div
+              class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+            >
               {{ error() }}
             </div>
           }
@@ -96,9 +115,19 @@ type CategoryInput = AssetCategoryInput | FinanceCategoryInput;
                 <i class="pi pi-trash"></i>
               </button>
             }
-            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">Cancel</button>
-            <button class="btn btn-primary flex-1 justify-center" type="submit" [disabled]="saving()">
-              @if (saving()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">
+              Cancel
+            </button>
+            <button
+              class="btn btn-primary flex-1 justify-center"
+              type="submit"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                <i class="pi pi-spin pi-spinner"></i>
+              } @else {
+                <i class="pi pi-check"></i>
+              }
               Save
             </button>
           </div>
@@ -124,7 +153,9 @@ export class SettingsCategoriesComponent {
   colors = ['#7c3aed', '#ec4899', '#06b6d4', '#22c55e', '#f59e0b', '#ef4444', '#94a3b8'];
   model: CategoryInput = this.defaultModel();
 
-  private subject = computed(() => (this.kind() === 'assets' ? 'Asset category' : 'Finance category'));
+  private subject = computed(() =>
+    this.kind() === 'assets' ? 'Asset category' : 'Finance category',
+  );
 
   constructor() {
     effect(() => {
@@ -136,11 +167,12 @@ export class SettingsCategoriesComponent {
 
   fetch(kind = this.kind(), force = false) {
     this.loading.set(true);
-    const req$ = kind === 'assets'
-      ? this.inventoryStore.loadAssetCategories(force)
-      : this.financeStore.loadFinanceCategories(force);
+    const req$ =
+      kind === 'assets'
+        ? this.inventoryStore.loadAssetCategories(force)
+        : this.financeStore.loadFinanceCategories(force);
     req$.subscribe({
-      next: rows => {
+      next: (rows) => {
         this.categories.set(rows);
         this.loading.set(false);
       },
@@ -171,9 +203,14 @@ export class SettingsCategoriesComponent {
       sortOrder: Number(this.model.sortOrder) || 0,
     };
     const isUpdate = this.editingId() != null;
-    const op = this.kind() === 'assets'
-      ? (isUpdate ? this.api.updateAssetCategory(this.editingId()!, input) : this.api.createAssetCategory(input))
-      : (isUpdate ? this.api.updateFinanceCategory(this.editingId()!, input) : this.api.createFinanceCategory(input));
+    const op =
+      this.kind() === 'assets'
+        ? isUpdate
+          ? this.api.updateAssetCategory(this.editingId()!, input)
+          : this.api.createAssetCategory(input)
+        : isUpdate
+          ? this.api.updateFinanceCategory(this.editingId()!, input)
+          : this.api.createFinanceCategory(input);
 
     op.subscribe({
       next: () => {
@@ -182,7 +219,7 @@ export class SettingsCategoriesComponent {
         this.reset();
         this.fetch(this.kind(), true);
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         this.error.set(extractHttpError(e, 'Save failed.'));
       },
@@ -200,16 +237,17 @@ export class SettingsCategoriesComponent {
     });
     if (!confirmed) return;
 
-    const op = this.kind() === 'assets'
-      ? this.api.deleteAssetCategory(this.editingId()!)
-      : this.api.deleteFinanceCategory(this.editingId()!);
+    const op =
+      this.kind() === 'assets'
+        ? this.api.deleteAssetCategory(this.editingId()!)
+        : this.api.deleteFinanceCategory(this.editingId()!);
     op.subscribe({
       next: () => {
         this.toast.success(`${this.subject()} deleted.`);
         this.reset();
         this.fetch(this.kind(), true);
       },
-      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
+      error: (e) => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 

@@ -5,7 +5,14 @@ import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
 import { InventoryApi } from '../../core/data-access/inventory-api';
 import { InventoryTreeStore } from '../../core/stores/inventory-tree.store';
 import { extractHttpError } from '../../core/format';
-import { Container, FURNITURE_KINDS, Furniture, FurnitureKind, House, Room } from '../../core/models';
+import {
+  Container,
+  FURNITURE_KINDS,
+  Furniture,
+  FurnitureKind,
+  House,
+  Room,
+} from '../../core/models';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../shared/toast/toast.service';
 
@@ -40,24 +47,28 @@ export class RoomsComponent {
   editFurnitureName = '';
 
   constructor() {
-    this.roomSelection.pipe(
-      switchMap(room => this.api.listFurniture(room.id).pipe(
-        catchError(() => {
-          this.toast.error('Could not load furniture.');
-          return EMPTY;
-        }),
-      )),
-      takeUntilDestroyed(),
-    ).subscribe(f => this.furniture.set(f));
+    this.roomSelection
+      .pipe(
+        switchMap((room) =>
+          this.api.listFurniture(room.id).pipe(
+            catchError(() => {
+              this.toast.error('Could not load furniture.');
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((f) => this.furniture.set(f));
     this.refresh();
   }
 
   refresh() {
     this.treeStore.loadTree().subscribe({
-      next: tree => {
+      next: (tree) => {
         const h = tree.houses[0] ?? null;
         this.house.set(h);
-        this.rooms.set(h ? tree.rooms.filter(r => r.houseId === h.id) : []);
+        this.rooms.set(h ? tree.rooms.filter((r) => r.houseId === h.id) : []);
       },
       error: () => this.toast.error('Could not load rooms.'),
     });
@@ -74,7 +85,7 @@ export class RoomsComponent {
         this.toast.success('House created.');
         this.refresh();
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         this.toast.error(extractHttpError(e, 'Could not create house.'));
       },
@@ -104,7 +115,7 @@ export class RoomsComponent {
         this.selectedRoom.set(null);
         this.refresh();
       },
-      error: e => this.toast.error(extractHttpError(e, 'Could not delete room.')),
+      error: (e) => this.toast.error(extractHttpError(e, 'Could not delete room.')),
     });
   }
 
@@ -113,29 +124,31 @@ export class RoomsComponent {
     if (!this.house() || !name || this.saving()) return;
     this.saving.set(true);
     const placement = this.suggestRoomPlacement();
-    this.api.createRoom(this.house()!.id, {
-      name,
-      color: this.newRoomColor,
-      ...placement,
-      height: 2.6,
-    }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.newRoomName = '';
-        this.toast.success('Room created.');
-        this.api.listRooms(this.house()!.id).subscribe(r => this.rooms.set(r));
-      },
-      error: e => {
-        this.saving.set(false);
-        this.toast.error(extractHttpError(e, 'Could not create room.'));
-      },
-    });
+    this.api
+      .createRoom(this.house()!.id, {
+        name,
+        color: this.newRoomColor,
+        ...placement,
+        height: 2.6,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.newRoomName = '';
+          this.toast.success('Room created.');
+          this.api.listRooms(this.house()!.id).subscribe((r) => this.rooms.set(r));
+        },
+        error: (e) => {
+          this.saving.set(false);
+          this.toast.error(extractHttpError(e, 'Could not create room.'));
+        },
+      });
   }
 
   private suggestRoomPlacement() {
     const rs = this.rooms();
     if (!rs.length) return { x: 0, z: 0, width: 4, depth: 4 };
-    const right = Math.max(...rs.map(r => r.x + r.width));
+    const right = Math.max(...rs.map((r) => r.x + r.width));
     return { x: right + 0.5, z: 0, width: 4, depth: 4 };
   }
 
@@ -143,7 +156,7 @@ export class RoomsComponent {
     this.selectedFurniture.set(f);
     this.renamingFurniture.set(false);
     this.api.listContainers(f.id).subscribe({
-      next: c => this.containers.set(c),
+      next: (c) => this.containers.set(c),
       error: () => this.toast.error('Could not load containers.'),
     });
   }
@@ -164,9 +177,9 @@ export class RoomsComponent {
           this.containers.set([]);
         }
         const r = this.selectedRoom();
-        if (r) this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
+        if (r) this.api.listFurniture(r.id).subscribe((f) => this.furniture.set(f));
       },
-      error: e => this.toast.error(extractHttpError(e, 'Could not delete furniture.')),
+      error: (e) => this.toast.error(extractHttpError(e, 'Could not delete furniture.')),
     });
   }
 
@@ -181,17 +194,18 @@ export class RoomsComponent {
     if (!f || !name || this.saving()) return;
     this.saving.set(true);
     this.api.updateFurniture(f.id, { ...f, name }).subscribe({
-      next: updated => {
+      next: (updated) => {
         this.saving.set(false);
         this.renamingFurniture.set(false);
         this.toast.success('Furniture renamed.');
         const r = this.selectedRoom();
-        if (r) this.api.listFurniture(r.id).subscribe(list => {
-          this.furniture.set(list);
-          this.selectedFurniture.set(list.find(x => x.id === updated.id) ?? null);
-        });
+        if (r)
+          this.api.listFurniture(r.id).subscribe((list) => {
+            this.furniture.set(list);
+            this.selectedFurniture.set(list.find((x) => x.id === updated.id) ?? null);
+          });
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         this.toast.error(extractHttpError(e, 'Could not rename furniture.'));
       },
@@ -203,23 +217,30 @@ export class RoomsComponent {
     const name = this.newFurniture.name.trim();
     if (!r || !name || this.saving()) return;
     this.saving.set(true);
-    this.api.createFurniture(r.id, {
-      name,
-      kind: this.newFurniture.kind,
-      x: r.width / 2 - 0.4, y: 0, z: r.depth / 2 - 0.25,
-      width: 0.8, depth: 0.5, height: 1.2, rotationY: 0,
-    }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.newFurniture.name = '';
-        this.toast.success('Furniture added.');
-        this.api.listFurniture(r.id).subscribe(f => this.furniture.set(f));
-      },
-      error: e => {
-        this.saving.set(false);
-        this.toast.error(extractHttpError(e, 'Could not add furniture.'));
-      },
-    });
+    this.api
+      .createFurniture(r.id, {
+        name,
+        kind: this.newFurniture.kind,
+        x: r.width / 2 - 0.4,
+        y: 0,
+        z: r.depth / 2 - 0.25,
+        width: 0.8,
+        depth: 0.5,
+        height: 1.2,
+        rotationY: 0,
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.newFurniture.name = '';
+          this.toast.success('Furniture added.');
+          this.api.listFurniture(r.id).subscribe((f) => this.furniture.set(f));
+        },
+        error: (e) => {
+          this.saving.set(false);
+          this.toast.error(extractHttpError(e, 'Could not add furniture.'));
+        },
+      });
   }
 
   addContainer() {
@@ -232,9 +253,9 @@ export class RoomsComponent {
         this.saving.set(false);
         this.newContainerName = '';
         this.toast.success('Container added.');
-        this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+        this.api.listContainers(f.id).subscribe((c) => this.containers.set(c));
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         this.toast.error(extractHttpError(e, 'Could not add container.'));
       },
@@ -252,9 +273,9 @@ export class RoomsComponent {
       next: () => {
         this.toast.success('Container deleted.');
         const f = this.selectedFurniture();
-        if (f) this.api.listContainers(f.id).subscribe(c => this.containers.set(c));
+        if (f) this.api.listContainers(f.id).subscribe((c) => this.containers.set(c));
       },
-      error: e => this.toast.error(extractHttpError(e, 'Could not delete container.')),
+      error: (e) => this.toast.error(extractHttpError(e, 'Could not delete container.')),
     });
   }
 }

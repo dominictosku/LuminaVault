@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using LuminaVault.Auth;
+using Microsoft.AspNetCore.DataProtection;
 using System.Threading.RateLimiting;
 using LuminaVault.Data;
 using LuminaVault.Endpoints;
@@ -8,6 +10,7 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Http.Resilience;
 using Serilog;
 using Serilog.Events;
 
@@ -29,7 +32,11 @@ public static class LuminaVaultHostingExtensions
         var dataDirOverride = builder.Configuration["Storage:DataDir"]
             ?? Environment.GetEnvironmentVariable("LUMINA_DATA_DIR");
         var storage = StorageBootstrap.Resolve(builder.Environment.ContentRootPath, dataDirOverride);
+        storage.RestoredAtStartup = BackupService.ApplyPendingRestore(storage) || File.Exists(storage.RestoreSessionResetPath);
         builder.Services.AddSingleton(storage);
+        var keyDir = Directory.CreateDirectory(Path.Combine(storage.DataDirectory, "keys"));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(keyDir.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        builder.Services.AddDataProtection().SetApplicationName("LuminaVault").PersistKeysToFileSystem(keyDir);
         builder.Services.AddSingleton<UploadStorage>();
         return storage;
     }
@@ -41,9 +48,10 @@ public static class LuminaVaultHostingExtensions
             .Enrich.FromLogContext()
             .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-            .WriteTo.Console()
+            .WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture)
             .WriteTo.File(
                 path: Path.Combine(storage.LogsDirectory, "luminavault-.log"),
+                formatProvider: System.Globalization.CultureInfo.InvariantCulture,
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 14,
                 outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {Message:lj} {Properties:j}{NewLine}{Exception}"));
@@ -52,9 +60,13 @@ public static class LuminaVaultHostingExtensions
         this IServiceCollection services,
         StoragePaths storage)
     {
-        services.AddDbContext<AppDbContext>(opt =>
+        services.AddMemoryCache();
+        services.AddSingleton<ReferenceDataCache>();
+        services.AddSingleton<SqlitePragmaInterceptor>();
+        services.AddHostedService<SqliteMaintenanceService>();
+        services.AddDbContext<AppDbContext>((sp, opt) =>
             opt.UseSqlite($"Data Source={storage.DatabasePath}")
-                .AddInterceptors(new SqlitePragmaInterceptor()));
+                .AddInterceptors(sp.GetRequiredService<SqlitePragmaInterceptor>()));
         return services;
     }
 
@@ -89,7 +101,9 @@ public static class LuminaVaultHostingExtensions
         services.AddCors(o => o.AddPolicy(CorsPolicyName, p => p
             .WithOrigins(allowedOrigins.ToArray())
             .AllowAnyHeader()
-            .AllowAnyMethod()));
+            .AllowAnyMethod()
+            .AllowCredentials()
+            .WithExposedHeaders("ETag")));
 
         services.Configure<JsonOptions>(o =>
         {
@@ -114,7 +128,7 @@ public static class LuminaVaultHostingExtensions
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
                     context.HttpContext.Response.Headers.RetryAfter =
-                        Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
+                        Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
                 context.HttpContext.Response.ContentType = "application/json";
                 await context.HttpContext.Response.WriteAsJsonAsync(
@@ -158,6 +172,7 @@ public static class LuminaVaultHostingExtensions
             });
         });
 
+        services.AddProblemDetails();
         services.AddOpenApi();
         return services;
     }
@@ -175,7 +190,7 @@ public static class LuminaVaultHostingExtensions
             var apiKey = configuration["PriceProviders:CoinGecko:ApiKey"];
             if (!string.IsNullOrWhiteSpace(apiKey))
                 c.DefaultRequestHeaders.Add("x-cg-demo-api-key", apiKey);
-        });
+        }).AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
         services.AddTransient<IPriceProvider>(sp => sp.GetRequiredService<CoinGeckoPriceProvider>());
 
         services.AddHttpClient<FinnhubPriceProvider>(c =>
@@ -184,7 +199,7 @@ public static class LuminaVaultHostingExtensions
                 ?? "https://finnhub.io/api/v1/");
             c.Timeout = TimeSpan.FromSeconds(20);
             c.DefaultRequestHeaders.UserAgent.ParseAdd("LuminaVault/1.0");
-        });
+        }).AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
         services.AddTransient<IPriceProvider>(sp => sp.GetRequiredService<FinnhubPriceProvider>());
 
         services.AddScoped<PriceProviderService>();
@@ -238,6 +253,18 @@ public static class LuminaVaultHostingExtensions
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.Database.Migrate();
         Seeder.Seed(db);
+        var protector = scope.ServiceProvider.GetRequiredService<AuthSecretProtector>();
+        foreach (var user in db.Users.Where(u => u.TwoFactorSecret != null))
+            if (!protector.IsProtected(user.TwoFactorSecret!))
+                user.TwoFactorSecret = protector.Protect(user.TwoFactorSecret!);
+        if (scope.ServiceProvider.GetRequiredService<StoragePaths>().RestoredAtStartup)
+        {
+            foreach (var user in db.Users) { user.SecurityStamp = Guid.NewGuid().ToString("N"); user.MfaChallengeHash = null; }
+            db.UserSessions.ExecuteDelete();
+        }
+        db.SaveChanges();
+        var paths = scope.ServiceProvider.GetRequiredService<StoragePaths>();
+        if (paths.RestoredAtStartup) File.Delete(paths.RestoreSessionResetPath);
     }
 
     public static void UseLuminaVaultRequestPipeline(this WebApplication app)
@@ -291,19 +318,20 @@ public static class LuminaVaultHostingExtensions
                         ctx.Request.Method, ctx.Request.Path);
                 }
 
+                if (ex is DbUpdateConcurrencyException)
+                {
+                    await Problem.Error(412, "This record changed in another tab. Reload it before saving.").ExecuteAsync(ctx);
+                    return;
+                }
                 if (ex is BadHttpRequestException badReq)
                 {
-                    ctx.Response.StatusCode = badReq.StatusCode;
-                    ctx.Response.ContentType = "application/json";
-                    await ctx.Response.WriteAsJsonAsync(new { error = "Invalid request payload." });
+                    await Problem.Error(badReq.StatusCode, "Invalid request payload.").ExecuteAsync(ctx);
                     return;
                 }
 
                 if (ex is InvalidDataException invalidData)
                 {
-                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    ctx.Response.ContentType = "application/json";
-                    await ctx.Response.WriteAsJsonAsync(new { error = invalidData.Message });
+                    await Problem.BadRequest(invalidData.Message).ExecuteAsync(ctx);
                     return;
                 }
 
@@ -312,10 +340,22 @@ public static class LuminaVaultHostingExtensions
                 var message = app.Environment.IsDevelopment() && ex is not null
                     ? ex.Message
                     : "Something went wrong. Check the server logs.";
-                await ctx.Response.WriteAsJsonAsync(new { error = message });
+                await Problem.Error(500, message).ExecuteAsync(ctx);
             });
         });
 
+        app.UseStatusCodePages(async status =>
+            await Problem.Error(status.HttpContext.Response.StatusCode,
+                Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status.HttpContext.Response.StatusCode)).ExecuteAsync(status.HttpContext));
+        app.Use(async (ctx, next) =>
+        {
+            try { await next(); }
+            finally
+            {
+                if (ctx.Request.Method is "POST" or "PUT" or "PATCH" or "DELETE")
+                    ctx.RequestServices.GetRequiredService<ReferenceDataCache>().Invalidate();
+            }
+        });
         app.UseSerilogRequestLogging();
 
         if (app.Environment.IsDevelopment())
@@ -327,6 +367,7 @@ public static class LuminaVaultHostingExtensions
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseMiddleware<ResourceVersionMiddleware>();
         app.UseRateLimiter();
         app.UseRequestTimeouts();
     }

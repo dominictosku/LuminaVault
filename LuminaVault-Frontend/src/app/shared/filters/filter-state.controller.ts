@@ -34,7 +34,9 @@ export class FilterStateController<T extends Record<string, unknown>> {
   hasActive(): boolean {
     const current = this.config.read();
     const defaults = this.config.defaults;
-    return (Object.keys(defaults) as (keyof T)[]).some(key => !valuesEqual(current[key], defaults[key]));
+    return (Object.keys(defaults) as (keyof T)[]).some(
+      (key) => !valuesEqual(current[key], defaults[key]),
+    );
   }
 
   clearAll() {
@@ -51,10 +53,12 @@ export class FilterStateController<T extends Record<string, unknown>> {
   savePreset(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
-    this.presets.set(this.presetsService.save(this.config.storageKey, {
-      name: trimmed,
-      values: this.config.read(),
-    }));
+    this.presets.set(
+      this.presetsService.save(this.config.storageKey, {
+        name: trimmed,
+        values: this.config.read(),
+      }),
+    );
   }
 
   applyPreset(preset?: FilterPreset<T>) {

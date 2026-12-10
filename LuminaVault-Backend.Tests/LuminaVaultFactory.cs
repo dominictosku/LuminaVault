@@ -12,7 +12,7 @@ public class LuminaVaultFactory : WebApplicationFactory<Program>
     private readonly string _environment;
     private readonly Dictionary<string, string?> _configuration;
 
-    public readonly string DataDirectory = Path.Combine(
+    public string DataDirectory { get; } = Path.Combine(
         Path.GetTempPath(),
         $"luminavault-test-{Guid.NewGuid():N}");
 

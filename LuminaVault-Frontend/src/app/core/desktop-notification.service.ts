@@ -43,7 +43,8 @@ export class DesktopNotificationService {
   async requestPermission(): Promise<boolean> {
     if (isTauriEnvironment()) {
       try {
-        const { requestPermission, isPermissionGranted } = await import('@tauri-apps/plugin-notification');
+        const { requestPermission, isPermissionGranted } =
+          await import('@tauri-apps/plugin-notification');
         const res = await requestPermission();
         return res === 'granted' || (await isPermissionGranted());
       } catch {
@@ -73,9 +74,8 @@ export class DesktopNotificationService {
 
     if (isTauriEnvironment()) {
       try {
-        const { sendNotification, isPermissionGranted, requestPermission } = await import(
-          '@tauri-apps/plugin-notification'
-        );
+        const { sendNotification, isPermissionGranted, requestPermission } =
+          await import('@tauri-apps/plugin-notification');
         let granted = await isPermissionGranted();
         if (!granted) {
           const res = await requestPermission();

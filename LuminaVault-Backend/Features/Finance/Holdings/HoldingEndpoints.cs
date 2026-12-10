@@ -126,7 +126,7 @@ internal static class HoldingEndpoints
             if (input.LastPrice is < 0m)
                 return LuminaVault.Validation.Problem.BadRequest("Last price cannot be negative.");
             var holding = await db.Holdings.Include(h => h.Account).FirstOrDefaultAsync(h => h.Id == id);
-            if (holding is null) return Results.NotFound();
+            if (holding is null) return Problem.NotFound();
             holding.LastPrice = input.LastPrice;
             holding.LastPriceAt = input.LastPrice.HasValue ? DateTime.UtcNow : null;
             holding.Name = Clean(input.Name);
@@ -159,7 +159,7 @@ internal static class HoldingEndpoints
         holdings.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var holding = await db.Holdings.FindAsync(id);
-            if (holding is null) return Results.NotFound();
+            if (holding is null) return Problem.NotFound();
             db.Holdings.Remove(holding);
             await db.SaveChangesAsync();
             return Results.NoContent();

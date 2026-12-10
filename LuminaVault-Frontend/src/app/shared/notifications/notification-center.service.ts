@@ -1,3 +1,4 @@
+import { isTauriEnvironment } from '../../core/api-base';
 import { Injectable, inject, signal } from '@angular/core';
 import { NotificationsApi } from '../../core/data-access/notifications-api';
 import { DesktopNotificationService } from '../../core/desktop-notification.service';
@@ -14,21 +15,33 @@ export class NotificationCenterService {
   readonly total = signal(0);
   private lastKnownUnread: number | null = null;
 
+  private refreshing = false;
+
   refresh() {
+    if (this.refreshing) return;
+    this.refreshing = true;
     this.api.counts().subscribe({
-      next: c => {
+      next: (c) => {
+        this.refreshing = false;
         if (this.lastKnownUnread !== null && c.unread > this.lastKnownUnread) {
           const diff = c.unread - this.lastKnownUnread;
           this.desktopNotification.send({
             title: 'LuminaVault Alert',
-            body: diff === 1 ? 'You have 1 new unread alert.' : `You have ${diff} new unread alerts.`,
+            body:
+              diff === 1 ? 'You have 1 new unread alert.' : `You have ${diff} new unread alerts.`,
           });
         }
         this.lastKnownUnread = c.unread;
         this.unread.set(c.unread);
+        if (isTauriEnvironment())
+          void import('@tauri-apps/api/core')
+            .then(({ invoke }) => invoke('set_unread_count', { count: c.unread }))
+            .catch(() => {});
         this.total.set(c.total);
       },
-      error: () => {/* swallow — sidebar should never break on a transient network blip */},
+      error: () => {
+        this.refreshing = false;
+      },
     });
   }
 }

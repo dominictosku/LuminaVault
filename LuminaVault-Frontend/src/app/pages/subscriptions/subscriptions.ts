@@ -1,6 +1,8 @@
+import { typedForm } from '../../shared/crud-form/typed-form';
+import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { SubscriptionsApi } from '../../core/data-access/subscriptions-api';
@@ -56,7 +58,13 @@ const DEFAULT_FILTERS: SubscriptionFilters = {
 
 @Component({
   selector: 'app-subscriptions',
-  imports: [FormsModule, MoneyPipe, DatePipe, DocumentAttachmentsPanelComponent],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    MoneyPipe,
+    DatePipe,
+    DocumentAttachmentsPanelComponent,
+  ],
   templateUrl: './subscriptions.html',
   providers: [FilterStateController, CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +80,7 @@ export class SubscriptionsComponent {
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
   protected error = this.crud.error;
+  readonly form = typedForm(this.defaultModel());
   accounts = signal<FinanceAccount[]>([]);
   financeCategories = signal<FinanceCategory[]>([]);
   subscriptions = signal<Subscription[]>([]);
@@ -92,22 +101,53 @@ export class SubscriptionsComponent {
   sort = signal<SubscriptionSortState>({ ...DEFAULT_SORT });
   /// "{column}-{dir}" view of `sort` for the dropdown <select> and URL/preset state.
   sortToken = computed(() => `${this.sort().column}-${this.sort().dir}`);
-  sortLabel = computed(() => `${SORT_COLUMN_LABELS[this.sort().column]} ${this.sort().dir === 'asc' ? '↑' : '↓'}`);
+  sortLabel = computed(
+    () => `${SORT_COLUMN_LABELS[this.sort().column]} ${this.sort().dir === 'asc' ? '↑' : '↓'}`,
+  );
   presetName = '';
   filterPresets = this.filters.presets;
-  startedOn = new Date().toISOString().substring(0, 10);
-  nextDueOn = new Date().toISOString().substring(0, 10);
-  model: SubscriptionInput = this.defaultModel();
-  selectedCategory = signal('Subscriptions');
+  readonly startedOnControl = new FormControl(new Date().toISOString().substring(0, 10), {
+    nonNullable: true,
+  });
+  get startedOn() {
+    return this.startedOnControl.value;
+  }
+  set startedOn(value: string) {
+    this.startedOnControl.setValue(value);
+  }
+  readonly nextDueOnControl = new FormControl(new Date().toISOString().substring(0, 10), {
+    nonNullable: true,
+  });
+  get nextDueOn() {
+    return this.nextDueOnControl.value;
+  }
+  set nextDueOn(value: string) {
+    this.nextDueOnControl.setValue(value);
+  }
+  get model(): SubscriptionInput {
+    return this.form.getRawValue();
+  }
+  set model(value: SubscriptionInput) {
+    this.form.reset(value);
+  }
+  selectedCategory = toSignal(this.form.controls.category.valueChanges, {
+    initialValue: this.form.controls.category.value,
+  });
 
-  activeCount = computed(() => this.subscriptions().filter(s => s.status === 'Active').length);
+  activeCount = computed(() => this.subscriptions().filter((s) => s.status === 'Active').length);
   monthlyTotal = computed(() => activeSubscriptionsMonthlyTotal(this.subscriptions()));
   categories = computed(() => {
-    return Array.from(new Set([
-      ...this.financeCategories().map(c => c.name),
-      ...this.subscriptions().map(s => s.category).filter(Boolean),
-      this.selectedCategory(),
-    ].filter(Boolean) as string[])).sort();
+    return Array.from(
+      new Set(
+        [
+          ...this.financeCategories().map((c) => c.name),
+          ...this.subscriptions()
+            .map((s) => s.category)
+            .filter(Boolean),
+          this.selectedCategory(),
+        ].filter(Boolean) as string[],
+      ),
+    ).sort();
   });
 
   filteredSubscriptions = computed(() => {
@@ -116,8 +156,9 @@ export class SubscriptionsComponent {
     const categoryFilter = this.categoryFilter();
     const accountFilter = this.accountFilter();
     const sort = this.sort();
-    const filtered = this.subscriptions().filter(s => {
-      const matchesQuery = !q ||
+    const filtered = this.subscriptions().filter((s) => {
+      const matchesQuery =
+        !q ||
         s.name.toLowerCase().includes(q) ||
         (s.provider ?? '').toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
@@ -125,7 +166,8 @@ export class SubscriptionsComponent {
         (s.notes ?? '').toLowerCase().includes(q);
       const matchesStatus = !statusFilter || s.status === statusFilter;
       const matchesCategory = !categoryFilter || s.category === categoryFilter;
-      const matchesAccount = accountFilter == null ||
+      const matchesAccount =
+        accountFilter == null ||
         (accountFilter === 0 ? s.accountId == null : s.accountId === accountFilter);
       return matchesQuery && matchesStatus && matchesCategory && matchesAccount;
     });
@@ -138,17 +180,26 @@ export class SubscriptionsComponent {
       storageKey: 'subscriptions',
       defaults: DEFAULT_FILTERS,
       read: () => this.currentFilters(),
-      write: values => this.applyFilters(values),
+      write: (values) => this.applyFilters(values),
       onChange: () => this.syncFiltersToUrl(),
     });
     this.crud.configure({
-      create: input => this.api.createSubscription(input),
+      create: (input) => this.api.createSubscription(input),
       update: (id, input) => this.api.updateSubscription(id, input),
-      delete: id => this.api.deleteSubscription(id),
+      delete: (id) => this.api.deleteSubscription(id),
       toastSubject: 'Subscription',
-      onSaved: () => { this.reset(); this.fetchAll(); },
-      onRemoved: () => { this.reset(); this.fetchAll(); },
+      onSaved: () => {
+        this.reset();
+        this.fetchAll();
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetchAll();
+      },
     });
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed())
+      .subscribe((params) => this.query.set(params.get('q') ?? ''));
     const params = this.route.snapshot.queryParamMap;
     this.query.set(params.get('q') ?? '');
     this.statusFilter.set((params.get('status') as SubscriptionStatus | null) || null);
@@ -165,14 +216,13 @@ export class SubscriptionsComponent {
       subscriptions: this.api.listSubscriptions(true),
       financeCategories: this.refStore.loadFinanceCategories(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.accounts.set(r.accounts);
         this.subscriptions.set(r.subscriptions);
         this.financeCategories.set(r.financeCategories);
         const preferred = this.preferredCategory();
         if (preferred && this.model.category === 'Subscriptions') {
-          this.model.category = preferred;
-          this.selectedCategory.set(preferred);
+          this.form.controls.category.setValue(preferred);
         }
         this.loading.set(false);
       },
@@ -188,8 +238,9 @@ export class SubscriptionsComponent {
     this.crud.startEdit(subscription.id);
     this.startedOn = subscription.startedOn.substring(0, 10);
     this.nextDueOn = subscription.nextDueOn.substring(0, 10);
-    this.selectedCategory.set(subscription.category);
+    this.form.controls.category.setValue(subscription.category);
     this.model = {
+      version: subscription.version,
       name: subscription.name,
       category: subscription.category,
       provider: subscription.provider ?? '',
@@ -206,8 +257,9 @@ export class SubscriptionsComponent {
     };
   }
 
-  selectedSubscription = computed(() =>
-    this.subscriptions().find(s => s.id === this.editingId()) ?? null);
+  selectedSubscription = computed(
+    () => this.subscriptions().find((s) => s.id === this.editingId()) ?? null,
+  );
 
   save() {
     if (!this.model.name.trim()) {
@@ -242,20 +294,22 @@ export class SubscriptionsComponent {
     if (!this.editingId()) return;
     this.generatingTransaction.set(true);
     this.error.set(null);
-    this.api.generateSubscriptionTransaction(this.editingId()!, {
-      status,
-      advanceNextDueOn: status === 'Cleared',
-    }).subscribe({
-      next: () => {
-        this.generatingTransaction.set(false);
-        this.toast.success(`Transaction generated (${status}).`);
-        this.fetchAll();
-      },
-      error: e => {
-        this.generatingTransaction.set(false);
-        this.error.set(extractHttpError(e, 'Could not generate transaction.'));
-      },
-    });
+    this.api
+      .generateSubscriptionTransaction(this.editingId()!, {
+        status,
+        advanceNextDueOn: status === 'Cleared',
+      })
+      .subscribe({
+        next: () => {
+          this.generatingTransaction.set(false);
+          this.toast.success(`Transaction generated (${status}).`);
+          this.fetchAll();
+        },
+        error: (e) => {
+          this.generatingTransaction.set(false);
+          this.error.set(extractHttpError(e, 'Could not generate transaction.'));
+        },
+      });
   }
 
   generateDueSubscriptions() {
@@ -263,16 +317,17 @@ export class SubscriptionsComponent {
     this.error.set(null);
     this.automationMessage.set(null);
     this.api.generateDueSubscriptions(7).subscribe({
-      next: result => {
+      next: (result) => {
         this.generatingDue.set(false);
-        const message = result.created === 0
-          ? 'No upcoming subscription forecasts were needed.'
-          : `Created ${result.created} forecast transaction${result.created === 1 ? '' : 's'} through ${new Date(result.throughDate).toLocaleDateString()}.`;
+        const message =
+          result.created === 0
+            ? 'No upcoming subscription forecasts were needed.'
+            : `Created ${result.created} forecast transaction${result.created === 1 ? '' : 's'} through ${new Date(result.throughDate).toLocaleDateString()}.`;
         this.automationMessage.set(message);
         this.toast.success(message);
         this.fetchAll();
       },
-      error: e => {
+      error: (e) => {
         this.generatingDue.set(false);
         this.error.set(e?.error?.error ?? 'Could not generate upcoming forecasts.');
       },
@@ -285,16 +340,19 @@ export class SubscriptionsComponent {
 
   setViewMode(mode: SubscriptionView) {
     this.viewMode.set(mode);
-    try { localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch { /* private mode / disabled storage */ }
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, mode);
+    } catch {
+      /* private mode / disabled storage */
+    }
   }
 
   /// Table header click: toggle direction when the column is already active, otherwise
   /// switch to it with a sensible default direction.
   sortByColumn(column: SubscriptionSortColumn) {
     const current = this.sort();
-    const dir: SubscriptionSortDir = current.column === column
-      ? (current.dir === 'asc' ? 'desc' : 'asc')
-      : defaultDirFor(column);
+    const dir: SubscriptionSortDir =
+      current.column === column ? (current.dir === 'asc' ? 'desc' : 'asc') : defaultDirFor(column);
     this.sort.set({ column, dir });
     this.filterChanged();
   }
@@ -315,11 +373,22 @@ export class SubscriptionsComponent {
   }
 
   // Template-facing wrappers around FilterStateController.
-  hasActiveFilters() { return this.filters.hasActive(); }
-  clearFilters() { this.filters.clearAll(); }
-  clearFilter(name: keyof SubscriptionFilters) { this.filters.clearOne(name); }
-  saveFilterPreset() { this.filters.savePreset(this.presetName); this.presetName = ''; }
-  applyFilterPreset(preset?: FilterPreset<SubscriptionFilters>) { this.filters.applyPreset(preset); }
+  hasActiveFilters() {
+    return this.filters.hasActive();
+  }
+  clearFilters() {
+    this.filters.clearAll();
+  }
+  clearFilter(name: keyof SubscriptionFilters) {
+    this.filters.clearOne(name);
+  }
+  saveFilterPreset() {
+    this.filters.savePreset(this.presetName);
+    this.presetName = '';
+  }
+  applyFilterPreset(preset?: FilterPreset<SubscriptionFilters>) {
+    this.filters.applyPreset(preset);
+  }
 
   currentFilters(): SubscriptionFilters {
     return {
@@ -362,23 +431,26 @@ export class SubscriptionsComponent {
     this.nextDueOn = new Date().toISOString().substring(0, 10);
     this.model = this.defaultModel();
     const category = this.preferredCategory() ?? this.model.category;
-    this.model.category = category;
-    this.selectedCategory.set(category);
+    this.form.controls.category.setValue(category);
   }
 
   preferredCategory() {
-    return this.financeCategories().find(c => c.name === 'Subscriptions')?.name
-      ?? this.financeCategories()[0]?.name;
+    return (
+      this.financeCategories().find((c) => c.name === 'Subscriptions')?.name ??
+      this.financeCategories()[0]?.name
+    );
   }
 
   applyIntervalPreset(preset: SubscriptionIntervalPreset) {
-    this.model.billingIntervalUnit = preset.unit;
-    this.model.billingIntervalCount = preset.count;
+    this.form.controls.billingIntervalUnit.setValue(preset.unit);
+    this.form.controls.billingIntervalCount.setValue(preset.count);
   }
 
   intervalPresetMatches(preset: SubscriptionIntervalPreset) {
-    return this.model.billingIntervalUnit === preset.unit
-      && Number(this.model.billingIntervalCount) === preset.count;
+    return (
+      this.model.billingIntervalUnit === preset.unit &&
+      Number(this.model.billingIntervalCount) === preset.count
+    );
   }
 
   formatIntervalSummary(unit: BillingIntervalUnit, count: number) {
@@ -389,6 +461,8 @@ export class SubscriptionsComponent {
 
   private defaultModel(): SubscriptionInput {
     return {
+      version: null,
+      billingIntervalDays: null,
       name: '',
       category: 'Subscriptions',
       provider: '',

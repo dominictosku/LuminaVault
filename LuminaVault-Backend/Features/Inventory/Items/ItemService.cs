@@ -66,14 +66,8 @@ public sealed class ItemService
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var s = filter.Search.Trim().ToLower();
-            query = query.Where(i =>
-                i.Name.ToLower().Contains(s) ||
-                (i.Category ?? "").ToLower().Contains(s) ||
-                (i.Brand ?? "").ToLower().Contains(s) ||
-                (i.Model ?? "").ToLower().Contains(s) ||
-                (i.SerialNumber ?? "").ToLower().Contains(s) ||
-                i.TagsCsv.ToLower().Contains(s));
+            var matches = SearchIndex.Items(_db, filter.Search);
+            query = query.Where(i => matches.Contains(i.Id));
         }
         if (filter.FurnitureId.HasValue) query = query.Where(i => i.FurnitureId == filter.FurnitureId);
         if (filter.ContainerId.HasValue) query = query.Where(i => i.ContainerId == filter.ContainerId);
@@ -183,6 +177,8 @@ public sealed class ItemService
             .Include(x => x.Container)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return (null, null, true);
+        if (input.Version is not null && input.Version != item.Version)
+            return (null, Problem.Error(412, "This item changed. Reload it before saving."), false);
 
         ApplyInput(item, input);
         item.UpdatedAt = DateTime.UtcNow;
@@ -237,6 +233,7 @@ public sealed class ItemService
     {
         var item = await _db.Items.FindAsync([id], ct);
         if (item is null) return (null, null, true);
+
 
         var saved = await _uploads.SaveAsync(file, ModelUploadOptions, ct);
         if (saved.Error is not null) return (null, Problem.BadRequest(saved.Error), false);

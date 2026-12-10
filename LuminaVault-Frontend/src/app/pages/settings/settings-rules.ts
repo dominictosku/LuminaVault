@@ -26,17 +26,25 @@ import { ToastService } from '../../shared/toast/toast.service';
 
         @if (loading()) {
           <div class="space-y-2">
-            @for (_ of [1, 2, 3, 4]; track _) { <div class="surface-muted h-12 animate-pulse"></div> }
+            @for (_ of [1, 2, 3, 4]; track _) {
+              <div class="surface-muted h-12 animate-pulse"></div>
+            }
           </div>
         } @else if (rules().length === 0) {
           <div class="text-sm text-slate-500">No rules yet.</div>
         } @else {
           <div class="divide-y divide-white/5">
             @for (rule of rules(); track rule.id) {
-              <button type="button"
-                      class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
-                      (click)="edit(rule)">
-                <span class="w-2 h-2 rounded-full shrink-0" [class.bg-emerald-300]="rule.isActive" [class.bg-slate-600]="!rule.isActive"></span>
+              <button
+                type="button"
+                class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
+                (click)="edit(rule)"
+              >
+                <span
+                  class="w-2 h-2 rounded-full shrink-0"
+                  [class.bg-emerald-300]="rule.isActive"
+                  [class.bg-slate-600]="!rule.isActive"
+                ></span>
                 <span class="font-medium flex-1">{{ rule.pattern }}</span>
                 <span class="text-sm text-slate-300">{{ rule.category }}</span>
                 <span class="text-xs text-slate-500">#{{ rule.priority }}</span>
@@ -59,7 +67,13 @@ import { ToastService } from '../../shared/toast/toast.service';
           </div>
           <div>
             <label class="label">Category</label>
-            <input class="input" name="ruleCategory" list="financeCategoryNames" [(ngModel)]="model.category" required />
+            <input
+              class="input"
+              name="ruleCategory"
+              list="financeCategoryNames"
+              [(ngModel)]="model.category"
+              required
+            />
             <datalist id="financeCategoryNames">
               @for (category of financeCategories(); track category.id) {
                 <option [value]="category.name"></option>
@@ -87,7 +101,9 @@ import { ToastService } from '../../shared/toast/toast.service';
             </label>
           </div>
           @if (error()) {
-            <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+            <div
+              class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+            >
               {{ error() }}
             </div>
           }
@@ -97,9 +113,19 @@ import { ToastService } from '../../shared/toast/toast.service';
                 <i class="pi pi-trash"></i>
               </button>
             }
-            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">Cancel</button>
-            <button class="btn btn-primary flex-1 justify-center" type="submit" [disabled]="saving()">
-              @if (saving()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">
+              Cancel
+            </button>
+            <button
+              class="btn btn-primary flex-1 justify-center"
+              type="submit"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                <i class="pi pi-spin pi-spinner"></i>
+              } @else {
+                <i class="pi pi-check"></i>
+              }
               Save
             </button>
           </div>
@@ -112,7 +138,8 @@ export class SettingsRulesComponent {
   private api = inject(SettingsApi);
   private refStore = inject(FinanceReferenceStore);
   private toast = inject(ToastService);
-  protected crud = inject<CrudFormController<FinanceCategoryRuleInput, FinanceCategoryRule>>(CrudFormController);
+  protected crud =
+    inject<CrudFormController<FinanceCategoryRuleInput, FinanceCategoryRule>>(CrudFormController);
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
   protected error = this.crud.error;
@@ -124,13 +151,19 @@ export class SettingsRulesComponent {
 
   constructor() {
     this.crud.configure({
-      create: input => this.api.createFinanceCategoryRule(input),
+      create: (input) => this.api.createFinanceCategoryRule(input),
       update: (id, input) => this.api.updateFinanceCategoryRule(id, input),
-      delete: id => this.api.deleteFinanceCategoryRule(id),
+      delete: (id) => this.api.deleteFinanceCategoryRule(id),
       toastSubject: 'Rule',
       saveErrorFallback: 'Save failed.',
-      onSaved: () => { this.reset(); this.fetch(true); },
-      onRemoved: () => { this.reset(); this.fetch(true); },
+      onSaved: () => {
+        this.reset();
+        this.fetch(true);
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetch(true);
+      },
     });
     this.fetch();
   }
@@ -141,7 +174,7 @@ export class SettingsRulesComponent {
       rules: this.refStore.loadFinanceCategoryRules(force),
       categories: this.refStore.loadFinanceCategories(force),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.rules.set(r.rules);
         this.financeCategories.set(r.categories);
         this.loading.set(false);

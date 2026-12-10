@@ -128,6 +128,14 @@
       "group": "ocr",
       "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/4.0.15/system/lib/libcxxabi/LICENSE.TXT",
       "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+    },
+    {
+      "file": "polly-8.4.2.txt",
+      "description": "Polly 8.4.2 resilience libraries",
+      "group": "backend",
+      "url": "https://raw.githubusercontent.com/App-vNext/Polly/077cf388fc5a85a7f6cd0fdcb2b68d17a898019e/LICENSE",
+      "sha256": "da3f9f209d1c0c75a678851ae3c95de8c06c10ba065b5a560ecfb86a48e05bef"
     }
-  ]
+  ],
+  "germanLanguageModelSha256": "f5618a8b8d07f6c7a633ce243bf075bb90f4145bb15c9264734c7cc63aa33205"
 }

@@ -20,25 +20,43 @@ import { ToastService } from '../toast/toast.service';
           <i class="pi pi-paperclip text-violet-300"></i> {{ heading() }}
         </h3>
         @if (enabled()) {
-          <input #fileInput type="file" class="hidden"
-                 accept=".pdf,.txt,.csv,.ods,.xlsx,.doc,.docx,image/*"
-                 (change)="onFileSelected(fileInput)" />
-          <button type="button" class="btn btn-ghost w-full justify-center"
-                  (click)="fileInput.click()" [disabled]="uploading()">
-            @if (uploading()) { <i class="pi pi-spin pi-spinner"></i> Uploading… }
-            @else { <i class="pi pi-upload"></i> {{ uploadLabel() }} }
+          <input
+            #fileInput
+            type="file"
+            class="hidden"
+            accept=".pdf,.txt,.csv,.ods,.xlsx,.doc,.docx,image/*"
+            (change)="onFileSelected(fileInput)"
+          />
+          <button
+            type="button"
+            class="btn btn-ghost w-full justify-center"
+            (click)="fileInput.click()"
+            [disabled]="uploading()"
+          >
+            @if (uploading()) {
+              <i class="pi pi-spin pi-spinner"></i> Uploading…
+            } @else {
+              <i class="pi pi-upload"></i> {{ uploadLabel() }}
+            }
           </button>
           @if (attachments().length) {
             <div class="space-y-2 mt-3">
               @for (attachment of attachments(); track attachment.id) {
                 <div class="surface-muted p-3 flex items-center gap-3">
                   <i class="pi pi-file text-violet-300"></i>
-                  <button type="button" class="text-sm flex-1 truncate hover:text-violet-300 text-left"
-                          (click)="open(attachment)">
+                  <button
+                    type="button"
+                    class="text-sm flex-1 truncate hover:text-violet-300 text-left"
+                    (click)="open(attachment)"
+                  >
                     {{ attachment.originalFileName }}
                   </button>
-                  <button type="button" class="btn btn-danger !py-1 !px-2 text-xs"
-                          aria-label="Remove document" (click)="remove(attachment.id)">
+                  <button
+                    type="button"
+                    class="btn btn-danger !py-1 !px-2 text-xs"
+                    aria-label="Remove document"
+                    (click)="remove(attachment.id)"
+                  >
                     <i class="pi pi-trash"></i>
                   </button>
                 </div>
@@ -58,13 +76,25 @@ import { ToastService } from '../toast/toast.service';
               <div class="text-xs text-slate-500">{{ subtitle() }}</div>
             }
           </div>
-          <input #fileInput type="file" class="hidden"
-                 accept=".pdf,.txt,.csv,.ods,.xlsx,.doc,.docx,image/*"
-                 (change)="onFileSelected(fileInput)" />
-          <button type="button" class="btn btn-ghost px-3"
-                  aria-label="Upload document" (click)="fileInput.click()" [disabled]="uploading()">
-            @if (uploading()) { <i class="pi pi-spin pi-spinner"></i> }
-            @else { <i class="pi pi-upload"></i> }
+          <input
+            #fileInput
+            type="file"
+            class="hidden"
+            accept=".pdf,.txt,.csv,.ods,.xlsx,.doc,.docx,image/*"
+            (change)="onFileSelected(fileInput)"
+          />
+          <button
+            type="button"
+            class="btn btn-ghost px-3"
+            aria-label="Upload document"
+            (click)="fileInput.click()"
+            [disabled]="uploading()"
+          >
+            @if (uploading()) {
+              <i class="pi pi-spin pi-spinner"></i>
+            } @else {
+              <i class="pi pi-upload"></i>
+            }
           </button>
         </div>
         @if (attachments().length) {
@@ -72,12 +102,19 @@ import { ToastService } from '../toast/toast.service';
             @for (attachment of attachments(); track attachment.id) {
               <div class="flex items-center gap-2 text-sm">
                 <i class="pi pi-file text-amber-300"></i>
-                <button type="button" class="flex-1 truncate hover:text-amber-300 text-left"
-                        (click)="open(attachment)">
+                <button
+                  type="button"
+                  class="flex-1 truncate hover:text-amber-300 text-left"
+                  (click)="open(attachment)"
+                >
                   {{ attachment.originalFileName }}
                 </button>
-                <button type="button" class="btn btn-danger !py-1 !px-2 text-xs"
-                        aria-label="Remove document" (click)="remove(attachment.id)">
+                <button
+                  type="button"
+                  class="btn btn-danger !py-1 !px-2 text-xs"
+                  aria-label="Remove document"
+                  (click)="remove(attachment.id)"
+                >
                   <i class="pi pi-trash"></i>
                 </button>
               </div>
@@ -118,7 +155,7 @@ export class DocumentAttachmentsPanelComponent {
         this.toast.success('Document uploaded.');
         this.changed.emit();
       },
-      error: e => {
+      error: (e) => {
         this.uploading.set(false);
         inputEl.value = '';
         const message = extractHttpError(e, 'Upload failed.');
@@ -133,7 +170,7 @@ export class DocumentAttachmentsPanelComponent {
         this.toast.success('Document removed.');
         this.changed.emit();
       },
-      error: e => this.toast.error(extractHttpError(e, 'Could not remove document.')),
+      error: (e) => this.toast.error(extractHttpError(e, 'Could not remove document.')),
     });
   }
 

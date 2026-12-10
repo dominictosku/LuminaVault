@@ -17,20 +17,34 @@ export interface ParsedReceipt {
 // Words that, when on the same line as a number, strongly suggest that number is the total.
 // Order matters loosely — earlier entries win ties because they're the most specific signals.
 const TOTAL_KEYWORDS = [
-  'total chf', 'total eur', 'total usd', 'totalbetrag',
-  'gesamtbetrag', 'gesamtsumme', 'gesamt',
-  'rechnungstotal', 'rechnungsbetrag', 'rechnung',
-  'betrag', 'summe', 'sum',
-  'amount due', 'amount', 'to pay', 'zu zahlen',
-  'total', 'ttl',
+  'total chf',
+  'total eur',
+  'total usd',
+  'totalbetrag',
+  'gesamtbetrag',
+  'gesamtsumme',
+  'gesamt',
+  'rechnungstotal',
+  'rechnungsbetrag',
+  'rechnung',
+  'betrag',
+  'summe',
+  'sum',
+  'amount due',
+  'amount',
+  'to pay',
+  'zu zahlen',
+  'total',
+  'ttl',
 ];
 
 // Lines that should never become the payee — they're metadata noise.
-const PAYEE_BLOCKLIST = /^(receipt|kassenbon|quittung|invoice|rechnung|bill|bon|kassenbeleg|terminal|kasse|filiale|store|shop|date|datum|time|uhrzeit|tel|phone|tax|mwst|vat|ust)\b/i;
+const PAYEE_BLOCKLIST =
+  /^(receipt|kassenbon|quittung|invoice|rechnung|bill|bon|kassenbeleg|terminal|kasse|filiale|store|shop|date|datum|time|uhrzeit|tel|phone|tax|mwst|vat|ust)\b/i;
 
 export function parseReceipt(text: string): ParsedReceipt {
   const rawLines = text.split(/\r?\n/);
-  const lines = rawLines.map(l => l.trim()).filter(l => l.length > 0);
+  const lines = rawLines.map((l) => l.trim()).filter((l) => l.length > 0);
   return {
     payee: guessPayee(lines),
     amount: guessAmount(lines),
@@ -46,9 +60,9 @@ function guessPayee(lines: string[]): string | null {
     if (PAYEE_BLOCKLIST.test(line)) continue;
     const letters = (line.match(/[A-Za-zÀ-ÿ]/g) ?? []).length;
     const digits = (line.match(/\d/g) ?? []).length;
-    if (letters < 3) continue;        // not a name
-    if (digits > letters) continue;   // looks more like a phone number / receipt id
-    if (line.length > 60) continue;   // probably an address, not the brand
+    if (letters < 3) continue; // not a name
+    if (digits > letters) continue; // looks more like a phone number / receipt id
+    if (line.length > 60) continue; // probably an address, not the brand
     return cleanPayee(line);
   }
   return null;
@@ -108,9 +122,7 @@ function normalizeNumber(raw: string): number | null {
   if (lastComma >= 0 && lastDot >= 0) {
     // Whichever appears LAST is the decimal mark; the other is a thousands separator.
     const decimalIsComma = lastComma > lastDot;
-    s = decimalIsComma
-      ? s.replace(/\./g, '').replace(',', '.')
-      : s.replace(/,/g, '');
+    s = decimalIsComma ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   } else if (lastComma >= 0) {
     s = s.replace(',', '.');
   }
@@ -126,7 +138,7 @@ function guessDate(text: string): string | null {
     if (validDate(+y, +m, +d)) return `${y}-${m}-${d}`;
   }
   // EU short: `17.05.2026`, `17/05/2026`, `17-05-2026`. Two-digit year handled too.
-  const eu = /\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})\b/g;
+  const eu = /\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/g;
   for (const m of text.matchAll(eu)) {
     const day = +m[1];
     const month = +m[2];
@@ -146,4 +158,3 @@ function validDate(year: number, month: number, day: number) {
   const d = new Date(Date.UTC(year, month - 1, day));
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
-

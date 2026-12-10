@@ -12,8 +12,10 @@ public enum FinanceTransactionStatus
     Pending, Cleared, Reconciled
 }
 
-public class FinanceTransaction
+public class FinanceTransaction : LuminaVault.Data.IVersionedEntity
 {
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
     public int Id { get; set; }
     public int AccountId { get; set; }
     public FinanceAccount? Account { get; set; }
@@ -28,6 +30,7 @@ public class FinanceTransaction
     public decimal Amount { get; set; }
     public string? Description { get; set; }
     public string? Notes { get; set; }
+    [MaxLength(120)] public string? RecurrenceKey { get; set; }
     public string TagsCsv { get; set; } = "";
 
     // Trade fields — populated only for Buy / Sell / Dividend / Fee on investment & crypto accounts.

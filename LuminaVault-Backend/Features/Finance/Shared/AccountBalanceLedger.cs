@@ -30,8 +30,9 @@ public sealed class AccountBalanceLedger
     public async Task SaveAndRecalculateBalancesAsync(CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var affected = TouchedAccounts();
         await _db.SaveChangesAsync(ct);
-        await RecalculateBalancesAsync(ct);
+        await RecalculateBalancesAsync(affected, ct);
         await tx.CommitAsync(ct);
     }
 
@@ -43,22 +44,43 @@ public sealed class AccountBalanceLedger
         CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        var affected = TouchedAccounts();
+        affected.Add(accountId);
+        if (previousAccountId.HasValue) affected.Add(previousAccountId.Value);
         await _db.SaveChangesAsync(ct);
         if (previousAccountId.HasValue && previousAccountId.Value != accountId)
             await _holdings.RecalculateHoldingsAsync(previousAccountId.Value, ct);
         await _holdings.RecalculateHoldingsAsync(accountId, ct);
-        await RecalculateBalancesAsync(ct);
+        await RecalculateBalancesAsync(affected, ct);
         await tx.CommitAsync(ct);
     }
 
-    public async Task RecalculateBalancesAsync(CancellationToken ct = default)
+    private HashSet<int> TouchedAccounts()
     {
-        var accounts = await _db.FinanceAccounts.ToListAsync(ct);
+        _db.ChangeTracker.DetectChanges();
+        var ids = new HashSet<int>();
+        foreach (var entry in _db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            if (entry.Entity is FinanceAccount account) ids.Add(account.Id);
+            foreach (var property in entry.Properties.Where(p => p.Metadata.Name is "AccountId" or "TransferAccountId"))
+            {
+                if (property.CurrentValue is int current) ids.Add(current);
+                if (property.OriginalValue is int original) ids.Add(original);
+            }
+        }
+        return ids;
+    }
+
+    public Task RecalculateBalancesAsync(CancellationToken ct = default) => RecalculateBalancesAsync(null, ct);
+
+    public async Task RecalculateBalancesAsync(IReadOnlyCollection<int>? accountIds, CancellationToken ct = default)
+    {
+        var accounts = await _db.FinanceAccounts.Where(a => accountIds == null || accountIds.Contains(a.Id)).ToListAsync(ct);
         if (accounts.Count == 0) return;
 
         var snapshots = await _db.AccountBalanceSnapshots
             .AsNoTracking()
-            .Where(s => s.IsReconciled)
+            .Where(s => s.IsReconciled && (accountIds == null || accountIds.Contains(s.AccountId)))
             .ToListAsync(ct);
         var latestSnapshots = snapshots
             .GroupBy(s => s.AccountId)
@@ -70,7 +92,7 @@ public sealed class AccountBalanceLedger
                 ? snapshot.ActualBalance
                 : a.StartingBalance);
         var summaries = await _db.MonthlyAccountSummaries
-            .AsNoTracking()
+            .AsNoTracking().Where(s => accountIds == null || accountIds.Contains(s.AccountId))
             .ToListAsync(ct);
         var activeSummaries = summaries
             .Where(s => balances.ContainsKey(s.AccountId) && IsAfterLatestSnapshot(s.AccountId, s.Month, latestSnapshots))
@@ -78,7 +100,10 @@ public sealed class AccountBalanceLedger
         var summaryKeys = activeSummaries.Select(s => SummaryKey(s.AccountId, s.Month)).ToHashSet();
         var tx = await _db.FinanceTransactions
             .AsNoTracking()
-            .Where(t => t.Status != FinanceTransactionStatus.Pending)
+            .Where(t => t.Status != FinanceTransactionStatus.Pending &&
+                (accountIds == null || accountIds.Contains(t.AccountId) || (t.TransferAccountId.HasValue && accountIds.Contains(t.TransferAccountId.Value))))
+            .Where(t => !_db.AccountBalanceSnapshots.Any(s => s.AccountId == t.AccountId && s.IsReconciled && s.SnapshotDate.Date >= t.OccurredOn.Date)
+                || (t.TransferAccountId.HasValue && !_db.AccountBalanceSnapshots.Any(s => s.AccountId == t.TransferAccountId && s.IsReconciled && s.SnapshotDate.Date >= t.OccurredOn.Date)))
             .Select(t => new BalanceTxRow(t.AccountId, t.TransferAccountId, t.Kind, t.OccurredOn, t.Amount))
             .ToListAsync(ct);
 

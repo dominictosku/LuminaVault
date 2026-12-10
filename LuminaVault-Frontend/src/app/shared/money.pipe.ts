@@ -8,13 +8,9 @@ import { formatMoney, MoneyFormatOptions } from '../core/format';
  *
  * Accepts Angular-style digitsInfo strings like `'1.0-0'` or `'1.2-4'`.
  */
-@Pipe({ name: 'money' })
+@Pipe({ name: 'money', pure: false })
 export class MoneyPipe implements PipeTransform {
-  transform(
-    value: number | null | undefined,
-    currency = 'CHF',
-    digitsInfo?: string,
-  ): string {
+  transform(value: number | null | undefined, currency = 'CHF', digitsInfo?: string): string {
     return formatMoney(value, currency, parseDigitsInfo(digitsInfo));
   }
 }

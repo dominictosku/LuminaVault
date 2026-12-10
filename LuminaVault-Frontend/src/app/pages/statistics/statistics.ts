@@ -7,7 +7,12 @@ import { FinanceSankeyComponent, FinanceSankeyRow } from '../../shared/sankey/fi
 import { ToastService } from '../../shared/toast/toast.service';
 import { MoneyPipe } from '../../shared/money.pipe';
 
-type SubscriptionRow = { category: string; monthlyAmount: number; annualAmount: number; count: number };
+type SubscriptionRow = {
+  category: string;
+  monthlyAmount: number;
+  annualAmount: number;
+  count: number;
+};
 
 @Component({
   selector: 'app-statistics',
@@ -21,37 +26,53 @@ export class StatisticsComponent {
   stats = signal<FinanceStatistics | null>(null);
 
   sankeyIncome = computed<FinanceSankeyRow[]>(() =>
-    (this.stats()?.transactionIncomeBreakdown ?? []).map(r => ({ category: r.category, amount: r.amount })));
+    (this.stats()?.transactionIncomeBreakdown ?? []).map((r) => ({
+      category: r.category,
+      amount: r.amount,
+    })),
+  );
   sankeyExpenses = computed<FinanceSankeyRow[]>(() =>
-    (this.stats()?.transactionExpenseBreakdown ?? []).map(r => ({ category: r.category, amount: r.amount })));
+    (this.stats()?.transactionExpenseBreakdown ?? []).map((r) => ({
+      category: r.category,
+      amount: r.amount,
+    })),
+  );
 
-  maxFlow = computed(() => Math.max(
-    1,
-    ...(this.stats()?.monthlySeries.flatMap(m => [m.income, m.expenses, Math.abs(m.net)]) ?? [1]),
-  ));
+  maxFlow = computed(() =>
+    Math.max(
+      1,
+      ...(this.stats()?.monthlySeries.flatMap((m) => [m.income, m.expenses, Math.abs(m.net)]) ?? [
+        1,
+      ]),
+    ),
+  );
 
-  maxAccount = computed(() => Math.max(
-    1,
-    ...(this.stats()?.accountBalances.map(a => Math.abs(a.baseBalance)) ?? [1]),
-  ));
+  maxAccount = computed(() =>
+    Math.max(1, ...(this.stats()?.accountBalances.map((a) => Math.abs(a.baseBalance)) ?? [1])),
+  );
 
-  maxSubscriptionMonthly = computed(() => Math.max(
-    1,
-    ...(this.stats()?.subscriptionCategoryBreakdown.map(r => r.monthlyAmount) ?? [1]),
-  ));
+  maxSubscriptionMonthly = computed(() =>
+    Math.max(
+      1,
+      ...(this.stats()?.subscriptionCategoryBreakdown.map((r) => r.monthlyAmount) ?? [1]),
+    ),
+  );
 
-  assetTotal = computed(() =>
-    this.stats()?.assetCategoryBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+  assetTotal = computed(
+    () => this.stats()?.assetCategoryBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0,
+  );
 
-  transactionExpenseTotal = computed(() =>
-    this.stats()?.transactionExpenseBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+  transactionExpenseTotal = computed(
+    () => this.stats()?.transactionExpenseBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0,
+  );
 
-  transactionIncomeTotal = computed(() =>
-    this.stats()?.transactionIncomeBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0);
+  transactionIncomeTotal = computed(
+    () => this.stats()?.transactionIncomeBreakdown.reduce((sum, row) => sum + row.amount, 0) ?? 0,
+  );
 
   constructor() {
     this.api.financeStatistics().subscribe({
-      next: stats => this.stats.set(stats),
+      next: (stats) => this.stats.set(stats),
       error: () => this.toast.error('Could not load statistics.'),
     });
   }

@@ -56,18 +56,13 @@ public sealed class TransactionService
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var needle = filter.Search.Trim().ToLower();
-            query = query.Where(t =>
-                t.Payee.ToLower().Contains(needle) ||
-                t.Category.ToLower().Contains(needle) ||
-                (t.Description ?? "").ToLower().Contains(needle) ||
-                (t.Notes ?? "").ToLower().Contains(needle) ||
-                t.TagsCsv.ToLower().Contains(needle));
+            var matches = SearchIndex.Transactions(_db, filter.Search);
+            query = query.Where(t => matches.Contains(t.Id));
         }
         if (filter.AccountId.HasValue)
             query = query.Where(t => t.AccountId == filter.AccountId || t.TransferAccountId == filter.AccountId);
         if (!string.IsNullOrWhiteSpace(filter.Category))
-            query = query.Where(t => t.Category == filter.Category);
+            query = query.Where(t => t.Category == filter.Category || t.Splits.Any(s => s.Category == filter.Category));
         if (filter.Kind.HasValue)
             query = query.Where(t => t.Kind == filter.Kind);
         if (filter.From.HasValue)
@@ -110,7 +105,7 @@ public sealed class TransactionService
         input = input with
         {
             Category = await FinanceCategoryRules.ResolveCategory(
-                _db, input.Category, input.Payee, input.Description, input.Notes) ?? input.Category
+                _db, input.Category, input.Payee, input.Description, input.Notes, ct) ?? input.Category
         };
 
         var transaction = new FinanceTransaction();
@@ -133,6 +128,8 @@ public sealed class TransactionService
             .Include(t => t.Splits)
             .FirstOrDefaultAsync(t => t.Id == id, ct);
         if (transaction is null) return (null, null, true);
+        if (input.Version is not null && input.Version != transaction.Version)
+            return (null, Problem.Error(412, "This transaction changed. Reload it before saving."), false);
 
         var validation = await ValidateTransactionAsync(input, ct);
         if (validation is not null) return (null, validation, false);
@@ -140,7 +137,7 @@ public sealed class TransactionService
         input = input with
         {
             Category = await FinanceCategoryRules.ResolveCategory(
-                _db, input.Category, input.Payee, input.Description, input.Notes) ?? input.Category
+                _db, input.Category, input.Payee, input.Description, input.Notes, ct) ?? input.Category
         };
 
         var previousAccountId = transaction.AccountId;
@@ -177,7 +174,7 @@ public sealed class TransactionService
             .ToListAsync(ct);
         if (rows.Count == 0) return (new BulkTransactionResultDto(0, 0), null);
 
-        var touchedAccounts = new HashSet<int>(rows.Select(r => r.AccountId));
+        var touchedAccounts = new HashSet<int>(rows.SelectMany(r => r.TransferAccountId.HasValue ? new[] { r.AccountId, r.TransferAccountId.Value } : new[] { r.AccountId }));
         var statusChangedToOrFromPending = false;
         switch (input.Operation)
         {
@@ -222,7 +219,7 @@ public sealed class TransactionService
         {
             foreach (var accountId in touchedAccounts)
                 await _holdings.RecalculateHoldingsAsync(accountId, ct);
-            await _ledger.RecalculateBalancesAsync(ct);
+            await _ledger.RecalculateBalancesAsync(touchedAccounts, ct);
         }
         await tx.CommitAsync(ct);
 

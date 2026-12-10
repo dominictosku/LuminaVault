@@ -16,7 +16,7 @@ export class FilterPresetsService {
   }
 
   save<T>(key: string, preset: FilterPreset<T>) {
-    const presets = this.load<T>(key).filter(p => p.name !== preset.name);
+    const presets = this.load<T>(key).filter((p) => p.name !== preset.name);
     presets.push(preset);
     localStorage.setItem(this.storageKey(key), JSON.stringify(presets));
     return presets;

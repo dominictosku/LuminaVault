@@ -17,14 +17,16 @@ internal static class FinanceCategoryRules
         string? category,
         string? payee,
         string? description,
-        string? notes)
+        string? notes, CancellationToken ct = default)
     {
         if (!ShouldApply(category)) return Clean(category);
-        var rules = await db.FinanceCategoryRules
+        async Task<List<FinanceCategoryRule>> Read() => await db.FinanceCategoryRules.AsNoTracking()
             .Where(r => r.IsActive)
             .OrderBy(r => r.Priority)
             .ThenBy(r => r.Pattern)
-            .ToListAsync();
+            .ToListAsync(ct);
+        var rules = db.ReferenceCache is not null && db.Database.CurrentTransaction is null
+            ? await db.ReferenceCache.GetAsync("category-rules", Read) : await Read();
         return ResolveCategory(rules, category, payee, description, notes);
     }
 

@@ -3,7 +3,7 @@ import { SplitAmount, isSplitBalanced, remainingToAllocate, sumSplits } from './
 
 // ngModel feeds numbers through as strings, so the helpers must coerce.
 const splits = (...amounts: (number | string)[]): SplitAmount[] =>
-  amounts.map(amount => ({ amount: amount as number }));
+  amounts.map((amount) => ({ amount: amount as number }));
 
 describe('sumSplits', () => {
   it('adds numeric amounts', () => {

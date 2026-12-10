@@ -2,23 +2,37 @@ using System.Text;
 
 namespace LuminaVault.Endpoints;
 
-internal record BankCsvTable(string[] Headers, List<string[]> Rows);
+internal sealed class BankCsvTable(string[] headers, IEnumerator<string[]> rows, TextReader reader) : IDisposable
+{
+    public string[] Headers { get; } = headers;
+    public IEnumerable<string[]> Rows { get { while (rows.MoveNext()) yield return rows.Current; } }
+    public void Dispose() { rows.Dispose(); reader.Dispose(); }
+}
 
 internal static class BankCsvReader
 {
-    public static BankCsvTable Read(Stream stream)
+    public static BankCsvTable Read(Stream stream, CancellationToken ct = default)
     {
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
-        var text = reader.ReadToEnd();
-        var delimiter = DetectDelimiter(text);
-        var rows = Parse(text, delimiter)
-            .Where(r => r.Any(c => !string.IsNullOrWhiteSpace(c)))
-            .ToList();
-
-        if (rows.Count == 0) return new BankCsvTable([], []);
-
-        var headers = rows[0].Select(h => h.Trim().Trim('\uFEFF')).ToArray();
-        return new BankCsvTable(headers, rows.Skip(1).ToList());
+        var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: true);
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            var sample = new StringBuilder();
+            var lines = 0;
+            int c;
+            while (lines < 8 && sample.Length < 65536 && (c = reader.Read()) != -1)
+            {
+                sample.Append((char)c);
+                if (c == '\n') lines++;
+            }
+            var delimiter = DetectDelimiter(sample.ToString());
+            var combined = new PrefixReader(sample.ToString(), reader);
+            var rows = Parse(combined, delimiter, ct)
+                .Where(r => r.Any(value => !string.IsNullOrWhiteSpace(value))).GetEnumerator();
+            var headers = rows.MoveNext() ? rows.Current.Select(h => h.Trim().Trim('\uFEFF')).ToArray() : [];
+            return new BankCsvTable(headers, rows, reader);
+        }
+        catch { reader.Dispose(); throw; }
     }
 
     private static char DetectDelimiter(string text)
@@ -64,22 +78,25 @@ internal static class BankCsvReader
         return count;
     }
 
-    private static List<string[]> Parse(string text, char delimiter)
+    private static IEnumerable<string[]> Parse(TextReader reader, char delimiter, CancellationToken ct)
     {
-        var rows = new List<string[]>();
         var row = new List<string>();
         var cell = new StringBuilder();
         var quoted = false;
 
-        for (var i = 0; i < text.Length; i++)
+        var scanned = 0;
+        int next;
+        while ((next = reader.Read()) != -1)
         {
-            var c = text[i];
+            if (++scanned % 4096 == 0) ct.ThrowIfCancellationRequested();
+            if (cell.Length > 1_000_000 || row.Count > 1024) throw new InvalidDataException("CSV field or row is too large.");
+            var c = (char)next;
             if (c == '"')
             {
-                if (quoted && i + 1 < text.Length && text[i + 1] == '"')
+                if (quoted && reader.Peek() == '"')
                 {
                     cell.Append('"');
-                    i++;
+                    reader.Read();
                 }
                 else
                 {
@@ -93,10 +110,10 @@ internal static class BankCsvReader
             }
             else if (!quoted && (c == '\n' || c == '\r'))
             {
-                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+                if (c == '\r' && reader.Peek() == '\n') reader.Read();
                 row.Add(cell.ToString().Trim());
                 cell.Clear();
-                rows.Add(row.ToArray());
+                yield return row.ToArray();
                 row = [];
             }
             else
@@ -105,12 +122,18 @@ internal static class BankCsvReader
             }
         }
 
+        if (quoted) throw new InvalidDataException("CSV contains an unterminated quoted field.");
         if (cell.Length > 0 || row.Count > 0)
         {
             row.Add(cell.ToString().Trim());
-            rows.Add(row.ToArray());
+            yield return row.ToArray();
         }
 
-        return rows;
+    }
+    private sealed class PrefixReader(string prefix, TextReader tail) : TextReader
+    {
+        private int _position;
+        public override int Read() => _position < prefix.Length ? prefix[_position++] : tail.Read();
+        public override int Peek() => _position < prefix.Length ? prefix[_position] : tail.Peek();
     }
 }

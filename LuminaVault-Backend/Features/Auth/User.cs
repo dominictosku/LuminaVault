@@ -14,6 +14,9 @@ public class User
     /// as active once TwoFactorEnabled flips true (after the user proves possession with a
     /// valid code). RecoveryCodes holds newline-joined SHA-256 hashes of the unused codes.
     public bool TwoFactorEnabled { get; set; }
-    [MaxLength(64)] public string? TwoFactorSecret { get; set; }
+    public string? TwoFactorSecret { get; set; }
+    public long? LastTotpTimeStep { get; set; }
+    public string? MfaChallengeHash { get; set; }
+    public DateTime? MfaChallengeExpiresAt { get; set; }
     public string? TwoFactorRecoveryCodes { get; set; }
 }

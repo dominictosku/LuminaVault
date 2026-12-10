@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 using LuminaVault.Auth;
@@ -12,7 +14,7 @@ public class TwoFactorTests
     private const string Password = "password123";
 
     private record SetupResponse(string Secret, string OtpauthUri);
-    private record EnableResponse(string[] RecoveryCodes);
+    private record EnableResponse(string[] RecoveryCodes, TokenResponse Auth);
     private record StatusResponse(bool Enabled, int RecoveryCodesRemaining);
     private record TokenResponse(string Token, string Username);
 
@@ -34,7 +36,15 @@ public class TwoFactorTests
         enableResp.EnsureSuccessStatusCode();
         var enable = await enableResp.Content.ReadFromJsonAsync<EnableResponse>();
 
-        return (api.Raw, setup.Secret, enable!.RecoveryCodes);
+        api.Raw.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enable!.Auth.Token);
+        return (api.Raw, setup.Secret, enable.RecoveryCodes);
+    }
+
+    private static async Task<string> GetChallenge(LuminaVaultFactory factory)
+    {
+        var response = await factory.CreateClient().PostAsJsonAsync("/api/auth/login", new { username = User, password = Password });
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return json.GetProperty("challengeToken").GetString()!;
     }
 
     [Fact]
@@ -98,8 +108,10 @@ public class TwoFactorTests
         using var factory = new LuminaVaultFactory();
         var (_, secret, _) = await EnableTwoFactor(factory);
 
+        var challenge = await GetChallenge(factory);
+        var nextCode = new TotpService().ComputeCode(TotpService.Base32Decode(secret), DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + 1);
         var resp = await factory.CreateClient().PostAsJsonAsync("/api/auth/login",
-            new { username = User, password = Password, totpCode = CurrentCode(secret) });
+            new { challengeToken = challenge, totpCode = nextCode });
 
         resp.EnsureSuccessStatusCode();
         var token = await resp.Content.ReadFromJsonAsync<TokenResponse>();
@@ -126,14 +138,14 @@ public class TwoFactorTests
         var code = recovery[0];
 
         var first = await factory.CreateClient().PostAsJsonAsync("/api/auth/login",
-            new { username = User, password = Password, recoveryCode = code });
+            new { challengeToken = await GetChallenge(factory), recoveryCode = code });
         first.EnsureSuccessStatusCode();
 
         var status = await http.GetFromJsonAsync<StatusResponse>("/api/auth/2fa/status");
         Assert.Equal(9, status!.RecoveryCodesRemaining);
 
         var reuse = await factory.CreateClient().PostAsJsonAsync("/api/auth/login",
-            new { username = User, password = Password, recoveryCode = code });
+            new { challengeToken = await GetChallenge(factory), recoveryCode = code });
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
     }
 

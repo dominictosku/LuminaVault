@@ -14,8 +14,10 @@ public enum BillingIntervalUnit
     Day, Week, Month, Year
 }
 
-public class Subscription
+public class Subscription : LuminaVault.Data.IVersionedEntity
 {
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
     public int Id { get; set; }
     [Required, MaxLength(140)] public string Name { get; set; } = "";
     [Required, MaxLength(80)] public string Category { get; set; } = "Subscriptions";

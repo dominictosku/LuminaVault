@@ -27,9 +27,9 @@ public static class PhotoEndpoints
         g.MapGet("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
             var p = await db.ItemPhotos.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (p is null) return Results.NotFound();
+            if (p is null) return Problem.NotFound();
             var path = uploads.GetExistingFilePath(p.FileName);
-            if (path is null) return Results.NotFound();
+            if (path is null) return Problem.NotFound();
             return Results.File(path, p.ContentType, enableRangeProcessing: true);
         });
 
@@ -38,7 +38,7 @@ public static class PhotoEndpoints
         auth.MapPost("/{itemId:int}/photos", async (int itemId, IFormFile file,
             AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Results.NotFound();
+            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Problem.NotFound();
 
             var saved = await uploads.SaveAsync(file, PhotoUploadOptions, ct);
             if (saved.Error is not null) return Problem.BadRequest(saved.Error);
@@ -61,7 +61,7 @@ public static class PhotoEndpoints
         g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
             var p = await db.ItemPhotos.FindAsync([id], ct);
-            if (p is null) return Results.NotFound();
+            if (p is null) return Problem.NotFound();
             var fileName = p.FileName;
             db.ItemPhotos.Remove(p);
             await db.SaveChangesAsync(ct);

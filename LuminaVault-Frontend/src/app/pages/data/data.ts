@@ -1,3 +1,5 @@
+import { BackupVerification } from '../../core/models/api.generated';
+import { extractHttpError } from '../../core/format';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DataTransferApi } from '../../core/data-access/data-transfer-api';
@@ -24,6 +26,15 @@ export class DataComponent {
   private api = inject(DataTransferApi);
   private refStore = inject(FinanceReferenceStore);
   private toast = inject(ToastService);
+  backupPassphrase = '';
+  restorePassphrase = '';
+  restorePassword = '';
+  restoreConfirmation = '';
+  restoreFile: File | null = null;
+  verifying = signal(false);
+  restoring = signal(false);
+  verifiedBackup = signal<BackupVerification | null>(null);
+  restoreMessage = signal('');
   exporting = signal(false);
   backingUp = signal(false);
   importing = signal(false);
@@ -44,34 +55,167 @@ export class DataComponent {
   csvDefaultCategory = 'Imported';
   csvStatus: FinanceTransactionStatus = 'Cleared';
 
-  targets = ['Accounts', 'Transactions', 'Holdings', 'Monthly summaries', 'Subscriptions', 'Assets', 'Finance categories', 'Asset categories'];
+  targets = [
+    'Accounts',
+    'Transactions',
+    'Holdings',
+    'Monthly summaries',
+    'Subscriptions',
+    'Assets',
+    'Finance categories',
+    'Asset categories',
+  ];
   targetFields: Record<string, string[]> = {
-    Accounts: ['Name', 'Institution', 'Type', 'Currency', 'Starting balance', 'Balance', 'Color', 'Notes', 'Archived'],
-    Transactions: ['Date', 'Kind', 'Account', 'Transfer account', 'Payee', 'Category', 'Amount', 'Status', 'Description', 'Notes', 'Tags', 'Symbol', 'Quantity', 'Price per unit'],
-    Holdings: ['Account', 'Symbol', 'Name', 'Quantity', 'Average cost', 'Last price', 'Last price at', 'Provider ID', 'Notes'],
-    'Monthly summaries': ['Month', 'Account', 'Income', 'Expenses', 'Opening balance', 'Closing balance', 'Notes'],
-    Subscriptions: ['Name', 'Category', 'Provider', 'Account', 'Amount', 'Currency', 'Interval days', 'Started on', 'Next due', 'Auto renew', 'Status', 'Notes'],
-    Assets: ['Name', 'Category', 'Description', 'Brand', 'Model', 'Serial number', 'Value', 'Purchase date', 'Warranty until', 'Quantity', 'Notes', 'Tags'],
+    Accounts: [
+      'Name',
+      'Institution',
+      'Type',
+      'Currency',
+      'Starting balance',
+      'Balance',
+      'Color',
+      'Notes',
+      'Archived',
+    ],
+    Transactions: [
+      'Date',
+      'Kind',
+      'Account',
+      'Transfer account',
+      'Payee',
+      'Category',
+      'Amount',
+      'Status',
+      'Description',
+      'Notes',
+      'Tags',
+      'Symbol',
+      'Quantity',
+      'Price per unit',
+    ],
+    Holdings: [
+      'Account',
+      'Symbol',
+      'Name',
+      'Quantity',
+      'Average cost',
+      'Last price',
+      'Last price at',
+      'Provider ID',
+      'Notes',
+    ],
+    'Monthly summaries': [
+      'Month',
+      'Account',
+      'Income',
+      'Expenses',
+      'Opening balance',
+      'Closing balance',
+      'Notes',
+    ],
+    Subscriptions: [
+      'Name',
+      'Category',
+      'Provider',
+      'Account',
+      'Amount',
+      'Currency',
+      'Interval days',
+      'Started on',
+      'Next due',
+      'Auto renew',
+      'Status',
+      'Notes',
+    ],
+    Assets: [
+      'Name',
+      'Category',
+      'Description',
+      'Brand',
+      'Model',
+      'Serial number',
+      'Value',
+      'Purchase date',
+      'Warranty until',
+      'Quantity',
+      'Notes',
+      'Tags',
+    ],
     'Finance categories': ['Name', 'Color', 'Sort order'],
     'Asset categories': ['Name', 'Color', 'Sort order'],
   };
-  csvFields = ['Date', 'Payee', 'Amount', 'Debit', 'Credit', 'Category', 'Description', 'Notes', 'Tags', 'Status'];
+  csvFields = [
+    'Date',
+    'Payee',
+    'Amount',
+    'Debit',
+    'Credit',
+    'Category',
+    'Description',
+    'Notes',
+    'Tags',
+    'Status',
+  ];
   csvStatuses: FinanceTransactionStatus[] = ['Pending', 'Cleared', 'Reconciled'];
 
   constructor() {
     this.refStore.loadAccounts().subscribe({
-      next: accounts => {
+      next: (accounts) => {
         this.accounts.set(accounts);
         this.csvAccountId = accounts[0]?.id ?? null;
       },
     });
   }
 
+  chooseRestore(input: HTMLInputElement) {
+    this.restoreFile = input.files?.[0] ?? null;
+    this.verifiedBackup.set(null);
+    this.restoreMessage.set('');
+  }
+  verifyBackup() {
+    if (!this.restoreFile || this.verifying()) return;
+    this.verifying.set(true);
+    this.error.set(null);
+    this.verifiedBackup.set(null);
+    this.api.verifyBackup(this.restoreFile, this.restorePassphrase).subscribe({
+      next: (result) => {
+        this.verifying.set(false);
+        this.verifiedBackup.set(result);
+        this.restorePassphrase = '';
+      },
+      error: (error) => {
+        this.verifying.set(false);
+        this.error.set(extractHttpError(error, 'Backup verification failed.'));
+      },
+    });
+  }
+  restoreBackup() {
+    const backup = this.verifiedBackup();
+    if (!backup || this.restoring()) return;
+    this.restoring.set(true);
+    this.error.set(null);
+    this.api
+      .restoreBackup(backup.restoreId, this.restorePassword, this.restoreConfirmation)
+      .subscribe({
+        next: (result) => {
+          this.restoring.set(false);
+          this.restorePassword = '';
+          this.verifiedBackup.set(null);
+          this.restoreMessage.set(result.message);
+        },
+        error: (error) => {
+          this.restoring.set(false);
+          this.restorePassword = '';
+          this.error.set(extractHttpError(error, 'Could not stage restore.'));
+        },
+      });
+  }
+
   export() {
     this.exporting.set(true);
     this.error.set(null);
     this.api.exportOds().subscribe({
-      next: response => {
+      next: (response) => {
         this.exporting.set(false);
         const fileName = downloadHttpBlobResponse(
           response,
@@ -79,7 +223,7 @@ export class DataComponent {
         );
         if (fileName) this.toast.success(`Exported ${fileName}.`);
       },
-      error: async e => {
+      error: async (e) => {
         this.exporting.set(false);
         this.error.set(await extractBlobHttpError(e, 'Export failed.'));
       },
@@ -89,8 +233,8 @@ export class DataComponent {
   downloadBackup() {
     this.backingUp.set(true);
     this.error.set(null);
-    this.api.downloadBackup().subscribe({
-      next: response => {
+    this.api.downloadBackup(this.backupPassphrase).subscribe({
+      next: (response) => {
         this.backingUp.set(false);
         const fileName = downloadHttpBlobResponse(
           response,
@@ -98,7 +242,7 @@ export class DataComponent {
         );
         if (fileName) this.toast.success(`Downloaded ${fileName}.`);
       },
-      error: async e => {
+      error: async (e) => {
         this.backingUp.set(false);
         this.error.set(await extractBlobHttpError(e, 'Backup download failed.'));
       },
@@ -113,12 +257,12 @@ export class DataComponent {
     this.result.set(null);
     this.csvResult.set(null);
     this.api.importOds(file).subscribe({
-      next: result => {
+      next: (result) => {
         this.importing.set(false);
         this.result.set(result);
         input.value = '';
       },
-      error: e => {
+      error: (e) => {
         this.importing.set(false);
         input.value = '';
         this.error.set(e?.error?.error ?? 'Import failed.');
@@ -136,14 +280,14 @@ export class DataComponent {
     this.csvResult.set(null);
     this.preview.set(null);
     this.api.previewOds(file).subscribe({
-      next: result => {
+      next: (result) => {
         this.previewing.set(false);
         this.preview.set(result);
         const first = result.sheets[0];
         if (first) this.selectSheet(first);
         input.value = '';
       },
-      error: e => {
+      error: (e) => {
         this.previewing.set(false);
         input.value = '';
         this.error.set(e?.error?.error ?? 'Preview failed.');
@@ -158,7 +302,7 @@ export class DataComponent {
   }
 
   selectedSheet() {
-    return this.preview()?.sheets.find(s => s.name === this.selectedSheetName) ?? null;
+    return this.preview()?.sheets.find((s) => s.name === this.selectedSheetName) ?? null;
   }
 
   fields() {
@@ -170,7 +314,7 @@ export class DataComponent {
     if (!sheet) return;
     this.columns = {};
     for (const field of this.fields()) {
-      const match = sheet.headers.find(h => this.normalize(h) === this.normalize(field));
+      const match = sheet.headers.find((h) => this.normalize(h) === this.normalize(field));
       this.columns[field] = match ?? '';
     }
   }
@@ -181,20 +325,22 @@ export class DataComponent {
     this.importing.set(true);
     this.error.set(null);
     this.csvResult.set(null);
-    this.api.importMappedOds(file, {
-      sheetName: this.selectedSheetName,
-      target: this.target,
-      columns: this.columns,
-    }).subscribe({
-      next: result => {
-        this.importing.set(false);
-        this.result.set(result);
-      },
-      error: e => {
-        this.importing.set(false);
-        this.error.set(e?.error?.error ?? 'Mapped import failed.');
-      },
-    });
+    this.api
+      .importMappedOds(file, {
+        sheetName: this.selectedSheetName,
+        target: this.target,
+        columns: this.columns,
+      })
+      .subscribe({
+        next: (result) => {
+          this.importing.set(false);
+          this.result.set(result);
+        },
+        error: (e) => {
+          this.importing.set(false);
+          this.error.set(e?.error?.error ?? 'Mapped import failed.');
+        },
+      });
   }
 
   previewBankCsv(input: HTMLInputElement) {
@@ -207,13 +353,13 @@ export class DataComponent {
     this.csvResult.set(null);
     this.csvPreview.set(null);
     this.api.previewBankCsv(file).subscribe({
-      next: result => {
+      next: (result) => {
         this.previewing.set(false);
         this.csvPreview.set(result);
         this.csvColumns = { ...result.suggestedColumns };
         input.value = '';
       },
-      error: e => {
+      error: (e) => {
         this.previewing.set(false);
         input.value = '';
         this.error.set(e?.error?.error ?? 'CSV preview failed.');
@@ -229,21 +375,23 @@ export class DataComponent {
     }
     this.importing.set(true);
     this.error.set(null);
-    this.api.importBankCsv(file, {
-      accountId: this.csvAccountId,
-      columns: this.csvColumns,
-      defaultCategory: this.csvDefaultCategory || null,
-      status: this.csvStatus,
-    }).subscribe({
-      next: result => {
-        this.importing.set(false);
-        this.csvResult.set(result);
-      },
-      error: e => {
-        this.importing.set(false);
-        this.error.set(e?.error?.error ?? 'CSV import failed.');
-      },
-    });
+    this.api
+      .importBankCsv(file, {
+        accountId: this.csvAccountId,
+        columns: this.csvColumns,
+        defaultCategory: this.csvDefaultCategory || null,
+        status: this.csvStatus,
+      })
+      .subscribe({
+        next: (result) => {
+          this.importing.set(false);
+          this.csvResult.set(result);
+        },
+        error: (e) => {
+          this.importing.set(false);
+          this.error.set(e?.error?.error ?? 'CSV import failed.');
+        },
+      });
   }
 
   private normalize(value: string) {

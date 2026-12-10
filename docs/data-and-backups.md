@@ -43,7 +43,7 @@ Because LuminaVault is self-hosted, all storage resides locally under `data/`:
 - `data/luminavault.db` (SQLite database)
 - `data/uploads/` (Photos, 3D glTF models, document attachments)
 - `data/logs/` (Application logs)
-- `data/backups/` (Generated ZIP snapshots)
+- `data/backups/` (Generated ZIP or encrypted .lvbackup snapshots)
 
 ### Manual Snapshot Download
 Trigger an authenticated snapshot via API:
@@ -52,7 +52,7 @@ curl -sH "Authorization: Bearer $LUMINA_TOKEN" \
   http://localhost:5256/api/data/backup \
   -o "luminavault-backup-$(date +%Y%m%d).zip"
 ```
-The downloaded ZIP contains a consistent copy of the database and all files from `uploads/`.
+The downloaded ZIP contains a consistent copy of the database, files from `uploads/`, and a SHA-256 checksum manifest. Data Protection keys are excluded from plaintext ZIPs. To move a vault with 2FA to another server, use an encrypted backup that includes its keys.
 
 ### Scheduled Automatic Backups
 Configure periodic snapshots directly in backend configuration:
@@ -69,8 +69,17 @@ Configure periodic snapshots directly in backend configuration:
 }
 ```
 
-### Restoration Procedure
-1. Stop the backend process / container.
-2. Clear the target `luminavault.db` and `uploads/` directory.
-3. Unzip the backup file into the data directory (`LUMINA_DATA_DIR` in Docker).
-4. Start the backend. Database migrations will automatically run and verify schema consistency.
+### Encrypted backups and verified restore
+
+In **Data**, enter a passphrase of at least 12 characters before exporting a backup. Encrypted `.lvbackup` archives use AES-256-GCM authenticated chunks and PBKDF2-SHA256 (600,000 iterations); they include the Data Protection keys needed to decrypt 2FA secrets on another host. Keep the passphrase separately: there is no recovery mechanism for a forgotten backup passphrase.
+
+For scheduled encryption, set `Backup:Passphrase` through a secret environment variable (`Backup__Passphrase`, or `LUMINA_BACKUP_PASSPHRASE` with Docker Compose). Backup writes use a private staging directory and an atomic final rename. Retention uses modification times and ignores unfinished files.
+
+1. In **Data → Verify and restore backup**, select a backup and supply its passphrase if encrypted.
+2. Verify it. The server checks file paths, sizes, checksums, SQLite integrity and foreign keys, then stages it separately from the running vault.
+3. Enter your **current vault password** and type **RESTORE** to stage the verified backup for activation.
+4. Restart the backend. It replaces the database and uploads before opening connections, preserves the previous data in `restore-completed-*/previous`, and invalidates restored sessions. Sign in using the credentials from the restored backup.
+
+The guided restore accepts archives with a checksum manifest. Older ZIPs require an offline restore: stop the server, preserve the current data directory, and extract the database and uploads into a separate directory before switching `LUMINA_DATA_DIR`. Retain the original `keys/` directory for plaintext backups containing protected 2FA secrets. Never overwrite a running SQLite database.
+
+Verified previews expire after 24 hours. Completed restore directories contain the previous private vault data; remove them manually when you no longer need rollback. The server does not automatically restart itself.

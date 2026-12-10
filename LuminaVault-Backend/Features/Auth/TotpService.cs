@@ -31,21 +31,25 @@ public sealed class TotpService
 
     /// Accepts a code from the current 30s step plus `window` steps either side, tolerating
     /// clock drift and the user typing as a step rolls over.
-    public bool VerifyCode(string secret, string? code, int window = 1)
-    {
-        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(code)) return false;
-        code = code.Trim();
-        if (code.Length != Digits || !code.All(char.IsDigit)) return false;
+    public bool VerifyCode(string secret, string? code, int window = 1) =>
+        MatchTimeStep(secret, code, null, window).HasValue;
 
+    public long? MatchTimeStep(string secret, string? code, long? lastStep, int window = 1)
+    {
+        if (string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(code)) return null;
+        code = code.Trim();
+        if (code.Length != Digits || !code.All(c => c is >= '0' and <= '9')) return null;
         byte[] key;
         try { key = Base32Decode(secret); }
-        catch (FormatException) { return false; }
-
+        catch (FormatException) { return null; }
         var step = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / PeriodSeconds;
-        var match = false;
-        // Check every candidate (no early return) so timing doesn't reveal which step matched.
+        long? match = null;
         for (var offset = -window; offset <= window; offset++)
-            match |= CodesEqual(ComputeCode(key, step + offset), code);
+        {
+            var candidate = step + offset;
+            if (CodesEqual(ComputeCode(key, candidate), code) && (!lastStep.HasValue || candidate > lastStep))
+                match = candidate;
+        }
         return match;
     }
 
@@ -55,7 +59,10 @@ public sealed class TotpService
         BinaryPrimitives.WriteInt64BigEndian(message, counter);
 
         Span<byte> hash = stackalloc byte[20]; // SHA-1 digest length
+        // RFC 6238 interoperability requires HMAC-SHA1 (not a password hash).
+#pragma warning disable CA5350
         HMACSHA1.HashData(key, message, hash);
+#pragma warning restore CA5350
 
         var offset = hash[^1] & 0x0f;
         var binary =
@@ -63,7 +70,7 @@ public sealed class TotpService
             (hash[offset + 1] << 16) |
             (hash[offset + 2] << 8) |
             hash[offset + 3];
-        return (binary % DigitsModulo).ToString().PadLeft(Digits, '0');
+        return (binary % DigitsModulo).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(Digits, '0');
     }
 
     private static bool CodesEqual(string a, string b) =>

@@ -36,7 +36,11 @@ export class HoldingsApi {
 
   refreshHoldingPrices(accountId?: number) {
     const params = accountId ? new HttpParams().set('accountId', accountId) : undefined;
-    return this.http.post<HoldingRefreshResult>('/api/finance/holdings/refresh-prices', {}, { params });
+    return this.http.post<HoldingRefreshResult>(
+      '/api/finance/holdings/refresh-prices',
+      {},
+      { params },
+    );
   }
 
   listPriceProviders() {

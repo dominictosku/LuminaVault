@@ -21,16 +21,24 @@ export class ToastService {
 
   show(kind: ToastKind, message: string, ttlMs = 5000) {
     const id = this.nextId++;
-    this.toasts.update(t => [...t, { id, kind, message }]);
+    this.toasts.update((t) => [...t, { id, kind, message }]);
     if (ttlMs > 0) setTimeout(() => this.dismiss(id), ttlMs);
   }
 
-  success(message: string) { this.show('success', message, 3000); }
-  error(message: string) { this.show('error', message); }
-  warning(message: string) { this.show('warning', message); }
-  info(message: string) { this.show('info', message); }
+  success(message: string) {
+    this.show('success', message, 3000);
+  }
+  error(message: string) {
+    this.show('error', message);
+  }
+  warning(message: string) {
+    this.show('warning', message);
+  }
+  info(message: string) {
+    this.show('info', message);
+  }
 
   dismiss(id: number) {
-    this.toasts.update(t => t.filter(x => x.id !== id));
+    this.toasts.update((t) => t.filter((x) => x.id !== id));
   }
 }

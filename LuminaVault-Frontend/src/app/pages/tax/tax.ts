@@ -50,19 +50,25 @@ export class TaxComponent {
     this.loading.set(true);
     this.error.set(null);
     this.api.taxExport(this.year()).subscribe({
-      next: b => { this.bundle.set(b); this.loading.set(false); },
-      error: e => { this.loading.set(false); this.error.set(extractHttpError(e, 'Failed to load tax bundle.')); },
+      next: (b) => {
+        this.bundle.set(b);
+        this.loading.set(false);
+      },
+      error: (e) => {
+        this.loading.set(false);
+        this.error.set(extractHttpError(e, 'Failed to load tax bundle.'));
+      },
     });
   }
 
   downloadOds() {
     this.downloading.set(true);
     this.api.taxExportOds(this.year()).subscribe({
-      next: blob => {
+      next: (blob) => {
         this.downloading.set(false);
         downloadBlob(blob, `LuminaVault-tax-${this.year()}.ods`);
       },
-      error: async e => {
+      error: async (e) => {
         this.downloading.set(false);
         this.error.set(await extractBlobHttpError(e, 'Download failed.'));
       },

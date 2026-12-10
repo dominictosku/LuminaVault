@@ -19,21 +19,23 @@ export interface BuiltFurniture {
 }
 
 const palette: Record<FurnitureKind, { primary: number; accent: number; soft: number }> = {
-  Cabinet:  { primary: 0x4f46e5, accent: 0x6366f1, soft: 0xe0e7ff },
-  Drawer:   { primary: 0x7c3aed, accent: 0x8b5cf6, soft: 0xede9fe },
-  Shelf:    { primary: 0x2563eb, accent: 0x3b82f6, soft: 0xdbeafe },
+  Cabinet: { primary: 0x4f46e5, accent: 0x6366f1, soft: 0xe0e7ff },
+  Drawer: { primary: 0x7c3aed, accent: 0x8b5cf6, soft: 0xede9fe },
+  Shelf: { primary: 0x2563eb, accent: 0x3b82f6, soft: 0xdbeafe },
   Wardrobe: { primary: 0xa855f7, accent: 0xc084fc, soft: 0xf3e8ff },
-  Desk:     { primary: 0x0891b2, accent: 0x06b6d4, soft: 0xcffafe },
-  Table:    { primary: 0x059669, accent: 0x10b981, soft: 0xd1fae5 },
-  Sofa:     { primary: 0xdb2777, accent: 0xec4899, soft: 0xfecdd3 },
-  Bed:      { primary: 0xea580c, accent: 0xf97316, soft: 0xffedd5 },
-  Box:      { primary: 0xca8a04, accent: 0xeab308, soft: 0xfef3c7 },
-  Other:    { primary: 0x64748b, accent: 0x94a3b8, soft: 0xe2e8f0 },
+  Desk: { primary: 0x0891b2, accent: 0x06b6d4, soft: 0xcffafe },
+  Table: { primary: 0x059669, accent: 0x10b981, soft: 0xd1fae5 },
+  Sofa: { primary: 0xdb2777, accent: 0xec4899, soft: 0xfecdd3 },
+  Bed: { primary: 0xea580c, accent: 0xf97316, soft: 0xffedd5 },
+  Box: { primary: 0xca8a04, accent: 0xeab308, soft: 0xfef3c7 },
+  Other: { primary: 0x64748b, accent: 0x94a3b8, soft: 0xe2e8f0 },
 };
 
 function mat(color: number, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   return new THREE.MeshStandardMaterial({
-    color, roughness: 0.55, metalness: 0.15,
+    color,
+    roughness: 0.55,
+    metalness: 0.15,
     emissive: new THREE.Color(color).multiplyScalar(0.04),
     ...opts,
   });
@@ -41,21 +43,28 @@ function mat(color: number, opts: Partial<THREE.MeshStandardMaterialParameters> 
 
 function box(w: number, h: number, d: number, m: THREE.Material) {
   const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  me.castShadow = true; me.receiveShadow = true;
+  me.castShadow = true;
+  me.receiveShadow = true;
   return me;
 }
 
 function cyl(rTop: number, rBot: number, h: number, m: THREE.Material) {
   const me = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 16), m);
-  me.castShadow = true; me.receiveShadow = true;
+  me.castShadow = true;
+  me.receiveShadow = true;
   return me;
 }
 
 function tagFurnitureId(group: THREE.Object3D, id: number) {
-  group.traverse(o => { o.userData['furnitureId'] = id; o.userData['kind'] ??= 'furniture'; });
+  group.traverse((o) => {
+    o.userData['furnitureId'] = id;
+    o.userData['kind'] ??= 'furniture';
+  });
 }
 
-export function applyFurnitureId(group: THREE.Object3D, id: number) { tagFurnitureId(group, id); }
+export function applyFurnitureId(group: THREE.Object3D, id: number) {
+  tagFurnitureId(group, id);
+}
 
 // ───── Builders ─────
 
@@ -173,8 +182,11 @@ function shelf(w: number, h: number, d: number): BuiltFurniture {
 
   // Slide-out tray reveal: a faint glow plate that slides forward
   const trayMat = new THREE.MeshStandardMaterial({
-    color: c.soft, transparent: true, opacity: 0.0,
-    emissive: new THREE.Color(c.soft).multiplyScalar(0.5), emissiveIntensity: 0.3,
+    color: c.soft,
+    transparent: true,
+    opacity: 0.0,
+    emissive: new THREE.Color(c.soft).multiplyScalar(0.5),
+    emissiveIntensity: 0.3,
   });
   const tray = box(w - post * 2 - 0.04, 0.012, d - 0.05, trayMat);
   tray.position.set(0, h / 2, 0);
@@ -182,11 +194,13 @@ function shelf(w: number, h: number, d: number): BuiltFurniture {
 
   return {
     group: g,
-    openables: [{
-      obj: tray,
-      closed: { position: tray.position.clone(), rotation: tray.rotation.clone() },
-      open: { position: tray.position.clone().add(new THREE.Vector3(0, 0, d * 0.4)) },
-    }],
+    openables: [
+      {
+        obj: tray,
+        closed: { position: tray.position.clone(), rotation: tray.rotation.clone() },
+        open: { position: tray.position.clone().add(new THREE.Vector3(0, 0, d * 0.4)) },
+      },
+    ],
   };
 }
 
@@ -209,14 +223,17 @@ function desk(w: number, h: number, d: number): BuiltFurniture {
 
   // Legs (4)
   const legW = 0.06;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = box(legW, h - topThick, legW, accentMat);
-    leg.position.set(sx * (w / 2 - legW), (h - topThick) / 2, sz * (d / 2 - legW));
-    g.add(leg);
-  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const leg = box(legW, h - topThick, legW, accentMat);
+      leg.position.set(sx * (w / 2 - legW), (h - topThick) / 2, sz * (d / 2 - legW));
+      g.add(leg);
+    }
 
   // Drawer under top, right side
-  const drW = w * 0.35, drH = 0.18, drD = d * 0.7;
+  const drW = w * 0.35,
+    drH = 0.18,
+    drD = d * 0.7;
   const drawerMat = mat(c.accent, { roughness: 0.3 });
   const drawer = new THREE.Group();
   drawer.position.set(w / 2 - drW / 2 - 0.05, h - topThick - drH / 2 - 0.02, d / 2 + 0.02);
@@ -233,11 +250,13 @@ function desk(w: number, h: number, d: number): BuiltFurniture {
 
   return {
     group: g,
-    openables: [{
-      obj: drawer,
-      closed: { position: drawer.position.clone(), rotation: drawer.rotation.clone() },
-      open: { position: drawer.position.clone().add(new THREE.Vector3(0, 0, d * 0.5)) },
-    }],
+    openables: [
+      {
+        obj: drawer,
+        closed: { position: drawer.position.clone(), rotation: drawer.rotation.clone() },
+        open: { position: drawer.position.clone().add(new THREE.Vector3(0, 0, d * 0.5)) },
+      },
+    ],
   };
 }
 
@@ -254,20 +273,23 @@ function table(w: number, h: number, d: number): BuiltFurniture {
 
   // Legs
   const legW = 0.07;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = box(legW, h - topThick, legW, accentMat);
-    leg.position.set(sx * (w / 2 - legW), (h - topThick) / 2, sz * (d / 2 - legW));
-    g.add(leg);
-  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const leg = box(legW, h - topThick, legW, accentMat);
+      leg.position.set(sx * (w / 2 - legW), (h - topThick) / 2, sz * (d / 2 - legW));
+      g.add(leg);
+    }
 
   // Tabletop lifts up to "reveal"
   return {
     group: g,
-    openables: [{
-      obj: top,
-      closed: { position: top.position.clone(), rotation: top.rotation.clone() },
-      open: { position: top.position.clone().add(new THREE.Vector3(0, 0.4, 0)) },
-    }],
+    openables: [
+      {
+        obj: top,
+        closed: { position: top.position.clone(), rotation: top.rotation.clone() },
+        open: { position: top.position.clone().add(new THREE.Vector3(0, 0.4, 0)) },
+      },
+    ],
   };
 }
 
@@ -321,11 +343,12 @@ function sofa(w: number, h: number, d: number): BuiltFurniture {
 
   // Legs
   const legR = 0.025;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = cyl(legR, legR, 0.08, mat(0x111827, { metalness: 0.7 }));
-    leg.position.set(sx * (w / 2 - 0.08), 0.04, sz * (d / 2 - 0.08));
-    g.add(leg);
-  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const leg = cyl(legR, legR, 0.08, mat(0x111827, { metalness: 0.7 }));
+      leg.position.set(sx * (w / 2 - 0.08), 0.04, sz * (d / 2 - 0.08));
+      g.add(leg);
+    }
 
   return { group: g, openables };
 }
@@ -367,20 +390,25 @@ function bed(w: number, h: number, d: number): BuiltFurniture {
   }
 
   // Legs
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = box(0.05, frameH * 0.6, 0.05, mat(0x1f2937, { roughness: 0.4 }));
-    leg.position.set(sx * (w / 2 - 0.05), frameH * 0.3, sz * (d / 2 - 0.05));
-    g.add(leg);
-  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const leg = box(0.05, frameH * 0.6, 0.05, mat(0x1f2937, { roughness: 0.4 }));
+      leg.position.set(sx * (w / 2 - 0.05), frameH * 0.3, sz * (d / 2 - 0.05));
+      g.add(leg);
+    }
 
   return {
     group: g,
-    openables: [{
-      obj: mattress,
-      closed: { position: mattress.position.clone(), rotation: mattress.rotation.clone() },
-      open: { position: mattress.position.clone().add(new THREE.Vector3(0, 0.35, 0)),
-              rotation: new THREE.Euler(-0.15, 0, 0) },
-    }],
+    openables: [
+      {
+        obj: mattress,
+        closed: { position: mattress.position.clone(), rotation: mattress.rotation.clone() },
+        open: {
+          position: mattress.position.clone().add(new THREE.Vector3(0, 0.35, 0)),
+          rotation: new THREE.Euler(-0.15, 0, 0),
+        },
+      },
+    ],
   };
 }
 
@@ -411,11 +439,13 @@ function boxFurniture(w: number, h: number, d: number): BuiltFurniture {
 
   return {
     group: g,
-    openables: [{
-      obj: lid,
-      closed: { position: lid.position.clone(), rotation: lid.rotation.clone() },
-      open: { rotation: new THREE.Euler(-Math.PI * 0.55, 0, 0) },
-    }],
+    openables: [
+      {
+        obj: lid,
+        closed: { position: lid.position.clone(), rotation: lid.rotation.clone() },
+        open: { rotation: new THREE.Euler(-Math.PI * 0.55, 0, 0) },
+      },
+    ],
   };
 }
 
@@ -431,26 +461,43 @@ function generic(w: number, h: number, d: number): BuiltFurniture {
   g.add(top);
   return {
     group: g,
-    openables: [{
-      obj: top,
-      closed: { position: top.position.clone(), rotation: top.rotation.clone() },
-      open: { position: top.position.clone().add(new THREE.Vector3(0, 0.25, 0)) },
-    }],
+    openables: [
+      {
+        obj: top,
+        closed: { position: top.position.clone(), rotation: top.rotation.clone() },
+        open: { position: top.position.clone().add(new THREE.Vector3(0, 0.25, 0)) },
+      },
+    ],
   };
 }
 
-export function buildFurnitureMesh(kind: FurnitureKind, w: number, h: number, d: number): BuiltFurniture {
+export function buildFurnitureMesh(
+  kind: FurnitureKind,
+  w: number,
+  h: number,
+  d: number,
+): BuiltFurniture {
   switch (kind) {
-    case 'Cabinet':  return cabinet(w, h, d);
-    case 'Drawer':   return drawerChest(w, h, d);
-    case 'Shelf':    return shelf(w, h, d);
-    case 'Wardrobe': return wardrobe(w, h, d);
-    case 'Desk':     return desk(w, h, d);
-    case 'Table':    return table(w, h, d);
-    case 'Sofa':     return sofa(w, h, d);
-    case 'Bed':      return bed(w, h, d);
-    case 'Box':      return boxFurniture(w, h, d);
-    default:         return generic(w, h, d);
+    case 'Cabinet':
+      return cabinet(w, h, d);
+    case 'Drawer':
+      return drawerChest(w, h, d);
+    case 'Shelf':
+      return shelf(w, h, d);
+    case 'Wardrobe':
+      return wardrobe(w, h, d);
+    case 'Desk':
+      return desk(w, h, d);
+    case 'Table':
+      return table(w, h, d);
+    case 'Sofa':
+      return sofa(w, h, d);
+    case 'Bed':
+      return bed(w, h, d);
+    case 'Box':
+      return boxFurniture(w, h, d);
+    default:
+      return generic(w, h, d);
   }
 }
 
@@ -459,7 +506,8 @@ export function buildFurnitureMesh(kind: FurnitureKind, w: number, h: number, d:
 // Lazy-loaded GLTFLoader module (cached once per session). Each load instantiates
 // its own GLTFLoader so concurrent public `/models/{Kind}.glb` and authenticated
 // `/api/items/{id}/model` loads never race on shared request headers.
-let gltfModulePromise: Promise<typeof import('three/examples/jsm/loaders/GLTFLoader.js')> | null = null;
+let gltfModulePromise: Promise<typeof import('three/examples/jsm/loaders/GLTFLoader.js')> | null =
+  null;
 async function createGltfLoader(): Promise<GLTFLoaderType> {
   gltfModulePromise ??= import('three/examples/jsm/loaders/GLTFLoader.js');
   const mod = await gltfModulePromise;
@@ -472,16 +520,21 @@ export function loadModelForKind(kind: FurnitureKind): Promise<THREE.Object3D | 
   if (cache.has(kind)) return cache.get(kind)!;
   const url = `/models/${kind}.glb`;
   const p = fetch(url, { method: 'HEAD' })
-    .then(async r => {
+    .then(async (r) => {
       if (!r.ok) return null;
       const loader = await createGltfLoader();
       return new Promise<THREE.Object3D | null>((resolve) => {
-        loader.load(url, gltf => {
-          // Mark cached prototype subtrees so scene disposal doesn't destroy
-          // geometries/materials shared with clones across reloads or revisits.
-          gltf.scene.userData['sharedAssets'] = true;
-          resolve(gltf.scene);
-        }, undefined, () => resolve(null));
+        loader.load(
+          url,
+          (gltf) => {
+            // Mark cached prototype subtrees so scene disposal doesn't destroy
+            // geometries/materials shared with clones across reloads or revisits.
+            gltf.scene.userData['sharedAssets'] = true;
+            resolve(gltf.scene);
+          },
+          undefined,
+          () => resolve(null),
+        );
       });
     })
     .catch(() => null);
@@ -496,22 +549,29 @@ export async function loadModelFromUrl(
 ): Promise<THREE.Object3D | null> {
   const loader = await createGltfLoader();
   if (requestHeader) loader.setRequestHeader(requestHeader);
-  return new Promise(resolve => {
-    loader.load(url, gltf => resolve(gltf.scene), undefined, () => resolve(null));
+  return new Promise((resolve) => {
+    loader.load(
+      url,
+      (gltf) => resolve(gltf.scene),
+      undefined,
+      () => resolve(null),
+    );
   });
 }
 
 /** Scale a model so its largest dimension equals `maxDim`, then center it at the origin. */
 export function fitCentered(root: THREE.Object3D, maxDim: number) {
   const bbox = new THREE.Box3().setFromObject(root);
-  const size = new THREE.Vector3(); bbox.getSize(size);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
   const m = Math.max(size.x, size.y, size.z);
   if (m === 0) return;
   root.scale.setScalar(maxDim / m);
   const bbox2 = new THREE.Box3().setFromObject(root);
-  const center = new THREE.Vector3(); bbox2.getCenter(center);
+  const center = new THREE.Vector3();
+  bbox2.getCenter(center);
   root.position.sub(center);
-  root.traverse(o => {
+  root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
@@ -522,20 +582,24 @@ export function fitCentered(root: THREE.Object3D, maxDim: number) {
 /** Scale and center a loaded glTF root so it occupies a w×h×d box with feet on y=0, centered on (0,0). */
 export function fitInto(root: THREE.Object3D, w: number, h: number, d: number) {
   const bbox = new THREE.Box3().setFromObject(root);
-  const size = new THREE.Vector3(); bbox.getSize(size);
+  const size = new THREE.Vector3();
+  bbox.getSize(size);
   if (size.x === 0 || size.y === 0 || size.z === 0) return;
-  const sx = w / size.x, sy = h / size.y, sz = d / size.z;
+  const sx = w / size.x,
+    sy = h / size.y,
+    sz = d / size.z;
   const s = Math.min(sx, sy, sz);
   root.scale.setScalar(s);
 
   // Recompute and center on x/z, place feet on y=0
   const bbox2 = new THREE.Box3().setFromObject(root);
-  const center = new THREE.Vector3(); bbox2.getCenter(center);
+  const center = new THREE.Vector3();
+  bbox2.getCenter(center);
   root.position.x -= center.x;
   root.position.z -= center.z;
   root.position.y -= bbox2.min.y;
 
-  root.traverse(o => {
+  root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;

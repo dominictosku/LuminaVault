@@ -34,7 +34,7 @@ export class FinanceReferenceStore {
   private ratesState: CachedSlice<ExchangeRate[]> = { loaded: false, inFlight: null };
 
   constructor() {
-    this.bus.invalidated$.subscribe(domain => {
+    this.bus.invalidated$.subscribe((domain) => {
       if (domain === 'all') {
         this.clear();
       } else if (domain === 'accounts') {
@@ -56,11 +56,13 @@ export class FinanceReferenceStore {
     if (!force && state.inFlight) return state.inFlight;
 
     const req$ = this.accountsApi.listFinanceAccounts(includeArchived).pipe(
-      tap(rows => {
+      tap((rows) => {
         target.set(rows);
         state.loaded = true;
       }),
-      finalize(() => { state.inFlight = null; }),
+      finalize(() => {
+        state.inFlight = null;
+      }),
       shareReplay(1),
     );
     state.inFlight = req$;
@@ -72,11 +74,13 @@ export class FinanceReferenceStore {
     if (!force && this.categoriesState.inFlight) return this.categoriesState.inFlight;
 
     const req$ = this.settingsApi.listFinanceCategories().pipe(
-      tap(rows => {
+      tap((rows) => {
         this.financeCategories.set(rows);
         this.categoriesState.loaded = true;
       }),
-      finalize(() => { this.categoriesState.inFlight = null; }),
+      finalize(() => {
+        this.categoriesState.inFlight = null;
+      }),
       shareReplay(1),
     );
     this.categoriesState.inFlight = req$;
@@ -88,11 +92,13 @@ export class FinanceReferenceStore {
     if (!force && this.rulesState.inFlight) return this.rulesState.inFlight;
 
     const req$ = this.settingsApi.listFinanceCategoryRules().pipe(
-      tap(rows => {
+      tap((rows) => {
         this.financeCategoryRules.set(rows);
         this.rulesState.loaded = true;
       }),
-      finalize(() => { this.rulesState.inFlight = null; }),
+      finalize(() => {
+        this.rulesState.inFlight = null;
+      }),
       shareReplay(1),
     );
     this.rulesState.inFlight = req$;
@@ -104,11 +110,13 @@ export class FinanceReferenceStore {
     if (!force && this.ratesState.inFlight) return this.ratesState.inFlight;
 
     const req$ = this.settingsApi.listExchangeRates().pipe(
-      tap(rows => {
+      tap((rows) => {
         this.exchangeRates.set(rows);
         this.ratesState.loaded = true;
       }),
-      finalize(() => { this.ratesState.inFlight = null; }),
+      finalize(() => {
+        this.ratesState.inFlight = null;
+      }),
       shareReplay(1),
     );
     this.ratesState.inFlight = req$;

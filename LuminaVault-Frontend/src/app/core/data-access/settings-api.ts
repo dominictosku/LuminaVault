@@ -23,17 +23,20 @@ export class SettingsApi {
   }
 
   createAssetCategory(input: AssetCategoryInput) {
-    return this.http.post<AssetCategory>('/api/settings/asset-categories', input)
+    return this.http
+      .post<AssetCategory>('/api/settings/asset-categories', input)
       .pipe(tap(() => this.cache.invalidate('asset-categories')));
   }
 
   updateAssetCategory(id: number, input: AssetCategoryInput) {
-    return this.http.put<AssetCategory>(`/api/settings/asset-categories/${id}`, input)
+    return this.http
+      .put<AssetCategory>(`/api/settings/asset-categories/${id}`, input)
       .pipe(tap(() => this.cache.invalidate('asset-categories')));
   }
 
   deleteAssetCategory(id: number) {
-    return this.http.delete<void>(`/api/settings/asset-categories/${id}`)
+    return this.http
+      .delete<void>(`/api/settings/asset-categories/${id}`)
       .pipe(tap(() => this.cache.invalidate('asset-categories')));
   }
 
@@ -42,19 +45,20 @@ export class SettingsApi {
   }
 
   createFinanceCategory(input: FinanceCategoryInput) {
-    return this.http.post<FinanceCategory>('/api/settings/finance-categories', input)
+    return this.http
+      .post<FinanceCategory>('/api/settings/finance-categories', input)
       .pipe(tap(() => this.cache.invalidate('finance-categories')));
   }
 
   updateFinanceCategory(id: number, input: FinanceCategoryInput) {
-    return this.http.put<FinanceCategory>(
-      `/api/settings/finance-categories/${id}`,
-      input,
-    ).pipe(tap(() => this.cache.invalidate('finance-categories', 'finance-rules')));
+    return this.http
+      .put<FinanceCategory>(`/api/settings/finance-categories/${id}`, input)
+      .pipe(tap(() => this.cache.invalidate('finance-categories', 'finance-rules')));
   }
 
   deleteFinanceCategory(id: number) {
-    return this.http.delete<void>(`/api/settings/finance-categories/${id}`)
+    return this.http
+      .delete<void>(`/api/settings/finance-categories/${id}`)
       .pipe(tap(() => this.cache.invalidate('finance-categories')));
   }
 
@@ -63,19 +67,20 @@ export class SettingsApi {
   }
 
   createFinanceCategoryRule(input: FinanceCategoryRuleInput) {
-    return this.http.post<FinanceCategoryRule>('/api/settings/finance-category-rules', input)
+    return this.http
+      .post<FinanceCategoryRule>('/api/settings/finance-category-rules', input)
       .pipe(tap(() => this.cache.invalidate('finance-rules', 'finance-categories')));
   }
 
   updateFinanceCategoryRule(id: number, input: FinanceCategoryRuleInput) {
-    return this.http.put<FinanceCategoryRule>(
-      `/api/settings/finance-category-rules/${id}`,
-      input,
-    ).pipe(tap(() => this.cache.invalidate('finance-rules', 'finance-categories')));
+    return this.http
+      .put<FinanceCategoryRule>(`/api/settings/finance-category-rules/${id}`, input)
+      .pipe(tap(() => this.cache.invalidate('finance-rules', 'finance-categories')));
   }
 
   deleteFinanceCategoryRule(id: number) {
-    return this.http.delete<void>(`/api/settings/finance-category-rules/${id}`)
+    return this.http
+      .delete<void>(`/api/settings/finance-category-rules/${id}`)
       .pipe(tap(() => this.cache.invalidate('finance-rules')));
   }
 
@@ -84,17 +89,20 @@ export class SettingsApi {
   }
 
   createExchangeRate(input: ExchangeRateInput) {
-    return this.http.post<ExchangeRate>('/api/settings/exchange-rates', input)
+    return this.http
+      .post<ExchangeRate>('/api/settings/exchange-rates', input)
       .pipe(tap(() => this.cache.invalidate('exchange-rates')));
   }
 
   updateExchangeRate(id: number, input: ExchangeRateInput) {
-    return this.http.put<ExchangeRate>(`/api/settings/exchange-rates/${id}`, input)
+    return this.http
+      .put<ExchangeRate>(`/api/settings/exchange-rates/${id}`, input)
       .pipe(tap(() => this.cache.invalidate('exchange-rates')));
   }
 
   deleteExchangeRate(id: number) {
-    return this.http.delete<void>(`/api/settings/exchange-rates/${id}`)
+    return this.http
+      .delete<void>(`/api/settings/exchange-rates/${id}`)
       .pipe(tap(() => this.cache.invalidate('exchange-rates')));
   }
 }

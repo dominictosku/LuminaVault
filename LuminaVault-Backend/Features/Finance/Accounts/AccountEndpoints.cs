@@ -41,7 +41,7 @@ internal static class AccountEndpoints
             if (Validate.Required(input.Name, "Account name") is { } failure)
                 return failure;
             var account = await db.FinanceAccounts.FindAsync(id);
-            if (account is null) return Results.NotFound();
+            if (account is null) return Problem.NotFound();
             ApplyAccount(account, input);
             await ledger.SaveAndRecalculateBalancesAsync();
 
@@ -52,7 +52,7 @@ internal static class AccountEndpoints
         accounts.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
             var account = await db.FinanceAccounts.FindAsync(id);
-            if (account is null) return Results.NotFound();
+            if (account is null) return Problem.NotFound();
             var hasActivity = await db.FinanceTransactions.AnyAsync(t =>
                 t.AccountId == id || t.TransferAccountId == id);
             if (hasActivity)

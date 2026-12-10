@@ -34,7 +34,7 @@ function sub(partial: Partial<Subscription>): Subscription {
   };
 }
 
-const names = (list: Subscription[]) => list.map(s => s.name);
+const names = (list: Subscription[]) => list.map((s) => s.name);
 
 describe('parseSort', () => {
   it('parses the current {column}-{dir} tokens', () => {
@@ -57,7 +57,10 @@ describe('parseSort', () => {
   });
 
   it('round-trips with sortToken', () => {
-    expect(parseSort(sortToken({ column: 'account', dir: 'desc' }))).toEqual({ column: 'account', dir: 'desc' });
+    expect(parseSort(sortToken({ column: 'account', dir: 'desc' }))).toEqual({
+      column: 'account',
+      dir: 'desc',
+    });
   });
 });
 
@@ -72,14 +75,30 @@ describe('defaultDirFor', () => {
 
 describe('sortSubscriptions', () => {
   it('sorts by monthly amount in both directions', () => {
-    const list = [sub({ name: 'A', monthlyAmount: 5 }), sub({ name: 'B', monthlyAmount: 50 }), sub({ name: 'C', monthlyAmount: 20 })];
-    expect(names(sortSubscriptions(list, { column: 'monthly', dir: 'desc' }))).toEqual(['B', 'C', 'A']);
-    expect(names(sortSubscriptions(list, { column: 'monthly', dir: 'asc' }))).toEqual(['A', 'C', 'B']);
+    const list = [
+      sub({ name: 'A', monthlyAmount: 5 }),
+      sub({ name: 'B', monthlyAmount: 50 }),
+      sub({ name: 'C', monthlyAmount: 20 }),
+    ];
+    expect(names(sortSubscriptions(list, { column: 'monthly', dir: 'desc' }))).toEqual([
+      'B',
+      'C',
+      'A',
+    ]);
+    expect(names(sortSubscriptions(list, { column: 'monthly', dir: 'asc' }))).toEqual([
+      'A',
+      'C',
+      'B',
+    ]);
   });
 
   it('sorts by name case-insensitively (localeCompare)', () => {
     const list = [sub({ name: 'banana' }), sub({ name: 'Apple' }), sub({ name: 'cherry' })];
-    expect(names(sortSubscriptions(list, { column: 'name', dir: 'asc' }))).toEqual(['Apple', 'banana', 'cherry']);
+    expect(names(sortSubscriptions(list, { column: 'name', dir: 'asc' }))).toEqual([
+      'Apple',
+      'banana',
+      'cherry',
+    ]);
   });
 
   it('sorts by next due date', () => {
@@ -96,12 +115,24 @@ describe('sortSubscriptions', () => {
       sub({ name: 'weekly', billingIntervalUnit: 'Week', billingIntervalCount: 1 }),
       sub({ name: 'biMonthly', billingIntervalUnit: 'Month', billingIntervalCount: 2 }),
     ];
-    expect(names(sortSubscriptions(list, { column: 'billing', dir: 'asc' }))).toEqual(['weekly', 'biMonthly', 'yearly']);
+    expect(names(sortSubscriptions(list, { column: 'billing', dir: 'asc' }))).toEqual([
+      'weekly',
+      'biMonthly',
+      'yearly',
+    ]);
   });
 
   it('orders status Active → Paused → Cancelled', () => {
-    const list = [sub({ name: 'c', status: 'Cancelled' }), sub({ name: 'a', status: 'Active' }), sub({ name: 'p', status: 'Paused' })];
-    expect(names(sortSubscriptions(list, { column: 'status', dir: 'asc' }))).toEqual(['a', 'p', 'c']);
+    const list = [
+      sub({ name: 'c', status: 'Cancelled' }),
+      sub({ name: 'a', status: 'Active' }),
+      sub({ name: 'p', status: 'Paused' }),
+    ];
+    expect(names(sortSubscriptions(list, { column: 'status', dir: 'asc' }))).toEqual([
+      'a',
+      'p',
+      'c',
+    ]);
   });
 
   it('does not mutate the input array', () => {

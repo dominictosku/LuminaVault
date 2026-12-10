@@ -1,7 +1,17 @@
+import { ScrollingModule } from '@angular/cdk/scrolling';
+import { typedForm } from '../../shared/crud-form/typed-form';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Subject, catchError, debounceTime, forkJoin, switchMap } from 'rxjs';
 import { TransactionsApi } from '../../core/data-access/transactions-api';
@@ -47,6 +57,8 @@ const DEFAULT_FILTERS: TransactionFilters = { q: '', account: null, kind: null, 
   selector: 'app-transactions',
   imports: [
     FormsModule,
+    ScrollingModule,
+    ReactiveFormsModule,
     MoneyPipe,
     DatePipe,
     DecimalPipe,
@@ -67,6 +79,9 @@ export class TransactionsComponent {
   private router = inject(Router);
   protected filters = inject<FilterStateController<TransactionFilters>>(FilterStateController);
 
+  readonly form = typedForm(this.defaultModel());
+  rowHeight = signal(72);
+  transactionId = (_index: number, transaction: FinanceTransaction) => transaction.id;
   accounts = signal<FinanceAccount[]>([]);
   financeCategories = signal<FinanceCategory[]>([]);
   transactions = signal<FinanceTransaction[]>([]);
@@ -83,18 +98,40 @@ export class TransactionsComponent {
   accountFilter: number | null = null;
   kindFilter: FinanceTransactionKind | null = null;
   monthFilter = signal('');
-  dateValue = new Date().toISOString().substring(0, 10);
-  tagsRaw = '';
+  readonly dateValueControl = new FormControl(new Date().toISOString().substring(0, 10), {
+    nonNullable: true,
+  });
+  get dateValue() {
+    return this.dateValueControl.value;
+  }
+  set dateValue(value: string) {
+    this.dateValueControl.setValue(value);
+  }
+  readonly tagsRawControl = new FormControl('', { nonNullable: true });
+  get tagsRaw() {
+    return this.tagsRawControl.value;
+  }
+  set tagsRaw(value: string) {
+    this.tagsRawControl.setValue(value);
+  }
   private searchTrigger = new Subject<void>();
   private fetchTrigger = new Subject<void>();
   private nextSplitUid = 1;
   presetName = '';
 
   // Signal-backed form fields consumed by computed() signals so zoneless CD updates immediately.
-  formAccountId = signal(0);
-  formKind = signal<FinanceTransactionKind>('Expense');
-  formAmount = signal(0);
-  formCategory = signal('General');
+  formAccountId = toSignal(this.form.controls.accountId.valueChanges, {
+    initialValue: this.form.controls.accountId.value,
+  });
+  formKind = toSignal(this.form.controls.kind.valueChanges, {
+    initialValue: this.form.controls.kind.value,
+  });
+  formAmount = toSignal(this.form.controls.amount.valueChanges, {
+    initialValue: this.form.controls.amount.value,
+  });
+  formCategory = toSignal(this.form.controls.category.valueChanges, {
+    initialValue: this.form.controls.category.value,
+  });
 
   /// IDs of rows the user has checkboxed for a bulk operation. Reset when filters
   /// change (via fetch()) so a stale selection from a hidden row can't be acted on.
@@ -109,17 +146,23 @@ export class TransactionsComponent {
   kinds = FINANCE_TRANSACTION_KINDS;
   statuses = FINANCE_TRANSACTION_STATUSES;
   categories = computed(() => {
-    return Array.from(new Set([
-      ...this.financeCategories().map(c => c.name),
-      ...this.transactions().map(t => t.category).filter(Boolean),
-      this.formCategory(),
-    ].filter(Boolean) as string[])).sort();
+    return Array.from(
+      new Set(
+        [
+          ...this.financeCategories().map((c) => c.name),
+          ...this.transactions()
+            .map((t) => t.category)
+            .filter(Boolean),
+          this.formCategory(),
+        ].filter(Boolean) as string[],
+      ),
+    ).sort();
   });
 
-  accountCurrencyMap = computed(() => new Map(this.accounts().map(a => [a.id, a.currency])));
+  accountCurrencyMap = computed(() => new Map(this.accounts().map((a) => [a.id, a.currency])));
 
-  selectedAccount = computed(() =>
-    this.accounts().find(a => a.id === this.formAccountId()) ?? null
+  selectedAccount = computed(
+    () => this.accounts().find((a) => a.id === this.formAccountId()) ?? null,
   );
 
   formCurrency = computed(() => this.selectedAccount()?.currency ?? 'CHF');
@@ -149,49 +192,91 @@ export class TransactionsComponent {
   filteredTransactions = computed(() => {
     const month = this.monthFilter();
     if (!month) return this.transactions();
-    return this.transactions().filter(t => t.occurredOn.substring(0, 7) === month);
+    return this.transactions().filter((t) => t.occurredOn.substring(0, 7) === month);
   });
 
-  model: FinanceTransactionInput = this.defaultModel();
+  get model(): FinanceTransactionInput {
+    return this.form.getRawValue();
+  }
+  set model(value: FinanceTransactionInput) {
+    this.form.reset(value);
+  }
 
   constructor() {
+    effect(() => {
+      const category = this.form.controls.category;
+      if (this.splits().length) category.disable({ emitEvent: false });
+      else category.enable({ emitEvent: false });
+    });
+    const media = window.matchMedia?.('(min-width: 768px)');
+    if (media) {
+      const resize = () => this.rowHeight.set(media.matches ? 72 : 144);
+      resize();
+      media.addEventListener('change', resize);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', resize));
+    }
+    this.form.controls.accountId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (!this.availableKinds().includes(this.form.controls.kind.value))
+        this.onKindChange('Expense');
+    });
+    this.form.controls.kind.valueChanges.pipe(takeUntilDestroyed()).subscribe((kind) => {
+      if (!this.isTradeKind(kind))
+        this.form.patchValue({ symbol: '', quantity: null, pricePerUnit: null });
+      if (!supportsSplits(kind)) this.splits.set([]);
+    });
+    this.form.controls.quantity.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.recomputeAmountFromTrade());
+    this.form.controls.pricePerUnit.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.recomputeAmountFromTrade());
+
     this.filters.configure({
       storageKey: 'transactions',
       defaults: DEFAULT_FILTERS,
       read: () => this.currentFilters(),
-      write: values => this.applyFilters(values),
+      write: (values) => this.applyFilters(values),
       onChange: () => this.fetch(),
     });
 
-    this.fetchTrigger.pipe(
-      switchMap(() => {
-        this.loading.set(true);
-        this.syncFiltersToUrl();
-        this.clearSelection();
-        return this.api.listFinanceTransactions({
-          q: this.query.trim() || undefined,
-          accountId: this.accountFilter || undefined,
-          kind: this.kindFilter || undefined,
-          ...this.monthRange(),
-        }).pipe(
-          catchError(() => {
-            this.loading.set(false);
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(),
-    ).subscribe(page => {
-      this.transactions.set(page.items);
-      this.nextCursor.set(page.nextCursor);
-      this.loading.set(false);
+    this.fetchTrigger
+      .pipe(
+        switchMap(() => {
+          this.loading.set(true);
+          this.syncFiltersToUrl();
+          this.clearSelection();
+          return this.api
+            .listFinanceTransactions({
+              q: this.query.trim() || undefined,
+              accountId: this.accountFilter || undefined,
+              kind: this.kindFilter || undefined,
+              ...this.monthRange(),
+            })
+            .pipe(
+              catchError(() => {
+                this.loading.set(false);
+                return EMPTY;
+              }),
+            );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((page) => {
+        this.transactions.set(page.items);
+        this.nextCursor.set(page.nextCursor);
+        this.loading.set(false);
+      });
+
+    this.searchTrigger.pipe(debounceTime(250), takeUntilDestroyed()).subscribe(() => this.fetch());
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      if (params.get('action') === 'new') this.newTransaction();
+      const query = params.get('q') ?? '';
+      if (query !== this.query) {
+        this.query = query;
+        this.fetch();
+      }
     });
-
-    this.searchTrigger.pipe(
-      debounceTime(250),
-      takeUntilDestroyed(),
-    ).subscribe(() => this.fetch());
-
     const params = this.route.snapshot.queryParamMap;
     this.query = params.get('q') ?? '';
     this.accountFilter = params.has('account') ? Number(params.get('account')) : null;
@@ -207,19 +292,17 @@ export class TransactionsComponent {
       }),
       financeCategories: this.refStore.loadFinanceCategories(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.accounts.set(r.accounts);
         this.transactions.set(r.transactions.items);
         this.nextCursor.set(r.transactions.nextCursor);
         this.financeCategories.set(r.financeCategories);
         this.loading.set(false);
         if (r.accounts[0]) {
-          this.formAccountId.set(r.accounts[0].id);
-          this.model.accountId = r.accounts[0].id;
+          this.form.controls.accountId.setValue(r.accounts[0].id);
         }
         if (r.financeCategories[0]) {
-          this.formCategory.set(r.financeCategories[0].name);
-          this.model.category = r.financeCategories[0].name;
+          this.form.controls.category.setValue(r.financeCategories[0].name);
         }
       },
       error: () => this.loading.set(false),
@@ -237,20 +320,22 @@ export class TransactionsComponent {
     const cursor = this.nextCursor();
     if (!cursor || this.loadingMore()) return;
     this.loadingMore.set(true);
-    this.api.listFinanceTransactions({
-      q: this.query.trim() || undefined,
-      accountId: this.accountFilter || undefined,
-      kind: this.kindFilter || undefined,
-      ...this.monthRange(),
-      cursor,
-    }).subscribe({
-      next: page => {
-        this.transactions.update(existing => [...existing, ...page.items]);
-        this.nextCursor.set(page.nextCursor);
-        this.loadingMore.set(false);
-      },
-      error: () => this.loadingMore.set(false),
-    });
+    this.api
+      .listFinanceTransactions({
+        q: this.query.trim() || undefined,
+        accountId: this.accountFilter || undefined,
+        kind: this.kindFilter || undefined,
+        ...this.monthRange(),
+        cursor,
+      })
+      .subscribe({
+        next: (page) => {
+          this.transactions.update((existing) => [...existing, ...page.items]);
+          this.nextCursor.set(page.nextCursor);
+          this.loadingMore.set(false);
+        },
+        error: () => this.loadingMore.set(false),
+      });
   }
 
   debouncedFetch() {
@@ -281,11 +366,22 @@ export class TransactionsComponent {
   // Template-facing wrappers around the shared controller — keep the existing
   // template API while implementations live in FilterStateController.
   filterPresets = this.filters.presets;
-  hasActiveFilters() { return this.filters.hasActive(); }
-  clearFilters() { this.filters.clearAll(); }
-  clearFilter(name: keyof TransactionFilters) { this.filters.clearOne(name); }
-  saveFilterPreset() { this.filters.savePreset(this.presetName); this.presetName = ''; }
-  applyFilterPreset(preset?: FilterPreset<TransactionFilters>) { this.filters.applyPreset(preset); }
+  hasActiveFilters() {
+    return this.filters.hasActive();
+  }
+  clearFilters() {
+    this.filters.clearAll();
+  }
+  clearFilter(name: keyof TransactionFilters) {
+    this.filters.clearOne(name);
+  }
+  saveFilterPreset() {
+    this.filters.savePreset(this.presetName);
+    this.presetName = '';
+  }
+  applyFilterPreset(preset?: FilterPreset<TransactionFilters>) {
+    this.filters.applyPreset(preset);
+  }
 
   private syncFiltersToUrl() {
     const f = this.currentFilters();
@@ -311,11 +407,12 @@ export class TransactionsComponent {
     this.error.set(null);
     this.dateValue = transaction.occurredOn.substring(0, 10);
     this.tagsRaw = transaction.tags.join(', ');
-    this.formAccountId.set(transaction.accountId);
-    this.formKind.set(transaction.kind);
-    this.formAmount.set(transaction.amount);
-    this.formCategory.set(transaction.category);
+    this.form.controls.accountId.setValue(transaction.accountId);
+    this.form.controls.kind.setValue(transaction.kind);
+    this.form.controls.amount.setValue(transaction.amount);
+    this.form.controls.category.setValue(transaction.category);
     this.model = {
+      version: transaction.version,
       accountId: transaction.accountId,
       transferAccountId: transaction.transferAccountId ?? null,
       kind: transaction.kind,
@@ -331,38 +428,43 @@ export class TransactionsComponent {
       quantity: transaction.quantity ?? null,
       pricePerUnit: transaction.pricePerUnit ?? null,
     };
-    this.splits.set(transaction.splits.map(s => ({
-      uid: this.nextSplitUid++,
-      category: s.category,
-      amount: s.amount,
-      notes: s.notes ?? null,
-    })));
+    this.splits.set(
+      transaction.splits.map((s) => ({
+        uid: this.nextSplitUid++,
+        category: s.category,
+        amount: s.amount,
+        notes: s.notes ?? null,
+      })),
+    );
   }
 
   addSplit() {
     const defaultCategory = this.financeCategories()[0]?.name ?? 'General';
     // Seed amount with the unallocated remainder so adding rows in order trivially balances.
     const remainder = Math.max(0, this.splitsRemaining());
-    this.splits.update(list => [...list, {
-      uid: this.nextSplitUid++,
-      category: defaultCategory,
-      amount: Number(remainder.toFixed(2)),
-      notes: null,
-    }]);
+    this.splits.update((list) => [
+      ...list,
+      {
+        uid: this.nextSplitUid++,
+        category: defaultCategory,
+        amount: Number(remainder.toFixed(2)),
+        notes: null,
+      },
+    ]);
   }
 
   updateSplitCategory(index: number, category: string) {
-    this.splits.update(list => list.map((s, i) => (i === index ? { ...s, category } : s)));
+    this.splits.update((list) => list.map((s, i) => (i === index ? { ...s, category } : s)));
   }
 
   updateSplitAmount(index: number, amount: number | string) {
     const numeric = Number(amount);
     const value = Number.isFinite(numeric) ? numeric : 0;
-    this.splits.update(list => list.map((s, i) => (i === index ? { ...s, amount: value } : s)));
+    this.splits.update((list) => list.map((s, i) => (i === index ? { ...s, amount: value } : s)));
   }
 
   removeSplit(index: number) {
-    this.splits.update(list => list.filter((_, i) => i !== index));
+    this.splits.update((list) => list.filter((_, i) => i !== index));
   }
 
   clearSplits() {
@@ -383,20 +485,18 @@ export class TransactionsComponent {
   }
 
   onAccountChange(accountId: number) {
-    this.formAccountId.set(accountId);
-    this.model.accountId = accountId;
+    this.form.controls.accountId.setValue(accountId);
     if (!this.availableKinds().includes(this.formKind())) {
       this.onKindChange('Expense');
     }
   }
 
   onKindChange(kind: FinanceTransactionKind) {
-    this.formKind.set(kind);
-    this.model.kind = kind;
+    this.form.controls.kind.setValue(kind);
     if (!this.isTradeKind(kind)) {
-      this.model.symbol = '';
-      this.model.quantity = null;
-      this.model.pricePerUnit = null;
+      this.form.controls.symbol.setValue('');
+      this.form.controls.quantity.setValue(null);
+      this.form.controls.pricePerUnit.setValue(null);
     }
     if (!supportsSplits(kind)) {
       this.splits.set([]);
@@ -406,13 +506,11 @@ export class TransactionsComponent {
   onAmountChange(amount: number | string) {
     const numeric = Number(amount);
     const value = Number.isFinite(numeric) ? numeric : 0;
-    this.formAmount.set(value);
-    this.model.amount = value;
+    this.form.controls.amount.setValue(value);
   }
 
   onCategoryChange(category: string) {
-    this.formCategory.set(category);
-    this.model.category = category;
+    this.form.controls.category.setValue(category);
   }
 
   recomputeAmountFromTrade() {
@@ -435,7 +533,9 @@ export class TransactionsComponent {
     }
     const splits = this.canSplit() && this.splits().length > 0 ? this.splits() : [];
     if (splits.length > 0 && !this.splitsBalanced()) {
-      this.error.set(`Splits must sum to ${amount.toFixed(2)} (off by ${this.splitsRemaining().toFixed(2)}).`);
+      this.error.set(
+        `Splits must sum to ${amount.toFixed(2)} (off by ${this.splitsRemaining().toFixed(2)}).`,
+      );
       return;
     }
     this.saving.set(true);
@@ -449,17 +549,22 @@ export class TransactionsComponent {
       transferAccountId: kind === 'Transfer' ? this.model.transferAccountId : null,
       category: this.formCategory() || 'General',
       occurredOn: new Date(this.dateValue).toISOString(),
-      tags: this.tagsRaw.split(',').map(t => t.trim()).filter(Boolean),
-      symbol: isTrade ? (this.model.symbol?.trim().toUpperCase() || null) : null,
+      tags: this.tagsRaw
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      symbol: isTrade ? this.model.symbol?.trim().toUpperCase() || null : null,
       quantity: isTrade && this.model.quantity != null ? Number(this.model.quantity) || null : null,
-      pricePerUnit: isTrade && this.model.pricePerUnit != null ? Number(this.model.pricePerUnit) || null : null,
-      splits: splits.length > 0
-        ? splits.map(s => ({
-            category: s.category,
-            amount: Number(s.amount) || 0,
-            notes: s.notes?.trim() || null,
-          }))
-        : null,
+      pricePerUnit:
+        isTrade && this.model.pricePerUnit != null ? Number(this.model.pricePerUnit) || null : null,
+      splits:
+        splits.length > 0
+          ? splits.map((s) => ({
+              category: s.category,
+              amount: Number(s.amount) || 0,
+              notes: s.notes?.trim() || null,
+            }))
+          : null,
     };
     const isUpdate = this.editingId() != null;
     const op = isUpdate
@@ -472,7 +577,10 @@ export class TransactionsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => { this.saving.set(false); this.error.set(extractHttpError(e, 'Save failed.')); },
+      error: (e) => {
+        this.saving.set(false);
+        this.error.set(extractHttpError(e, 'Save failed.'));
+      },
     });
   }
 
@@ -490,26 +598,29 @@ export class TransactionsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
+      error: (e) => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 
   // ---- Bulk selection + actions ----
 
-  isSelected(id: number) { return this.selectedIds().has(id); }
+  isSelected(id: number) {
+    return this.selectedIds().has(id);
+  }
   selectedCount = computed(() => this.selectedIds().size);
 
   allVisibleSelected = computed(() => {
     const rows = this.filteredTransactions();
     if (rows.length === 0) return false;
     const sel = this.selectedIds();
-    return rows.every(r => sel.has(r.id));
+    return rows.every((r) => sel.has(r.id));
   });
 
   toggleRow(id: number) {
-    this.selectedIds.update(set => {
+    this.selectedIds.update((set) => {
       const next = new Set(set);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
@@ -517,16 +628,19 @@ export class TransactionsComponent {
   toggleAllVisible() {
     const rows = this.filteredTransactions();
     const allSelected = this.allVisibleSelected();
-    this.selectedIds.update(set => {
+    this.selectedIds.update((set) => {
       const next = new Set(set);
       for (const r of rows) {
-        if (allSelected) next.delete(r.id); else next.add(r.id);
+        if (allSelected) next.delete(r.id);
+        else next.add(r.id);
       }
       return next;
     });
   }
 
-  clearSelection() { this.selectedIds.set(new Set()); }
+  clearSelection() {
+    this.selectedIds.set(new Set());
+  }
 
   async bulkDelete() {
     const ids = Array.from(this.selectedIds());
@@ -539,12 +653,12 @@ export class TransactionsComponent {
     if (!confirmed) return;
     this.bulkApplying.set(true);
     this.api.bulkFinanceTransactions({ ids, operation: 'delete' }).subscribe({
-      next: r => {
+      next: (r) => {
         this.bulkApplying.set(false);
         this.toast.success(`Deleted ${r.updated} transaction${r.updated === 1 ? '' : 's'}.`);
         this.fetch();
       },
-      error: e => {
+      error: (e) => {
         this.bulkApplying.set(false);
         this.error.set(extractHttpError(e, 'Bulk delete failed.'));
       },
@@ -556,17 +670,21 @@ export class TransactionsComponent {
     const trimmed = category.trim();
     if (ids.length === 0 || !trimmed) return;
     this.bulkApplying.set(true);
-    this.api.bulkFinanceTransactions({ ids, operation: 'set-category', category: trimmed }).subscribe({
-      next: r => {
-        this.bulkApplying.set(false);
-        this.toast.success(`Re-categorized ${r.updated} transaction${r.updated === 1 ? '' : 's'} → ${trimmed}.`);
-        this.fetch();
-      },
-      error: e => {
-        this.bulkApplying.set(false);
-        this.error.set(extractHttpError(e, 'Bulk category change failed.'));
-      },
-    });
+    this.api
+      .bulkFinanceTransactions({ ids, operation: 'set-category', category: trimmed })
+      .subscribe({
+        next: (r) => {
+          this.bulkApplying.set(false);
+          this.toast.success(
+            `Re-categorized ${r.updated} transaction${r.updated === 1 ? '' : 's'} → ${trimmed}.`,
+          );
+          this.fetch();
+        },
+        error: (e) => {
+          this.bulkApplying.set(false);
+          this.error.set(extractHttpError(e, 'Bulk category change failed.'));
+        },
+      });
   }
 
   bulkApplyStatus(status: FinanceTransactionStatus) {
@@ -574,12 +692,14 @@ export class TransactionsComponent {
     if (ids.length === 0 || !status) return;
     this.bulkApplying.set(true);
     this.api.bulkFinanceTransactions({ ids, operation: 'set-status', status }).subscribe({
-      next: r => {
+      next: (r) => {
         this.bulkApplying.set(false);
-        this.toast.success(`Marked ${r.updated} transaction${r.updated === 1 ? '' : 's'} ${status}.`);
+        this.toast.success(
+          `Marked ${r.updated} transaction${r.updated === 1 ? '' : 's'} ${status}.`,
+        );
         this.fetch();
       },
-      error: e => {
+      error: (e) => {
         this.bulkApplying.set(false);
         this.error.set(extractHttpError(e, 'Bulk status change failed.'));
       },
@@ -595,12 +715,10 @@ export class TransactionsComponent {
     this.splits.set([]);
     const defaultAccId = this.accounts()[0]?.id ?? 0;
     const defaultCat = this.financeCategories()[0]?.name ?? 'General';
-    this.formAccountId.set(defaultAccId);
-    this.formKind.set('Expense');
-    this.formAmount.set(0);
-    this.formCategory.set(defaultCat);
-    this.model.accountId = defaultAccId;
-    this.model.category = defaultCat;
+    this.form.controls.accountId.setValue(defaultAccId);
+    this.form.controls.kind.setValue('Expense');
+    this.form.controls.amount.setValue(0);
+    this.form.controls.category.setValue(defaultCat);
   }
 
   /// OCR a receipt photo and pre-fill the form with the parser's best guesses.
@@ -620,7 +738,7 @@ export class TransactionsComponent {
         this.toast.warning('Could not read this receipt. Try a clearer photo.');
         return;
       }
-      if (parsed.payee && !this.model.payee.trim()) this.model.payee = parsed.payee;
+      if (parsed.payee && !this.model.payee.trim()) this.form.controls.payee.setValue(parsed.payee);
       if (parsed.amount != null && !this.formAmount()) this.onAmountChange(parsed.amount);
       if (parsed.date) this.dateValue = parsed.date;
       const filled = [
@@ -658,6 +776,8 @@ export class TransactionsComponent {
 
   private defaultModel(): FinanceTransactionInput {
     return {
+      version: null,
+      splits: null,
       accountId: 0,
       transferAccountId: null,
       kind: 'Expense' as FinanceTransactionKind,

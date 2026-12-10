@@ -1,3 +1,4 @@
+import { BackupVerification, BackupRestoreResponse } from '../models/api.generated';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { tap } from 'rxjs';
@@ -23,17 +24,35 @@ export class DataTransferApi {
     });
   }
 
-  downloadBackup() {
-    return this.http.get('/api/data/backup', {
-      observe: 'response',
-      responseType: 'blob',
+  verifyBackup(file: File, passphrase: string) {
+    const form = new FormData();
+    form.append('file', file);
+    if (passphrase) form.append('passphrase', passphrase);
+    return this.http.post<BackupVerification>('/api/data/backup/verify', form);
+  }
+  restoreBackup(restoreId: string, password: string, confirmation: string) {
+    return this.http.post<BackupRestoreResponse>('/api/data/backup/restore', {
+      restoreId,
+      password,
+      confirmation,
     });
+  }
+  downloadBackup(passphrase = '') {
+    return this.http.post(
+      '/api/data/backup',
+      { passphrase: passphrase || null },
+      {
+        observe: 'response',
+        responseType: 'blob',
+      },
+    );
   }
 
   importOds(file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<OdsImportResult>('/api/data/import/ods', fd)
+    return this.http
+      .post<OdsImportResult>('/api/data/import/ods', fd)
       .pipe(tap(() => this.cache.invalidate('all')));
   }
 
@@ -47,7 +66,8 @@ export class DataTransferApi {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('mappingJson', JSON.stringify(mapping));
-    return this.http.post<OdsImportResult>('/api/data/import/ods/mapped', fd)
+    return this.http
+      .post<OdsImportResult>('/api/data/import/ods/mapped', fd)
       .pipe(tap(() => this.cache.invalidate('all')));
   }
 
@@ -61,7 +81,8 @@ export class DataTransferApi {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('mappingJson', JSON.stringify(mapping));
-    return this.http.post<BankCsvImportResult>('/api/data/import/bank-csv', fd)
+    return this.http
+      .post<BankCsvImportResult>('/api/data/import/bank-csv', fd)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

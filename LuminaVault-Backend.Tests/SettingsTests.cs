@@ -45,8 +45,8 @@ public class SettingsTests : IClassFixture<LuminaVaultFactory>
         var resp = await _api.PostAsync("/api/settings/asset-categories",
             new { name = "", color = "#7c3aed", sortOrder = 99 });
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        var body = await resp.Content.ReadFromJsonAsync<Dictionary<string, string>>();
-        Assert.Contains("required", body!["error"], StringComparison.OrdinalIgnoreCase);
+        var body = await resp.Content.ReadFromJsonAsync<Dictionary<string, System.Text.Json.JsonElement>>();
+        Assert.Contains("required", body!["error"].GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

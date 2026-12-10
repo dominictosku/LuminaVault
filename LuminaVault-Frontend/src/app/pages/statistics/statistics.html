@@ -4,111 +4,170 @@
       <h1 class="text-2xl font-semibold tracking-tight">Statistics</h1>
       <p class="text-slate-400 text-sm mt-1">
         @if (stats()) {
-          {{ stats()!.rangeStart | date:'MMM y' }} - {{ stats()!.rangeEnd | date:'MMM y' }}
+          {{ stats()!.rangeStart | date: 'MMM y' }} - {{ stats()!.rangeEnd | date: 'MMM y' }}
         } @else {
           Loading financial analytics
         }
       </p>
     </div>
     @if (stats()) {
-      <div class="text-xs text-slate-500">Updated {{ stats()!.generatedAt | date:'short' }}</div>
+      <div class="text-xs text-slate-500">Updated {{ stats()!.generatedAt | date: 'short' }}</div>
     }
   </div>
 
   @if (!stats()) {
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-      @for (_ of [1,2,3,4,5,6,7,8]; track _) {
+      @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track _) {
         <div class="surface h-32 animate-pulse"></div>
       }
     </div>
   } @else {
     @if (stats()!.fxMissingCurrencies.length) {
-      <div class="mb-4 text-amber-200 text-sm bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
-        Missing exchange rates for {{ stats()!.fxMissingCurrencies.join(', ') }}. Aggregate {{ stats()!.baseCurrency }} totals currently fall back to 1:1 for those currencies.
+      <div
+        class="mb-4 text-amber-200 text-sm bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2"
+      >
+        Missing exchange rates for {{ stats()!.fxMissingCurrencies.join(', ') }}. Aggregate
+        {{ stats()!.baseCurrency }} totals currently fall back to 1:1 for those currencies.
       </div>
     }
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Net worth</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.netWorth | money:stats()!.baseCurrency }}</div>
+        <div class="text-2xl font-semibold mt-2">
+          {{ stats()!.totals.netWorth | money: stats()!.baseCurrency }}
+        </div>
         <div class="text-xs text-slate-500 mt-1">Accounts plus assets</div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Asset value</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.assetValue | money:stats()!.baseCurrency }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.assetCount }} tracked units</div>
+        <div class="text-2xl font-semibold mt-2">
+          {{ stats()!.totals.assetValue | money: stats()!.baseCurrency }}
+        </div>
+        <div class="text-xs text-slate-500 mt-1">
+          {{ stats()!.totals.assetCount }} tracked units
+        </div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Subscriptions</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.monthlySubscriptionCost | money:stats()!.baseCurrency }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.annualSubscriptionCost | money:stats()!.baseCurrency }}/year</div>
+        <div class="text-2xl font-semibold mt-2">
+          {{ stats()!.totals.monthlySubscriptionCost | money: stats()!.baseCurrency }}
+        </div>
+        <div class="text-xs text-slate-500 mt-1">
+          {{ stats()!.totals.annualSubscriptionCost | money: stats()!.baseCurrency }}/year
+        </div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">12 month transaction net</div>
-        <div class="text-2xl font-semibold mt-2"
-             [class.text-emerald-300]="stats()!.totals.transactionNet >= 0"
-             [class.text-red-300]="stats()!.totals.transactionNet < 0">
-          {{ stats()!.totals.transactionNet | money:stats()!.baseCurrency }}
+        <div
+          class="text-2xl font-semibold mt-2"
+          [class.text-emerald-300]="stats()!.totals.transactionNet >= 0"
+          [class.text-red-300]="stats()!.totals.transactionNet < 0"
+        >
+          {{ stats()!.totals.transactionNet | money: stats()!.baseCurrency }}
         </div>
-        <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.transactionCount }} detailed transactions</div>
+        <div class="text-xs text-slate-500 mt-1">
+          {{ stats()!.totals.transactionCount }} detailed transactions
+        </div>
       </section>
     </div>
 
     <div class="grid grid-cols-1 2xl:grid-cols-[1.4fr_0.9fr] gap-4 mb-4">
       <section class="surface p-5">
         <div class="flex items-center justify-between mb-5">
-          <h2 class="font-medium flex items-center gap-2"><i class="pi pi-chart-line text-violet-300"></i> Cashflow trend</h2>
+          <h2 class="font-medium flex items-center gap-2">
+            <i class="pi pi-chart-line text-violet-300"></i> Cashflow trend
+          </h2>
           <div class="text-xs text-slate-500">Income, expenses, net</div>
         </div>
         <svg viewBox="0 0 720 280" class="w-full h-72 overflow-visible">
-          @for (tick of [0, .25, .5, .75, 1]; track tick) {
-            <line x1="40" [attr.y1]="chartY(tick)" x2="700" [attr.y2]="chartY(tick)" stroke="rgba(255,255,255,.07)" />
+          @for (tick of [0, 0.25, 0.5, 0.75, 1]; track tick) {
+            <line
+              x1="40"
+              [attr.y1]="chartY(tick)"
+              x2="700"
+              [attr.y2]="chartY(tick)"
+              stroke="rgba(255,255,255,.07)"
+            />
           }
           @for (m of stats()!.monthlySeries; track m.month; let i = $index) {
             <g>
-              <rect [attr.x]="monthX(i) - 12" [attr.y]="barY(m.income)" width="9" [attr.height]="barHeight(m.income)"
-                    rx="2" fill="#34d399" opacity=".85">
+              <rect
+                [attr.x]="monthX(i) - 12"
+                [attr.y]="barY(m.income)"
+                width="9"
+                [attr.height]="barHeight(m.income)"
+                rx="2"
+                fill="#34d399"
+                opacity=".85"
+              >
                 <title>{{ m.month }} income: {{ money(m.income) }}</title>
               </rect>
-              <rect [attr.x]="monthX(i)" [attr.y]="barY(m.expenses)" width="9" [attr.height]="barHeight(m.expenses)"
-                    rx="2" fill="#fb7185" opacity=".85">
+              <rect
+                [attr.x]="monthX(i)"
+                [attr.y]="barY(m.expenses)"
+                width="9"
+                [attr.height]="barHeight(m.expenses)"
+                rx="2"
+                fill="#fb7185"
+                opacity=".85"
+              >
                 <title>{{ m.month }} expenses: {{ money(m.expenses) }}</title>
               </rect>
               <circle [attr.cx]="monthX(i) + 4" [attr.cy]="netY(m.net)" r="3" fill="#c4b5fd">
                 <title>{{ m.month }} net: {{ money(m.net) }}</title>
               </circle>
               @if (i > 0) {
-                <line [attr.x1]="monthX(i - 1) + 4" [attr.y1]="netY(stats()!.monthlySeries[i - 1].net)"
-                      [attr.x2]="monthX(i) + 4" [attr.y2]="netY(m.net)"
-                      stroke="#c4b5fd" stroke-width="2"></line>
+                <line
+                  [attr.x1]="monthX(i - 1) + 4"
+                  [attr.y1]="netY(stats()!.monthlySeries[i - 1].net)"
+                  [attr.x2]="monthX(i) + 4"
+                  [attr.y2]="netY(m.net)"
+                  stroke="#c4b5fd"
+                  stroke-width="2"
+                ></line>
               }
-              <text [attr.x]="monthX(i) - 20" y="266" fill="#64748b" font-size="10">{{ shortMonth(m.month) }}</text>
+              <text [attr.x]="monthX(i) - 20" y="266" fill="#64748b" font-size="10">
+                {{ shortMonth(m.month) }}
+              </text>
             </g>
           }
         </svg>
         <div class="flex gap-4 text-xs text-slate-400">
-          <span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-sm bg-emerald-400"></span>Income</span>
-          <span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-sm bg-red-400"></span>Expenses</span>
-          <span class="inline-flex items-center gap-2"><span class="w-2 h-2 rounded-sm bg-violet-300"></span>Net</span>
+          <span class="inline-flex items-center gap-2"
+            ><span class="w-2 h-2 rounded-sm bg-emerald-400"></span>Income</span
+          >
+          <span class="inline-flex items-center gap-2"
+            ><span class="w-2 h-2 rounded-sm bg-red-400"></span>Expenses</span
+          >
+          <span class="inline-flex items-center gap-2"
+            ><span class="w-2 h-2 rounded-sm bg-violet-300"></span>Net</span
+          >
         </div>
       </section>
 
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-5"><i class="pi pi-wallet text-violet-300"></i> Account balances</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-5">
+          <i class="pi pi-wallet text-violet-300"></i> Account balances
+        </h2>
         <div class="space-y-3">
           @for (a of stats()!.accountBalances; track a.account) {
             <div class="group relative">
               <div class="flex justify-between gap-3 text-sm mb-1">
                 <span class="truncate">{{ a.account }}</span>
-                <span class="text-slate-300">{{ a.balance | money:a.currency }}</span>
+                <span class="text-slate-300">{{ a.balance | money: a.currency }}</span>
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-violet-500 to-pink-500" [style.width.%]="accountWidth(a.baseBalance)"></div>
+                <div
+                  class="h-full bg-gradient-to-r from-violet-500 to-pink-500"
+                  [style.width.%]="accountWidth(a.baseBalance)"
+                ></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ a.account }} · {{ a.baseBalance | money:stats()!.baseCurrency }}
+                {{ a.account }} · {{ a.baseBalance | money: stats()!.baseCurrency }}
               </div>
-              <div class="text-xs text-slate-500 mt-1">{{ a.type }} · {{ a.baseBalance | money:stats()!.baseCurrency }}</div>
+              <div class="text-xs text-slate-500 mt-1">
+                {{ a.type }} · {{ a.baseBalance | money: stats()!.baseCurrency }}
+              </div>
             </div>
           }
         </div>
@@ -117,66 +176,117 @@
 
     <section class="surface p-5 mb-4">
       <div class="flex items-baseline justify-between mb-4">
-        <h2 class="font-medium flex items-center gap-2"><i class="pi pi-share-alt text-violet-300"></i> Money flow</h2>
-        <div class="text-xs text-slate-500">{{ stats()!.rangeStart | date:'MMM y' }} – {{ stats()!.rangeEnd | date:'MMM y' }}</div>
+        <h2 class="font-medium flex items-center gap-2">
+          <i class="pi pi-share-alt text-violet-300"></i> Money flow
+        </h2>
+        <div class="text-xs text-slate-500">
+          {{ stats()!.rangeStart | date: 'MMM y' }} – {{ stats()!.rangeEnd | date: 'MMM y' }}
+        </div>
       </div>
-      <app-finance-sankey
-        [income]="sankeyIncome()"
-        [expenses]="sankeyExpenses()"
-        [currency]="stats()!.baseCurrency" />
+      @defer (on viewport) {
+        <app-finance-sankey
+          [income]="sankeyIncome()"
+          [expenses]="sankeyExpenses()"
+          [currency]="stats()!.baseCurrency"
+        />
+      } @placeholder {
+        <div class="surface h-80 animate-pulse" aria-label="Cash flow chart loading"></div>
+      }
     </section>
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-4">
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-5"><i class="pi pi-box text-violet-300"></i> Asset costs by category</h2>
-        <ng-container *ngTemplateOutlet="amountBars; context: { rows: stats()!.assetCategoryBreakdown, total: assetTotal(), mode: 'asset' }" />
+        <h2 class="font-medium flex items-center gap-2 mb-5">
+          <i class="pi pi-box text-violet-300"></i> Asset costs by category
+        </h2>
+        <ng-container
+          *ngTemplateOutlet="
+            amountBars;
+            context: { rows: stats()!.assetCategoryBreakdown, total: assetTotal(), mode: 'asset' }
+          "
+        />
       </section>
 
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-5"><i class="pi pi-calendar-clock text-violet-300"></i> Subscription costs by category</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-5">
+          <i class="pi pi-calendar-clock text-violet-300"></i> Subscription costs by category
+        </h2>
         <div class="space-y-3">
           @for (row of stats()!.subscriptionCategoryBreakdown; track row.category) {
             <div class="group relative">
               <div class="flex justify-between text-sm mb-1">
                 <span class="truncate">{{ row.category }}</span>
-                <span class="text-slate-300">{{ row.monthlyAmount | money:stats()!.baseCurrency }}/mo</span>
+                <span class="text-slate-300"
+                  >{{ row.monthlyAmount | money: stats()!.baseCurrency }}/mo</span
+                >
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-amber-300 to-pink-400" [style.width.%]="subscriptionWidth(row)"></div>
+                <div
+                  class="h-full bg-gradient-to-r from-amber-300 to-pink-400"
+                  [style.width.%]="subscriptionWidth(row)"
+                ></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ row.category }} · {{ row.monthlyAmount | money:stats()!.baseCurrency }}/mo
+                {{ row.category }} · {{ row.monthlyAmount | money: stats()!.baseCurrency }}/mo
               </div>
-              <div class="text-xs text-slate-500 mt-1">{{ row.count }} active · {{ row.annualAmount | money:stats()!.baseCurrency }}/year</div>
+              <div class="text-xs text-slate-500 mt-1">
+                {{ row.count }} active · {{ row.annualAmount | money: stats()!.baseCurrency }}/year
+              </div>
             </div>
           }
         </div>
       </section>
 
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-5"><i class="pi pi-receipt text-violet-300"></i> Transaction costs by category</h2>
-        <ng-container *ngTemplateOutlet="amountBars; context: { rows: stats()!.transactionExpenseBreakdown, total: transactionExpenseTotal(), mode: 'expense' }" />
+        <h2 class="font-medium flex items-center gap-2 mb-5">
+          <i class="pi pi-receipt text-violet-300"></i> Transaction costs by category
+        </h2>
+        <ng-container
+          *ngTemplateOutlet="
+            amountBars;
+            context: {
+              rows: stats()!.transactionExpenseBreakdown,
+              total: transactionExpenseTotal(),
+              mode: 'expense',
+            }
+          "
+        />
       </section>
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-4"><i class="pi pi-arrow-down-left text-emerald-300"></i> Income by category</h2>
-        <ng-container *ngTemplateOutlet="amountBars; context: { rows: stats()!.transactionIncomeBreakdown, total: transactionIncomeTotal(), mode: 'income' }" />
+        <h2 class="font-medium flex items-center gap-2 mb-4">
+          <i class="pi pi-arrow-down-left text-emerald-300"></i> Income by category
+        </h2>
+        <ng-container
+          *ngTemplateOutlet="
+            amountBars;
+            context: {
+              rows: stats()!.transactionIncomeBreakdown,
+              total: transactionIncomeTotal(),
+              mode: 'income',
+            }
+          "
+        />
       </section>
 
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-4"><i class="pi pi-sort-amount-down text-red-300"></i> Largest expenses</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-4">
+          <i class="pi pi-sort-amount-down text-red-300"></i> Largest expenses
+        </h2>
         <div class="divide-y divide-white/5">
           @for (expense of stats()!.topExpenses; track expense.id) {
             <div class="py-2 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="font-medium truncate">{{ expense.payee }}</div>
-                <div class="text-xs text-slate-500 truncate">{{ expense.category }} · {{ expense.accountName || 'Account' }}</div>
+                <div class="text-xs text-slate-500 truncate">
+                  {{ expense.category }} · {{ expense.accountName || 'Account' }}
+                </div>
               </div>
               <div class="text-right shrink-0">
-                <div class="text-red-300">{{ expense.amount | money:stats()!.baseCurrency }}</div>
-                <div class="text-xs text-slate-500">{{ expense.occurredOn | date:'MMM d' }}</div>
+                <div class="text-red-300">{{ expense.amount | money: stats()!.baseCurrency }}</div>
+                <div class="text-xs text-slate-500">{{ expense.occurredOn | date: 'MMM d' }}</div>
               </div>
             </div>
           }
@@ -184,17 +294,23 @@
       </section>
 
       <section class="surface p-5">
-        <h2 class="font-medium flex items-center gap-2 mb-4"><i class="pi pi-sync text-amber-300"></i> Subscription burden</h2>
+        <h2 class="font-medium flex items-center gap-2 mb-4">
+          <i class="pi pi-sync text-amber-300"></i> Subscription burden
+        </h2>
         <div class="divide-y divide-white/5">
           @for (sub of stats()!.subscriptionRunway; track sub.id) {
             <div class="py-2 flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="font-medium truncate">{{ sub.name }}</div>
-                <div class="text-xs text-slate-500 truncate">{{ sub.category }} · due {{ sub.nextDueOn | date:'MMM d' }}</div>
+                <div class="text-xs text-slate-500 truncate">
+                  {{ sub.category }} · due {{ sub.nextDueOn | date: 'MMM d' }}
+                </div>
               </div>
               <div class="text-right shrink-0">
-                <div>{{ sub.monthlyAmount | money:sub.currency }}/mo</div>
-                <div class="text-xs text-slate-500">{{ sub.annualAmount | money:sub.currency }}/year</div>
+                <div>{{ sub.monthlyAmount | money: sub.currency }}/mo</div>
+                <div class="text-xs text-slate-500">
+                  {{ sub.annualAmount | money: sub.currency }}/year
+                </div>
               </div>
             </div>
           }
@@ -211,20 +327,23 @@
             <div class="group relative">
               <div class="flex justify-between text-sm mb-1">
                 <span class="truncate">{{ row.category }}</span>
-                <span class="text-slate-300">{{ row.amount | money:stats()!.baseCurrency }}</span>
+                <span class="text-slate-300">{{ row.amount | money: stats()!.baseCurrency }}</span>
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
-                <div class="h-full" [class.bg-violet-400]="mode === 'asset'"
-                     [class.bg-red-400]="mode === 'expense'"
-                     [class.bg-emerald-400]="mode === 'income'"
-                     [style.width.%]="share(row.amount, total)"></div>
+                <div
+                  class="h-full"
+                  [class.bg-violet-400]="mode === 'asset'"
+                  [class.bg-red-400]="mode === 'expense'"
+                  [class.bg-emerald-400]="mode === 'income'"
+                  [style.width.%]="share(row.amount, total)"
+                ></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ row.category }} · {{ row.amount | money:stats()!.baseCurrency }}
+                {{ row.category }} · {{ row.amount | money: stats()!.baseCurrency }}
               </div>
               <div class="flex justify-between text-xs text-slate-500 mt-1">
                 <span>{{ row.count }} entries</span>
-                <span>{{ share(row.amount, total) | number:'1.0-1' }}%</span>
+                <span>{{ share(row.amount, total) | number: '1.0-1' }}%</span>
               </div>
             </div>
           }

@@ -12,7 +12,11 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "tauri:appimage": "tauri build --bundles appimage",
-    "tauri:deb": "tauri build --bundles deb"
+    "tauri:deb": "tauri build --bundles deb",
+    "lint": "eslint src",
+    "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
+    "format": "prettier --write \"src/**/*.{ts,html,css}\"",
+    "test:e2e": "playwright test"
   },
   "prettier": {
     "printWidth": 100,
@@ -29,12 +33,14 @@
   "private": true,
   "packageManager": "npm@11.13.0",
   "dependencies": {
+    "@angular/cdk": "^21.2.11",
     "@angular/common": "^21.2.11",
     "@angular/compiler": "^21.2.11",
     "@angular/core": "^21.2.11",
     "@angular/forms": "^21.2.11",
     "@angular/platform-browser": "^21.2.11",
     "@angular/router": "^21.2.11",
+    "@angular/service-worker": "^21.2.11",
     "@types/d3-sankey": "^0.12.5",
     "d3-sankey": "^0.12.3",
     "gsap": "^3.15.0",
@@ -49,16 +55,21 @@
     "@angular/build": "^21.2.9",
     "@angular/cli": "^21.2.9",
     "@angular/compiler-cli": "^21.2.11",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.2.4",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/cli": "^2.12.4",
     "@tauri-apps/plugin-notification": "^2.8.0",
     "@types/qrcode": "^1.5.6",
     "@types/three": "^0.171.0",
+    "angular-eslint": "^21.4.0",
+    "eslint": "^9.39.5",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.14",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4.2.4",
     "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^4.1.5"
   }
 }

@@ -5,7 +5,12 @@ import { FormsModule } from '@angular/forms';
 import { EMPTY, Subject, catchError, forkJoin, switchMap } from 'rxjs';
 import { BudgetsApi } from '../../core/data-access/budgets-api';
 import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
-import { FinanceBudget, FinanceBudgetInput, FinanceBudgetOverview, FinanceCategory } from '../../core/models';
+import {
+  FinanceBudget,
+  FinanceBudgetInput,
+  FinanceBudgetOverview,
+  FinanceCategory,
+} from '../../core/models';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
 import { MoneyPipe } from '../../shared/money.pipe';
 
@@ -19,7 +24,8 @@ import { MoneyPipe } from '../../shared/money.pipe';
 export class BudgetsComponent {
   private finance = inject(BudgetsApi);
   private refStore = inject(FinanceReferenceStore);
-  protected crud = inject<CrudFormController<FinanceBudgetInput, FinanceBudget>>(CrudFormController);
+  protected crud =
+    inject<CrudFormController<FinanceBudgetInput, FinanceBudget>>(CrudFormController);
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
   protected error = this.crud.error;
@@ -33,46 +39,58 @@ export class BudgetsComponent {
   private fetchTrigger = new Subject<void>();
 
   categoryNames = computed(() => {
-    return Array.from(new Set([
-      ...this.categories().map(c => c.name),
-      ...(this.overview()?.rows.map(r => r.category) ?? []),
-      this.selectedCategory(),
-      'Bank summaries',
-    ].filter(Boolean))).sort();
+    return Array.from(
+      new Set(
+        [
+          ...this.categories().map((c) => c.name),
+          ...(this.overview()?.rows.map((r) => r.category) ?? []),
+          this.selectedCategory(),
+          'Bank summaries',
+        ].filter(Boolean),
+      ),
+    ).sort();
   });
 
   constructor() {
     this.crud.configure({
-      create: input => this.finance.createBudget(input),
+      create: (input) => this.finance.createBudget(input),
       update: (id, input) => this.finance.updateBudget(id, input),
-      delete: id => this.finance.deleteBudget(id),
+      delete: (id) => this.finance.deleteBudget(id),
       toastSubject: 'Budget',
-      onSaved: () => { this.reset(); this.fetch(); },
-      onRemoved: () => { this.reset(); this.fetch(); },
+      onSaved: () => {
+        this.reset();
+        this.fetch();
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetch();
+      },
     });
-    this.fetchTrigger.pipe(
-      switchMap(() => {
-        this.loading.set(true);
-        return forkJoin({
-          overview: this.finance.budgetOverview(this.monthStartIso()),
-          categories: this.refStore.loadFinanceCategories(),
-        }).pipe(
-          catchError(() => {
-            this.loading.set(false);
-            return EMPTY;
-          }),
-        );
-      }),
-      takeUntilDestroyed(),
-    ).subscribe(r => {
-      this.overview.set(r.overview);
-      this.categories.set(r.categories);
-      if (!this.selectedCategory() && r.categories[0]) {
-        this.selectedCategory.set(r.categories[0].name);
-        this.model.category = r.categories[0].name;
-      }
-      this.loading.set(false);
-    });
+    this.fetchTrigger
+      .pipe(
+        switchMap(() => {
+          this.loading.set(true);
+          return forkJoin({
+            overview: this.finance.budgetOverview(this.monthStartIso()),
+            categories: this.refStore.loadFinanceCategories(),
+          }).pipe(
+            catchError(() => {
+              this.loading.set(false);
+              return EMPTY;
+            }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        this.overview.set(r.overview);
+        this.categories.set(r.categories);
+        if (!this.selectedCategory() && r.categories[0]) {
+          this.selectedCategory.set(r.categories[0].name);
+          this.model.category = r.categories[0].name;
+        }
+        this.loading.set(false);
+      });
     this.fetch();
   }
 

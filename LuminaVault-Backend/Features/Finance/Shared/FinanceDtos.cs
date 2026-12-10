@@ -20,14 +20,14 @@ public record FinanceTransactionDto(
     string Payee, string Category, decimal Amount, string? Description, string? Notes,
     string[] Tags, string? Symbol, decimal? Quantity, decimal? PricePerUnit,
     TransactionSplitDto[] Splits,
-    DateTime CreatedAt, DateTime UpdatedAt);
+    DateTime CreatedAt, DateTime UpdatedAt, string? Version = null);
 
 public record FinanceTransactionInput(
     int AccountId, int? TransferAccountId, FinanceTransactionKind Kind, FinanceTransactionStatus Status,
     DateTime OccurredOn, string Payee, string Category, decimal Amount,
     string? Description, string? Notes, string[] Tags,
     string? Symbol, decimal? Quantity, decimal? PricePerUnit,
-    TransactionSplitInput[]? Splits);
+    TransactionSplitInput[]? Splits, string? Version = null);
 
 public record TransactionSplitDto(int Id, string Category, decimal Amount, string? Notes, int SortOrder);
 
@@ -101,13 +101,13 @@ public record SubscriptionDto(
     BillingIntervalUnit BillingIntervalUnit, int BillingIntervalCount, int BillingIntervalDays,
     DateTime StartedOn,
     DateTime NextDueOn, bool AutoRenew, SubscriptionStatus Status, string? Notes,
-    decimal MonthlyAmount, DocumentAttachmentDto[] Attachments, DateTime CreatedAt, DateTime UpdatedAt);
+    decimal MonthlyAmount, DocumentAttachmentDto[] Attachments, DateTime CreatedAt, DateTime UpdatedAt, string? Version = null);
 
 public record SubscriptionInput(
     string Name, string Category, string? Provider, int? AccountId, decimal Amount, string Currency,
     BillingIntervalUnit? BillingIntervalUnit, int? BillingIntervalCount, int? BillingIntervalDays,
     DateTime StartedOn, DateTime NextDueOn, bool AutoRenew,
-    SubscriptionStatus Status, string? Notes);
+    SubscriptionStatus Status, string? Notes, string? Version = null);
 
 public record FinanceBudgetDto(
     int Id, string Category, DateTime Month, decimal LimitAmount, decimal Spent,

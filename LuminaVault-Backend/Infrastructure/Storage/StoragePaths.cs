@@ -5,7 +5,9 @@ namespace LuminaVault.Storage;
 /// to a mounted volume so all stateful files live in one place that survives image rebuilds.
 public sealed class StoragePaths
 {
+    public bool RestoredAtStartup { get; set; }
     public string DataDirectory { get; }
+    public string RestoreSessionResetPath => Path.Combine(DataDirectory, ".restore-reset-sessions");
     public string DatabasePath => Path.Combine(DataDirectory, "luminavault.db");
     public string UploadsDirectory => Path.Combine(DataDirectory, "uploads");
     public string LogsDirectory => Path.Combine(DataDirectory, "logs");

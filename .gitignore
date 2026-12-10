@@ -40,3 +40,8 @@ Thumbs.db
 
 # ── Docs ──────────────────────────────────────────────────────────────────────
 site/
+
+# Verification artifacts
+artifacts/
+LuminaVault-Frontend/playwright-report/
+LuminaVault-Frontend/test-results/

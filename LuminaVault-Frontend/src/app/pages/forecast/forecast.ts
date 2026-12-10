@@ -44,7 +44,11 @@ export class ForecastComponent {
   readonly chartHeight = CHART_HEIGHT;
 
   bounds = computed(() =>
-    computeChartBounds((this.forecast()?.daily ?? []).map(p => p.balance), true));
+    computeChartBounds(
+      (this.forecast()?.daily ?? []).map((p) => p.balance),
+      true,
+    ),
+  );
 
   zeroLineY = computed(() => {
     const { min, max } = this.bounds();
@@ -56,13 +60,14 @@ export class ForecastComponent {
 
   private paths = computed(() =>
     buildSvgAreaPaths(
-      (this.forecast()?.daily ?? []).map(p => p.balance),
+      (this.forecast()?.daily ?? []).map((p) => p.balance),
       this.bounds(),
       CHART_WIDTH,
       CHART_HEIGHT,
       PAD_X,
       PAD_Y,
-    ));
+    ),
+  );
 
   linePath = computed(() => this.paths().linePath);
   areaPath = computed(() => this.paths().areaPath);
@@ -73,7 +78,7 @@ export class ForecastComponent {
 
   constructor() {
     this.refStore.loadAccounts().subscribe({
-      next: a => this.accounts.set(a),
+      next: (a) => this.accounts.set(a),
       error: () => {},
     });
     this.fetch();
@@ -84,11 +89,11 @@ export class ForecastComponent {
     this.error.set(null);
     const accountId = this.accountFilter() ?? undefined;
     this.api.cashFlowForecast({ days: this.rangeDays(), accountId }).subscribe({
-      next: f => {
+      next: (f) => {
         this.forecast.set(f);
         this.loading.set(false);
       },
-      error: e => {
+      error: (e) => {
         this.error.set(extractHttpError(e, 'Could not load forecast.'));
         this.loading.set(false);
       },
@@ -119,10 +124,14 @@ export class ForecastComponent {
 
   sourceBadgeClass(source: ForecastEvent['source']): string {
     switch (source) {
-      case 'Subscription': return 'bg-amber-500/15 text-amber-200 border-amber-500/30';
-      case 'Pending': return 'bg-sky-500/15 text-sky-200 border-sky-500/30';
-      case 'Transfer': return 'bg-violet-500/15 text-violet-200 border-violet-500/30';
-      default: return 'bg-white/10 text-slate-200 border-white/20';
+      case 'Subscription':
+        return 'bg-amber-500/15 text-amber-200 border-amber-500/30';
+      case 'Pending':
+        return 'bg-sky-500/15 text-sky-200 border-sky-500/30';
+      case 'Transfer':
+        return 'bg-violet-500/15 text-violet-200 border-violet-500/30';
+      default:
+        return 'bg-white/10 text-slate-200 border-white/20';
     }
   }
 }

@@ -16,17 +16,20 @@ export class AccountsApi {
   }
 
   createFinanceAccount(input: FinanceAccountInput) {
-    return this.http.post<FinanceAccount>('/api/finance/accounts', input)
+    return this.http
+      .post<FinanceAccount>('/api/finance/accounts', input)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   updateFinanceAccount(id: number, input: FinanceAccountInput) {
-    return this.http.put<FinanceAccount>(`/api/finance/accounts/${id}`, input)
+    return this.http
+      .put<FinanceAccount>(`/api/finance/accounts/${id}`, input)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   deleteFinanceAccount(id: number) {
-    return this.http.delete<void>(`/api/finance/accounts/${id}`)
+    return this.http
+      .delete<void>(`/api/finance/accounts/${id}`)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

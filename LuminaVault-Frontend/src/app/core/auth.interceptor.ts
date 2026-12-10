@@ -1,11 +1,16 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError, tap } from 'rxjs';
 import { ToastService } from '../shared/toast/toast.service';
-import { getConfiguredServerUrl } from './api-base';
+import { getConfiguredServerUrl, isTauriEnvironment } from './api-base';
 import { AuthService } from './auth.service';
 
-const PUBLIC_AUTH_PATHS = ['/api/auth/login', '/api/auth/register', '/api/auth/status'];
+const PUBLIC_AUTH_PATHS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/status',
+  '/api/auth/refresh',
+];
 
 function isApiRequest(url: string): boolean {
   if (url.startsWith('/api/')) return true;
@@ -15,7 +20,7 @@ function isApiRequest(url: string): boolean {
 }
 
 function isPublicAuthRequest(url: string): boolean {
-  return PUBLIC_AUTH_PATHS.some(path => url.includes(path));
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
 }
 
 /// Attaches the JWT to LuminaVault API calls, then translates HTTP failure modes into
@@ -30,23 +35,44 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const toasts = inject(ToastService);
   const token = auth.token();
+  const server = getConfiguredServerUrl();
 
-  const authReq = token && isApiRequest(req.url)
-    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-    : req;
+  if (!isApiRequest(req.url)) return next(req);
+  const authReq = req.clone({
+    withCredentials: !isTauriEnvironment(),
+    setHeaders: {
+      'X-Lumina-Client': isTauriEnvironment() ? 'desktop' : 'web',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
 
   return next(authReq).pipe(
-    catchError(err => {
+    tap(() => {
+      if (server !== getConfiguredServerUrl())
+        throw new Error('Server changed during the request.');
+    }),
+    catchError((err) => {
+      if (server !== getConfiguredServerUrl())
+        return throwError(() => new Error('Server changed during the request.'));
       if (err instanceof HttpErrorResponse) {
         if (err.status === 401 && !isPublicAuthRequest(req.url)) {
-          // AuthService.logout() clears credentials and navigates to /login.
-          auth.logout();
+          return auth.refresh().pipe(
+            catchError((refreshError) => {
+              auth.logout(false);
+              return throwError(() => refreshError);
+            }),
+            switchMap((response) =>
+              server === getConfiguredServerUrl()
+                ? next(authReq.clone({ setHeaders: { Authorization: `Bearer ${response.token}` } }))
+                : throwError(() => new Error('Server changed during the request.')),
+            ),
+          );
         } else if (err.status === 0) {
           toasts.error('Cannot reach the server. Check that the backend is running.');
         } else if (err.status === 408 || err.status === 504) {
           toasts.warning('The request took too long. Try again or with smaller input.');
         } else if (err.status >= 500) {
-          const detail = typeof err.error?.error === 'string' ? err.error.error : null;
+          const detail = err.error?.detail ?? err.error?.error;
           toasts.error(detail ?? `Server error (${err.status}). Check the logs.`);
         }
       }

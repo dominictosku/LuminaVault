@@ -39,7 +39,7 @@ export class GoalsComponent {
   statuses = SAVINGS_GOAL_STATUSES;
   model: SavingsGoalInput = this.defaultModel();
 
-  activeGoals = computed(() => this.goals().filter(g => g.status === 'Active'));
+  activeGoals = computed(() => this.goals().filter((g) => g.status === 'Active'));
   totals = computed(() => {
     const goals = this.activeGoals();
     const target = goals.reduce((sum, g) => sum + g.targetAmount, 0);
@@ -54,12 +54,18 @@ export class GoalsComponent {
 
   constructor() {
     this.crud.configure({
-      create: input => this.api.createGoal(input),
+      create: (input) => this.api.createGoal(input),
       update: (id, input) => this.api.updateGoal(id, input),
-      delete: id => this.api.deleteGoal(id),
+      delete: (id) => this.api.deleteGoal(id),
       toastSubject: 'Goal',
-      onSaved: () => { this.reset(); this.fetch(); },
-      onRemoved: () => { this.reset(); this.fetch(); },
+      onSaved: () => {
+        this.reset();
+        this.fetch();
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetch();
+      },
     });
     this.fetch();
   }
@@ -70,7 +76,7 @@ export class GoalsComponent {
       goals: this.api.listGoals(this.includeInactive()),
       accounts: this.refStore.loadAccounts(),
     }).subscribe({
-      next: r => {
+      next: (r) => {
         this.goals.set(r.goals);
         this.accounts.set(r.accounts);
         this.loading.set(false);
@@ -104,7 +110,7 @@ export class GoalsComponent {
       this.crud.error.set('Goal name is required.');
       return;
     }
-    const account = this.accounts().find(a => a.id === this.model.accountId);
+    const account = this.accounts().find((a) => a.id === this.model.accountId);
     const input: SavingsGoalInput = {
       ...this.model,
       name: this.model.name.trim(),
@@ -125,7 +131,7 @@ export class GoalsComponent {
   }
 
   onAccountChange() {
-    const account = this.accounts().find(a => a.id === this.model.accountId);
+    const account = this.accounts().find((a) => a.id === this.model.accountId);
     if (account) this.model.currency = account.currency;
   }
 

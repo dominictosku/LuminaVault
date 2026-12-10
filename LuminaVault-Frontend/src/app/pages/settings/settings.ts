@@ -1,3 +1,4 @@
+import { SettingsPreferencesComponent } from './settings-preferences';
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { SettingsCategoriesComponent } from './settings-categories';
 import { SettingsConnectionComponent } from './settings-connection';
@@ -5,11 +6,13 @@ import { SettingsRatesComponent } from './settings-rates';
 import { SettingsRulesComponent } from './settings-rules';
 import { SettingsSecurityComponent } from './settings-security';
 
-export type SettingsTab = 'assets' | 'finance' | 'rules' | 'rates' | 'security' | 'connection';
+export type SettingsTab =
+  'preferences' | 'assets' | 'finance' | 'rules' | 'rates' | 'security' | 'connection';
 
 @Component({
   selector: 'app-settings',
   imports: [
+    SettingsPreferencesComponent,
     SettingsCategoriesComponent,
     SettingsRulesComponent,
     SettingsRatesComponent,
@@ -23,6 +26,7 @@ export class SettingsComponent {
   tab = signal<SettingsTab>('assets');
 
   readonly tabs: { id: SettingsTab; label: string }[] = [
+    { id: 'preferences', label: 'Preferences' },
     { id: 'assets', label: 'Asset categories' },
     { id: 'finance', label: 'Transaction & subscription categories' },
     { id: 'rules', label: 'Category rules' },

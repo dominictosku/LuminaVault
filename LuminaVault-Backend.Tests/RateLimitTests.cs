@@ -14,7 +14,7 @@ public class RateLimitTests
         const int permitLimit = 10;
         using var factory = new LuminaVaultFactory("Development", new Dictionary<string, string?>
         {
-            ["RateLimiting:LoginPermitLimit"] = permitLimit.ToString(),
+            ["RateLimiting:LoginPermitLimit"] = permitLimit.ToString(System.Globalization.CultureInfo.InvariantCulture),
         });
         var http = factory.CreateClient();
         var wrongCredentials = new { username = "nobody", password = "wrong-password" };

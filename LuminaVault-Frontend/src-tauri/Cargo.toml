@@ -16,6 +16,10 @@ tauri-build = { version = "2.7.4", features = [] }
 
 [dependencies]
 log = "0.4"
-tauri = { version = "2.12.5", features = [] }
+tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-notification = "2"
+
+tauri-plugin-window-state = "2"
+tauri-plugin-dialog = "2"
+keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }

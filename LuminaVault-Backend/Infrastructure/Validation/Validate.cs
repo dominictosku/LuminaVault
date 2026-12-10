@@ -10,17 +10,17 @@ public static class Validate
 {
     public static IResult? Required(string? value, string fieldDisplayName) =>
         string.IsNullOrWhiteSpace(value)
-            ? Problem.BadRequest($"{fieldDisplayName} is required.")
+            ? Problem.BadRequest($"{fieldDisplayName} is required.", fieldDisplayName)
             : null;
 
     public static IResult? Positive(decimal value, string fieldDisplayName) =>
         value <= 0
-            ? Problem.BadRequest($"{fieldDisplayName} must be greater than zero.")
+            ? Problem.BadRequest($"{fieldDisplayName} must be greater than zero.", fieldDisplayName)
             : null;
 
     public static IResult? NonNegative(decimal value, string fieldDisplayName) =>
         value < 0
-            ? Problem.BadRequest($"{fieldDisplayName} cannot be negative.")
+            ? Problem.BadRequest($"{fieldDisplayName} cannot be negative.", fieldDisplayName)
             : null;
 
     public static async Task<IResult?> FinanceAccountExists(

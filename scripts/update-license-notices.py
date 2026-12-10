@@ -25,7 +25,7 @@ def read(path):
 
 
 def text_file(text):
-    return (text.rstrip() + "\n").encode("utf-8")
+    return ("\n".join(line.rstrip() for line in text.rstrip().splitlines()) + "\n").encode("utf-8")
 
 
 def person(value):
@@ -120,14 +120,17 @@ def main():
     if digest != manifest["languageModelSha256"]:
         raise ValueError("The OCR language model changed; verify its origin and update provenance")
     outputs[model_dir / "LICENSE.txt"] = text_file(apache_terms)
+    german_digest = hashlib.sha256((model_dir / "deu.traineddata.gz").read_bytes()).hexdigest()
+    if german_digest != manifest["germanLanguageModelSha256"]:
+        raise ValueError("German OCR language model changed; verify its provenance")
     outputs[model_dir / "NOTICE.txt"] = text_file(
-        "English OCR language model for Tesseract.js\n\n"
-        "File: eng.traineddata.gz (4.0.0_best_int)\n"
+        "English and German OCR language models for Tesseract.js\n\n"
+        "Files: eng.traineddata.gz, deu.traineddata.gz (4.0.0_best_int)\n"
         "Upstream: naptha/tessdata, Tesseract OCR project and contributors\n"
-        f"Source: https://github.com/naptha/tessdata/blob/{manifest['languageModelRevision']}/4.0.0_best_int/eng.traineddata.gz\n"
-        f"SHA-256: {digest}\n"
+        f"Source: https://github.com/naptha/tessdata/tree/{manifest['languageModelRevision']}/4.0.0_best_int\n"
+        f"SHA-256 (eng): {digest}\nSHA-256 (deu): {german_digest}\n"
         "License: Apache-2.0; see LICENSE.txt in this directory.\n"
-        "The compressed file is redistributed unchanged.\n"
+        "The compressed files are redistributed unchanged.\n"
         "Additional worker, WASM and native-library notices: /THIRD_PARTY_NOTICES.txt\n")
 
     backend_sections = [intro, "Backend restored dependency graph, including design-time dependencies.\n"
@@ -159,6 +162,8 @@ def main():
         has_license = any(LICENSE_NAME.match(p.name) for p in files)
         if identity == "BCrypt.Net-Next/4.0.3":
             section += "\n" + source_section("bcrypt-4.0.3.txt")
+        elif identity.startswith(("Polly.Core/8.4.2", "Polly.Extensions/8.4.2", "Polly.RateLimiting/8.4.2")):
+            section += "\n" + source_section("polly-8.4.2.txt")
         elif not has_license:
             if license_id not in ("MIT", "Apache-2.0"):
                 raise ValueError(f"Review missing license text: {identity} ({license_id})")

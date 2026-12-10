@@ -100,7 +100,10 @@ describe('starFieldPositions', () => {
 
   it('draws exactly three random values per star and is deterministic for a fixed rng', () => {
     let calls = 0;
-    const rng = () => { calls++; return 0.5; };
+    const rng = () => {
+      calls++;
+      return 0.5;
+    };
     const pos = starFieldPositions(2, rng);
     expect(calls).toBe(6);
     // r = 75, theta = π, phi = π/2 → x = -75, y = 0

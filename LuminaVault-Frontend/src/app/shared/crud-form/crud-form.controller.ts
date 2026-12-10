@@ -1,7 +1,10 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { extractHttpError } from '../../core/format';
-import { ConfirmDialogOptions, ConfirmDialogService } from '../confirm-dialog/confirm-dialog.service';
+import {
+  ConfirmDialogOptions,
+  ConfirmDialogService,
+} from '../confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../toast/toast.service';
 
 export interface CrudFormConfig<TInput, TEntity> {
@@ -74,14 +77,14 @@ export class CrudFormController<TInput, TEntity> {
     const isUpdate = id != null;
     const op = isUpdate ? this.config.update(id, input) : this.config.create(input);
     op.subscribe({
-      next: entity => {
+      next: (entity) => {
         this.saving.set(false);
         if (this.config.toastSubject) {
           this.toast.success(`${this.config.toastSubject} ${isUpdate ? 'updated' : 'created'}.`);
         }
         this.config.onSaved?.(entity);
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         this.error.set(extractHttpError(e, this.config.saveErrorFallback ?? 'Save failed.'));
       },
@@ -103,7 +106,7 @@ export class CrudFormController<TInput, TEntity> {
         }
         this.config.onRemoved?.();
       },
-      error: e => {
+      error: (e) => {
         this.saving.set(false);
         const msg = extractHttpError(e, 'Delete failed.');
         this.error.set(msg);

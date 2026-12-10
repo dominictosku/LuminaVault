@@ -154,7 +154,7 @@ public sealed class FinanceSummaryService
 
         var series = MonthlyIncomeExpenseSeries(monthStart, 6, windowedTransactions, windowedSummaries, rateHistory)
             .Select(p => new FinanceSummaryMonthPointDto(
-                p.Month.ToString("MMM yyyy"),
+                p.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
                 p.Income,
                 p.Expenses,
                 p.Income - p.Expenses))
@@ -306,7 +306,7 @@ public sealed class FinanceSummaryService
                     .Where(t => !HasSummaryFor(t.AccountId, t.OccurredOn, monthSummaryKeys))
                     .ToList();
                 return new StatisticsMonthPointDto(
-                    p.Month.ToString("MMM yyyy"),
+                    p.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
                     p.Income,
                     p.Expenses,
                     p.Income - p.Expenses,

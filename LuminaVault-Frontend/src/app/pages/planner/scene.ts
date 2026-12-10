@@ -55,7 +55,8 @@ export class PlannerScene {
   private state: PlannerState = { mode: 'overview' };
   private hoveredItem: Item | null = null;
 
-  private dragging: { mesh: FurnitureMesh; offset: THREE.Vector3; plane: THREE.Plane } | null = null;
+  private dragging: { mesh: FurnitureMesh; offset: THREE.Vector3; plane: THREE.Plane } | null =
+    null;
   private starField!: THREE.Points;
 
   constructor(host: HTMLElement, cb: SceneCallbacks) {
@@ -134,7 +135,8 @@ export class PlannerScene {
 
     for (const it of items) {
       if (it.furnitureId) {
-        if (!this.itemsByFurniture.has(it.furnitureId)) this.itemsByFurniture.set(it.furnitureId, []);
+        if (!this.itemsByFurniture.has(it.furnitureId))
+          this.itemsByFurniture.set(it.furnitureId, []);
         this.itemsByFurniture.get(it.furnitureId)!.push(it);
       } else if (it.roomId) {
         if (!this.looseItemsByRoom.has(it.roomId)) this.looseItemsByRoom.set(it.roomId, []);
@@ -153,8 +155,10 @@ export class PlannerScene {
       this.rooms.push(buildRoomMesh(r, this.looseItemsByRoom.get(r.id) ?? [], ctx));
     }
     for (const f of furniture) {
-      const room = this.rooms.find(rm => rm.data.id === f.roomId);
-      this.furniture.push(buildFurnitureMeshNode(f, room, this.itemsByFurniture.get(f.id) ?? [], ctx));
+      const room = this.rooms.find((rm) => rm.data.id === f.roomId);
+      this.furniture.push(
+        buildFurnitureMeshNode(f, room, this.itemsByFurniture.get(f.id) ?? [], ctx),
+      );
     }
 
     this.animator.applyMode(this.state, this.rooms, this.furniture);
@@ -174,7 +178,7 @@ export class PlannerScene {
       this.raycaster.setFromCamera(this.pointer, this.camera);
       const hit = new THREE.Vector3();
       if (this.raycaster.ray.intersectPlane(this.dragging.plane, hit)) {
-        const room = this.rooms.find(r => r.data.id === this.dragging!.mesh.data.roomId);
+        const room = this.rooms.find((r) => r.data.id === this.dragging!.mesh.data.roomId);
         if (room) {
           const localX = hit.x - room.data.x - this.dragging.offset.x;
           const localZ = hit.z - room.data.z - this.dragging.offset.z;
@@ -192,10 +196,10 @@ export class PlannerScene {
 
     let hoverTargets: THREE.Mesh[] | null = null;
     if (this.state.mode === 'furniture' && this.state.furniture) {
-      const fmesh = this.furniture.find(fm => fm.data.id === this.state.furniture!.id);
+      const fmesh = this.furniture.find((fm) => fm.data.id === this.state.furniture!.id);
       if (fmesh) hoverTargets = fmesh.itemMarkers;
     } else if (this.state.mode === 'room' && this.state.room) {
-      const room = this.rooms.find(rm => rm.data.id === this.state.room!.id);
+      const room = this.rooms.find((rm) => rm.data.id === this.state.room!.id);
       if (room) hoverTargets = room.looseItemMarkers;
     }
     if (hoverTargets) {
@@ -212,26 +216,37 @@ export class PlannerScene {
   private onPointerDown = (e: PointerEvent) => {
     if (this.state.mode !== 'overview' || e.button !== 0 || !e.shiftKey) return;
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.furniture.map(f => f.group), true);
+    const hits = this.raycaster.intersectObjects(
+      this.furniture.map((f) => f.group),
+      true,
+    );
     if (!hits.length) return;
     const fid = findFurnitureIdInAncestors(hits[0].object);
     if (fid == null) return;
-    const fmesh = this.furniture.find(fm => fm.data.id === fid);
+    const fmesh = this.furniture.find((fm) => fm.data.id === fid);
     if (!fmesh) return;
     e.preventDefault();
     this.controls.enabled = false;
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const hit = new THREE.Vector3();
     this.raycaster.ray.intersectPlane(plane, hit);
-    const room = this.rooms.find(r => r.data.id === fmesh.data.roomId);
+    const room = this.rooms.find((r) => r.data.id === fmesh.data.roomId);
     const localOffsetX = hit.x - (room ? room.data.x + fmesh.data.x : fmesh.group.position.x);
     const localOffsetZ = hit.z - (room ? room.data.z + fmesh.data.z : fmesh.group.position.z);
-    this.dragging = { mesh: fmesh, offset: new THREE.Vector3(localOffsetX, 0, localOffsetZ), plane };
+    this.dragging = {
+      mesh: fmesh,
+      offset: new THREE.Vector3(localOffsetX, 0, localOffsetZ),
+      plane,
+    };
   };
 
   private onPointerUp = () => {
     if (this.dragging) {
-      this.cb.onMoveFurniture(this.dragging.mesh.data, this.dragging.mesh.data.x, this.dragging.mesh.data.z);
+      this.cb.onMoveFurniture(
+        this.dragging.mesh.data,
+        this.dragging.mesh.data.x,
+        this.dragging.mesh.data.z,
+      );
     }
     this.dragging = null;
     this.controls.enabled = true;
@@ -242,7 +257,7 @@ export class PlannerScene {
     this.raycaster.setFromCamera(this.pointer, this.camera);
 
     if (this.state.mode === 'furniture' && this.state.furniture) {
-      const fmesh = this.furniture.find(fm => fm.data.id === this.state.furniture!.id);
+      const fmesh = this.furniture.find((fm) => fm.data.id === this.state.furniture!.id);
       if (fmesh) {
         const itemHits = this.raycaster.intersectObjects(fmesh.itemMarkers, true);
         if (itemHits.length) {
@@ -257,7 +272,7 @@ export class PlannerScene {
     }
 
     if (this.state.mode === 'room' && this.state.room) {
-      const room = this.rooms.find(rm => rm.data.id === this.state.room!.id);
+      const room = this.rooms.find((rm) => rm.data.id === this.state.room!.id);
       if (room) {
         const itemHits = this.raycaster.intersectObjects(room.looseItemMarkers, true);
         if (itemHits.length) {
@@ -271,21 +286,29 @@ export class PlannerScene {
       }
     }
 
-    const fhits = this.raycaster.intersectObjects(this.furniture.map(f => f.group), true);
+    const fhits = this.raycaster.intersectObjects(
+      this.furniture.map((f) => f.group),
+      true,
+    );
     if (fhits.length) {
       const fid = findFurnitureIdInAncestors(fhits[0].object);
       if (fid != null) {
-        const fmesh = this.furniture.find(f => f.data.id === fid);
-        if (fmesh) { this.cb.onSelectFurniture(fmesh.data); return; }
+        const fmesh = this.furniture.find((f) => f.data.id === fid);
+        if (fmesh) {
+          this.cb.onSelectFurniture(fmesh.data);
+          return;
+        }
       }
     }
 
     const candidates: THREE.Object3D[] = [];
-    for (const r of this.rooms) { candidates.push(r.floor, ...r.walls); }
+    for (const r of this.rooms) {
+      candidates.push(r.floor, ...r.walls);
+    }
     const rhits = this.raycaster.intersectObjects(candidates, false);
     if (rhits.length) {
       const rid = rhits[0].object.userData['roomId'] as number;
-      const room = this.rooms.find(r => r.data.id === rid);
+      const room = this.rooms.find((r) => r.data.id === rid);
       if (room) this.cb.onSelectRoom(room.data);
     }
   };
@@ -338,6 +361,7 @@ export class PlannerScene {
     disposeObject3D(this.scene);
     this.renderer.dispose();
     this.controls.dispose();
-    if (this.renderer.domElement.parentNode) this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+    if (this.renderer.domElement.parentNode)
+      this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
   }
 }

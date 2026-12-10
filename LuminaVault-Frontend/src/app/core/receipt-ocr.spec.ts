@@ -35,7 +35,7 @@ describe('parseReceipt', () => {
   });
 
   it('parses Swiss apostrophe-separated thousands', () => {
-    const ocr = ['BUILDER AG', 'Total CHF      1\'234.50'].join('\n');
+    const ocr = ['BUILDER AG', "Total CHF      1'234.50"].join('\n');
     const r = parseReceipt(ocr);
     expect(r.amount).toBe(1234.5);
   });

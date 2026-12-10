@@ -14,68 +14,133 @@
       <div class="surface p-3 grid grid-cols-1 md:grid-cols-[1fr_180px_150px_150px] gap-3">
         <div class="relative">
           <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"></i>
-          <input class="input pl-9" placeholder="Search payee, category, notes"
-                 [(ngModel)]="query" (ngModelChange)="debouncedFetch()" />
+          <input
+            aria-label="Search"
+            class="input pl-9"
+            placeholder="Search payee, category, notes"
+            [(ngModel)]="query"
+            (ngModelChange)="debouncedFetch()"
+          />
         </div>
-        <select class="select" [(ngModel)]="accountFilter" (ngModelChange)="fetch()">
+        <select
+          aria-label="Filter by account"
+          class="select"
+          [(ngModel)]="accountFilter"
+          (ngModelChange)="fetch()"
+        >
           <option [ngValue]="null">All accounts</option>
-          @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }}</option> }
+          @for (a of accounts(); track a.id) {
+            <option [ngValue]="a.id">{{ a.name }}</option>
+          }
         </select>
-        <select class="select" [(ngModel)]="kindFilter" (ngModelChange)="fetch()">
+        <select
+          aria-label="Filter by transaction kind"
+          class="select"
+          [(ngModel)]="kindFilter"
+          (ngModelChange)="fetch()"
+        >
           <option [ngValue]="null">All types</option>
-          @for (k of kinds; track k) { <option [ngValue]="k">{{ k }}</option> }
+          @for (k of kinds; track k) {
+            <option [ngValue]="k">{{ k }}</option>
+          }
         </select>
         <div class="flex gap-2">
           <div class="relative flex-1">
-            <i class="pi pi-calendar absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"></i>
+            <i
+              class="pi pi-calendar absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+            ></i>
             <!-- Firefox renders type=month as a plain text field, so the native placeholder
                  shows there and guides the format; Chromium ignores it and draws its picker. -->
-            <input class="input pl-9" type="month" aria-label="Filter by month" placeholder="YYYY-MM"
-                   [ngModel]="monthFilter()" (ngModelChange)="setMonthFilter($event || '')" />
+            <input
+              class="input pl-9"
+              type="month"
+              aria-label="Filter by month"
+              placeholder="YYYY-MM"
+              [ngModel]="monthFilter()"
+              (ngModelChange)="setMonthFilter($event || '')"
+            />
           </div>
           @if (monthFilter()) {
-            <button type="button" class="btn btn-ghost px-3" title="Clear month filter" (click)="setMonthFilter('')">
+            <button
+              type="button"
+              class="btn btn-ghost px-3"
+              title="Clear month filter"
+              (click)="setMonthFilter('')"
+            >
               <i class="pi pi-times"></i>
             </button>
           }
         </div>
-          </div>
+      </div>
 
-          <div class="surface p-3 flex flex-wrap items-center gap-2">
-            @if (hasActiveFilters()) {
-              @if (query) { <button class="tag" type="button" (click)="clearFilter('q')">Search: {{ query }} ×</button> }
-              @if (accountFilter != null) { <button class="tag" type="button" (click)="clearFilter('account')">Account filter ×</button> }
-              @if (kindFilter) { <button class="tag" type="button" (click)="clearFilter('kind')">Type: {{ kindFilter }} ×</button> }
-              @if (monthFilter()) { <button class="tag" type="button" (click)="clearFilter('month')">Month: {{ monthFilter() }} ×</button> }
-              <button class="btn btn-ghost !py-1 !px-2 text-xs" type="button" (click)="clearFilters()">Clear all</button>
-            } @else {
-              <span class="text-xs text-slate-500">No active filters</span>
-            }
-            <div class="ml-auto flex flex-wrap gap-2">
-              <select class="select !w-44" (change)="applyFilterPreset(filterPresets()[$any($event.target).selectedIndex - 1])">
-                <option>Apply preset</option>
-                @for (preset of filterPresets(); track preset.name) { <option>{{ preset.name }}</option> }
-              </select>
-              <input class="input !w-36" placeholder="Preset name" [(ngModel)]="presetName" />
-              <button class="btn btn-ghost" type="button" (click)="saveFilterPreset()"><i class="pi pi-save"></i></button>
-            </div>
-          </div>
-
-          @if (selectedCount() > 0) {
-            <app-transaction-bulk-bar
-              [selectedCount]="selectedCount()"
-              [categories]="categories()"
-              [statuses]="statuses"
-              [applying]="bulkApplying()"
-              (clearSelection)="clearSelection()"
-              (applyCategory)="bulkApplyCategory($event)"
-              (applyStatus)="bulkApplyStatus($event)"
-              (deleteSelected)="bulkDelete()" />
+      <div class="surface p-3 flex flex-wrap items-center gap-2">
+        @if (hasActiveFilters()) {
+          @if (query) {
+            <button class="tag" type="button" (click)="clearFilter('q')">
+              Search: {{ query }} ×
+            </button>
           }
+          @if (accountFilter != null) {
+            <button class="tag" type="button" (click)="clearFilter('account')">
+              Account filter ×
+            </button>
+          }
+          @if (kindFilter) {
+            <button class="tag" type="button" (click)="clearFilter('kind')">
+              Type: {{ kindFilter }} ×
+            </button>
+          }
+          @if (monthFilter()) {
+            <button class="tag" type="button" (click)="clearFilter('month')">
+              Month: {{ monthFilter() }} ×
+            </button>
+          }
+          <button class="btn btn-ghost !py-1 !px-2 text-xs" type="button" (click)="clearFilters()">
+            Clear all
+          </button>
+        } @else {
+          <span class="text-xs text-slate-500">No active filters</span>
+        }
+        <div class="ml-auto flex flex-wrap gap-2">
+          <select
+            class="select !w-44"
+            (change)="applyFilterPreset(filterPresets()[$any($event.target).selectedIndex - 1])"
+          >
+            <option>Apply preset</option>
+            @for (preset of filterPresets(); track preset.name) {
+              <option>{{ preset.name }}</option>
+            }
+          </select>
+          <input
+            aria-label="Filter preset name"
+            class="input !w-36"
+            placeholder="Preset name"
+            [(ngModel)]="presetName"
+          />
+          <button class="btn btn-ghost" type="button" (click)="saveFilterPreset()">
+            <i class="pi pi-save"></i>
+          </button>
+        </div>
+      </div>
 
-          @if (loading()) {
+      @if (selectedCount() > 0) {
+        <app-transaction-bulk-bar
+          [selectedCount]="selectedCount()"
+          [categories]="categories()"
+          [statuses]="statuses"
+          [applying]="bulkApplying()"
+          (clearSelection)="clearSelection()"
+          (applyCategory)="bulkApplyCategory($event)"
+          (applyStatus)="bulkApplyStatus($event)"
+          (deleteSelected)="bulkDelete()"
+        />
+      }
+
+      @if (loading()) {
         <div class="space-y-2">
-          @for (_ of [1,2,3,4,5,6]; track _) { <div class="surface h-16 animate-pulse"></div> }
+          @for (_ of [1, 2, 3, 4, 5, 6]; track _) {
+            <div class="surface h-16 animate-pulse"></div>
+          }
         </div>
       } @else if (transactions().length === 0) {
         <div class="surface p-8 text-center">
@@ -95,68 +160,106 @@
         </div>
       } @else {
         <div class="surface overflow-hidden">
-          <div class="hidden md:grid grid-cols-[36px_110px_1fr_150px_130px] gap-3 px-4 py-2 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">
+          <div
+            class="hidden md:grid grid-cols-[36px_110px_1fr_150px_130px] gap-3 px-4 py-2 text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800"
+          >
             <div>
-              <input type="checkbox" class="accent-sky-400 cursor-pointer"
-                     [checked]="allVisibleSelected()" (change)="toggleAllVisible()"
-                     aria-label="Select all visible transactions" />
+              <input
+                type="checkbox"
+                class="accent-sky-400 cursor-pointer"
+                [checked]="allVisibleSelected()"
+                (change)="toggleAllVisible()"
+                aria-label="Select all visible transactions"
+              />
             </div>
-            <div>Date</div><div>Details</div><div>Account</div><div class="text-right">Amount</div>
+            <div>Date</div>
+            <div>Details</div>
+            <div>Account</div>
+            <div class="text-right">Amount</div>
           </div>
-          <div class="divide-y divide-slate-800">
-            @for (t of filteredTransactions(); track t.id) {
-              <div class="w-full grid grid-cols-[36px_1fr] md:grid-cols-[36px_110px_1fr_150px_130px] gap-3 px-4 py-3 hover:bg-slate-900/70 transition cursor-pointer"
-                   (click)="editTransaction(t)"
-                   (keydown.enter)="editTransaction(t)"
-                   (keydown.space)="$event.preventDefault(); editTransaction(t)"
-                   role="button" tabindex="0">
-                <div class="flex items-center" (click)="$event.stopPropagation()">
-                  <input type="checkbox" class="accent-sky-400 cursor-pointer"
-                         [checked]="isSelected(t.id)" (change)="toggleRow(t.id)"
-                         attr.aria-label="Select transaction {{ t.payee }}" />
+          <cdk-virtual-scroll-viewport class="block h-[65vh] min-h-96" [itemSize]="rowHeight()">
+            <div
+              *cdkVirtualFor="let t of filteredTransactions(); trackBy: transactionId"
+              [style.height.px]="rowHeight()"
+              class="border-b border-slate-800 w-full grid grid-cols-[36px_1fr] md:grid-cols-[36px_110px_1fr_150px_130px] gap-3 px-4 py-3 hover:bg-slate-900/70 transition cursor-pointer"
+              (click)="editTransaction(t)"
+              (keydown.enter)="editTransaction(t)"
+              (keydown.space)="$event.preventDefault(); editTransaction(t)"
+              role="button"
+              tabindex="0"
+            >
+              <div class="flex items-center" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  class="accent-sky-400 cursor-pointer"
+                  [checked]="isSelected(t.id)"
+                  (change)="toggleRow(t.id)"
+                  attr.aria-label="Select transaction {{ t.payee }}"
+                />
+              </div>
+              <div class="text-sm text-slate-400">{{ t.occurredOn | date: 'MMM d, y' }}</div>
+              <div class="min-w-0">
+                <div class="font-medium truncate flex items-center gap-2">
+                  <span>{{ t.payee }}</span>
+                  @if (isTradeKind(t.kind)) {
+                    <span
+                      class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-500/30"
+                    >
+                      {{ t.kind }}
+                      @if (t.symbol) {
+                        · {{ t.symbol }}
+                      }
+                    </span>
+                  }
+                  @if (t.splits.length > 0) {
+                    <span
+                      class="text-[10px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-200 border border-teal-500/30"
+                      title="{{ t.splits.length }} split categories"
+                    >
+                      <i class="pi pi-list text-[9px]"></i> {{ t.splits.length }}
+                    </span>
+                  }
                 </div>
-                <div class="text-sm text-slate-400">{{ t.occurredOn | date:'MMM d, y' }}</div>
-                <div class="min-w-0">
-                  <div class="font-medium truncate flex items-center gap-2">
-                    <span>{{ t.payee }}</span>
-                    @if (isTradeKind(t.kind)) {
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-500/30">
-                        {{ t.kind }}@if (t.symbol) { · {{ t.symbol }} }
-                      </span>
+                <div class="text-xs text-slate-500 truncate">
+                  @if (t.splits.length > 0) {
+                    {{ t.splits[0].category }}
+                    @if (t.splits.length > 1) {
+                      + {{ t.splits.length - 1 }} more
                     }
-                    @if (t.splits.length > 0) {
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-200 border border-teal-500/30"
-                            title="{{ t.splits.length }} split categories">
-                        <i class="pi pi-list text-[9px]"></i> {{ t.splits.length }}
-                      </span>
-                    }
-                  </div>
-                  <div class="text-xs text-slate-500 truncate">
-                    @if (t.splits.length > 0) {
-                      {{ t.splits[0].category }}@if (t.splits.length > 1) { + {{ t.splits.length - 1 }} more }
-                    } @else {
-                      {{ t.category }}
-                    }
-                    @if (t.kind === 'Transfer') { · {{ t.transferAccountName || 'Transfer' }} }
-                    @if (t.quantity && t.pricePerUnit) {
-                      · {{ t.quantity }} × {{ t.pricePerUnit | money:accountCurrency(t.accountId) }}
-                    }
-                  </div>
-                </div>
-                <div class="text-sm text-slate-400 truncate">{{ t.accountName || 'Account' }}</div>
-                <div class="text-right font-medium"
-                     [class.text-emerald-300]="isPositiveKind(t.kind)"
-                     [class.text-red-300]="isNegativeKind(t.kind)">
-                  {{ sign(t.kind) }}{{ t.amount | money:accountCurrency(t.accountId) }}
+                  } @else {
+                    {{ t.category }}
+                  }
+                  @if (t.kind === 'Transfer') {
+                    · {{ t.transferAccountName || 'Transfer' }}
+                  }
+                  @if (t.quantity && t.pricePerUnit) {
+                    · {{ t.quantity }} × {{ t.pricePerUnit | money: accountCurrency(t.accountId) }}
+                  }
                 </div>
               </div>
-            }
-          </div>
+              <div class="text-sm text-slate-400 truncate">{{ t.accountName || 'Account' }}</div>
+              <div
+                class="text-right font-medium"
+                [class.text-emerald-300]="isPositiveKind(t.kind)"
+                [class.text-red-300]="isNegativeKind(t.kind)"
+              >
+                {{ sign(t.kind) }}{{ t.amount | money: accountCurrency(t.accountId) }}
+              </div>
+            </div>
+          </cdk-virtual-scroll-viewport>
           @if (nextCursor()) {
             <div class="px-4 py-3 border-t border-white/5 flex justify-center">
-              <button type="button" class="btn btn-ghost text-sm" (click)="loadMore()" [disabled]="loadingMore()">
-                @if (loadingMore()) { <i class="pi pi-spin pi-spinner"></i> Loading… }
-                @else { <i class="pi pi-arrow-down"></i> Load older transactions }
+              <button
+                type="button"
+                class="btn btn-ghost text-sm"
+                (click)="loadMore()"
+                [disabled]="loadingMore()"
+              >
+                @if (loadingMore()) {
+                  <i class="pi pi-spin pi-spinner"></i> Loading…
+                } @else {
+                  <i class="pi pi-arrow-down"></i> Load older transactions
+                }
               </button>
             </div>
           }
@@ -171,19 +274,26 @@
           {{ editingId() ? 'Edit transaction' : 'New transaction' }}
         </h2>
         @if (!editingId()) {
-          <label class="btn btn-ghost text-xs cursor-pointer"
-                 [class.opacity-60]="ocrRunning()"
-                 [class.pointer-events-none]="ocrRunning()"
-                 title="Scan a receipt photo to pre-fill the form. OCR runs entirely in your browser.">
+          <label
+            class="btn btn-ghost text-xs cursor-pointer"
+            [class.opacity-60]="ocrRunning()"
+            [class.pointer-events-none]="ocrRunning()"
+            title="Scan a receipt photo to pre-fill the form. OCR runs entirely in your browser."
+          >
             @if (ocrRunning()) {
               <i class="pi pi-spin pi-spinner"></i>
-              <span>Scanning… {{ (ocrProgress() * 100) | number:'1.0-0' }}%</span>
+              <span>Scanning… {{ ocrProgress() * 100 | number: '1.0-0' }}%</span>
             } @else {
               <i class="pi pi-camera"></i>
               <span>Scan receipt</span>
             }
-            <input #receiptFile type="file" accept="image/*" class="hidden"
-                   (change)="scanReceipt(receiptFile)" />
+            <input
+              #receiptFile
+              type="file"
+              accept="image/*"
+              class="hidden"
+              (change)="scanReceipt(receiptFile)"
+            />
           </label>
         }
       </div>
@@ -194,37 +304,54 @@
         </div>
       }
 
-      <form (ngSubmit)="save()" class="space-y-4">
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
         <div>
           <label class="label" for="tx-account">Account</label>
-          <select id="tx-account" class="select" name="account"
-                  [ngModel]="formAccountId()" (ngModelChange)="onAccountChange($event)" required>
+          <select
+            id="tx-account"
+            class="select"
+            name="account"
+            formControlName="accountId"
+            required
+          >
             <option [ngValue]="0">Choose account</option>
-            @for (a of accounts(); track a.id) { <option [ngValue]="a.id">{{ a.name }} · {{ a.type }}</option> }
+            @for (a of accounts(); track a.id) {
+              <option [ngValue]="a.id">{{ a.name }} · {{ a.type }}</option>
+            }
           </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label" for="tx-kind">Type</label>
-            <select id="tx-kind" class="select" name="kind"
-                    [ngModel]="formKind()" (ngModelChange)="onKindChange($event)">
-              @for (k of availableKinds(); track k) { <option [ngValue]="k">{{ k }}</option> }
+            <select id="tx-kind" class="select" name="kind" formControlName="kind">
+              @for (k of availableKinds(); track k) {
+                <option [ngValue]="k">{{ k }}</option>
+              }
             </select>
           </div>
           <div>
             <label class="label" for="tx-status">Status</label>
-            <select id="tx-status" class="select" name="status" [(ngModel)]="model.status">
-              @for (s of statuses; track s) { <option [ngValue]="s">{{ s }}</option> }
+            <select id="tx-status" class="select" name="status" formControlName="status">
+              @for (s of statuses; track s) {
+                <option [ngValue]="s">{{ s }}</option>
+              }
             </select>
           </div>
         </div>
         @if (formKind() === 'Transfer') {
           <div>
             <label class="label" for="tx-transfer">Destination</label>
-            <select id="tx-transfer" class="select" name="transfer" [(ngModel)]="model.transferAccountId">
+            <select
+              id="tx-transfer"
+              class="select"
+              name="transfer"
+              formControlName="transferAccountId"
+            >
               <option [ngValue]="null">Choose destination</option>
               @for (a of accounts(); track a.id) {
-                @if (a.id !== formAccountId()) { <option [ngValue]="a.id">{{ a.name }}</option> }
+                @if (a.id !== formAccountId()) {
+                  <option [ngValue]="a.id">{{ a.name }}</option>
+                }
               }
             </select>
           </div>
@@ -239,29 +366,56 @@
               <div class="grid grid-cols-3 gap-2">
                 <div>
                   <label class="label" for="tx-symbol">Symbol</label>
-                  <input id="tx-symbol" class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
-                         placeholder="TSLA" maxlength="24" />
+                  <input
+                    id="tx-symbol"
+                    class="input uppercase"
+                    name="symbol"
+                    formControlName="symbol"
+                    placeholder="TSLA"
+                    maxlength="24"
+                  />
                 </div>
                 <div>
                   <label class="label" for="tx-quantity">Quantity</label>
-                  <input id="tx-quantity" class="input" type="number" step="0.00000001" min="0" name="quantity"
-                         [(ngModel)]="model.quantity" (ngModelChange)="recomputeAmountFromTrade()" />
+                  <input
+                    id="tx-quantity"
+                    class="input"
+                    type="number"
+                    step="0.00000001"
+                    min="0"
+                    name="quantity"
+                    formControlName="quantity"
+                  />
                 </div>
                 <div>
                   <label class="label" for="tx-price">Unit price</label>
-                  <input id="tx-price" class="input" type="number" step="0.0001" min="0" name="price"
-                         [(ngModel)]="model.pricePerUnit" (ngModelChange)="recomputeAmountFromTrade()" />
+                  <input
+                    id="tx-price"
+                    class="input"
+                    type="number"
+                    step="0.0001"
+                    min="0"
+                    name="price"
+                    formControlName="pricePerUnit"
+                  />
                 </div>
               </div>
               <div class="text-xs text-slate-400">
-                Cash impact will be {{ (model.quantity || 0) * (model.pricePerUnit || 0) | money:formCurrency() }}.
+                Cash impact will be
+                {{ (model.quantity || 0) * (model.pricePerUnit || 0) | money: formCurrency() }}.
                 Override below for slippage or fees baked into the order.
               </div>
             } @else {
               <div>
                 <label class="label" for="tx-symbol-opt">Symbol (optional)</label>
-                <input id="tx-symbol-opt" class="input uppercase" name="symbol" [(ngModel)]="model.symbol"
-                       placeholder="TSLA" maxlength="24" />
+                <input
+                  id="tx-symbol-opt"
+                  class="input uppercase"
+                  name="symbol"
+                  formControlName="symbol"
+                  placeholder="TSLA"
+                  maxlength="24"
+                />
               </div>
             }
           </div>
@@ -269,24 +423,41 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label" for="tx-date">Date</label>
-            <input id="tx-date" class="input" type="date" name="date" [(ngModel)]="dateValue" required />
+            <input
+              id="tx-date"
+              class="input"
+              type="date"
+              name="date"
+              [formControl]="dateValueControl"
+              required
+            />
           </div>
           <div>
-            <label class="label" for="tx-amount">{{ isTradeKind(formKind()) ? 'Cash amount' : 'Amount' }}</label>
-            <input id="tx-amount" class="input" type="number" step="0.01" min="0" name="amount"
-                   [ngModel]="formAmount()" (ngModelChange)="onAmountChange($event)" required />
+            <label class="label" for="tx-amount">{{
+              isTradeKind(formKind()) ? 'Cash amount' : 'Amount'
+            }}</label>
+            <input
+              id="tx-amount"
+              class="input"
+              type="number"
+              step="0.01"
+              min="0"
+              name="amount"
+              formControlName="amount"
+              required
+            />
           </div>
         </div>
         <div>
           <label class="label" for="tx-payee">Payee</label>
-          <input id="tx-payee" class="input" name="payee" [(ngModel)]="model.payee" required />
+          <input id="tx-payee" class="input" name="payee" formControlName="payee" required />
         </div>
         <div>
           <label class="label" for="tx-category">Category</label>
-          <select id="tx-category" class="select" name="category"
-                  [ngModel]="formCategory()" (ngModelChange)="onCategoryChange($event)"
-                  [disabled]="splits().length > 0">
-            @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
+          <select id="tx-category" class="select" name="category" formControlName="category">
+            @for (c of categories(); track c) {
+              <option [ngValue]="c">{{ c }}</option>
+            }
           </select>
           @if (splits().length > 0) {
             <p class="text-[11px] text-slate-500 mt-1">
@@ -308,19 +479,27 @@
             (remove)="removeSplit($event)"
             (autoBalance)="autoBalanceLastSplit()"
             (categoryChange)="updateSplitCategory($event.index, $event.category)"
-            (amountChange)="updateSplitAmount($event.index, $event.amount)" />
+            (amountChange)="updateSplitAmount($event.index, $event.amount)"
+          />
         }
 
         <div>
           <label class="label">Tags</label>
-          <input class="input" name="tags" [(ngModel)]="tagsRaw" placeholder="comma separated" />
+          <input
+            class="input"
+            name="tags"
+            [formControl]="tagsRawControl"
+            placeholder="comma separated"
+          />
         </div>
         <div>
           <label class="label">Notes</label>
-          <textarea class="textarea" rows="3" name="notes" [(ngModel)]="model.notes"></textarea>
+          <textarea class="textarea" rows="3" name="notes" formControlName="notes"></textarea>
         </div>
         @if (error()) {
-          <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+          <div
+            class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+          >
             {{ error() }}
           </div>
         }
@@ -330,9 +509,19 @@
               <i class="pi pi-trash"></i>
             </button>
           }
-          <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">Cancel</button>
-          <button class="btn btn-primary flex-1 justify-center" type="submit" [disabled]="saving() || accounts().length === 0">
-            @if (saving()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+          <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">
+            Cancel
+          </button>
+          <button
+            class="btn btn-primary flex-1 justify-center"
+            type="submit"
+            [disabled]="saving() || accounts().length === 0"
+          >
+            @if (saving()) {
+              <i class="pi pi-spin pi-spinner"></i>
+            } @else {
+              <i class="pi pi-check"></i>
+            }
             Save
           </button>
         </div>

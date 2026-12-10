@@ -28,17 +28,17 @@ public static class AttachmentEndpoints
         app.MapGet("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
             var attachment = await db.DocumentAttachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
-            if (attachment is null) return Results.NotFound();
+            if (attachment is null) return Problem.NotFound();
             var path = uploads.GetExistingFilePath(attachment.FileName);
             return path is null
-                ? Results.NotFound()
+                ? Problem.NotFound()
                 : Results.File(path, attachment.ContentType, attachment.OriginalFileName, enableRangeProcessing: true);
         }).RequireAuthorization().WithTags("Attachments");
 
         var items = app.MapGroup("/api/items").RequireAuthorization().WithTags("Attachments");
         items.MapPost("/{itemId:int}/attachments", async (int itemId, IFormFile file, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Results.NotFound();
+            if (!await db.Items.AnyAsync(i => i.Id == itemId, ct)) return Problem.NotFound();
             var result = await SaveAttachment(file, uploads, ct);
             if (result.Error is not null) return Problem.BadRequest(result.Error);
             var attachment = result.Attachment!;
@@ -59,7 +59,7 @@ public static class AttachmentEndpoints
         var subscriptions = app.MapGroup("/api/finance/subscriptions").RequireAuthorization().WithTags("Attachments");
         subscriptions.MapPost("/{subscriptionId:int}/attachments", async (int subscriptionId, IFormFile file, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
-            if (!await db.Subscriptions.AnyAsync(s => s.Id == subscriptionId, ct)) return Results.NotFound();
+            if (!await db.Subscriptions.AnyAsync(s => s.Id == subscriptionId, ct)) return Problem.NotFound();
             var result = await SaveAttachment(file, uploads, ct);
             if (result.Error is not null) return Problem.BadRequest(result.Error);
             var attachment = result.Attachment!;
@@ -80,7 +80,7 @@ public static class AttachmentEndpoints
         app.MapDelete("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {
             var attachment = await db.DocumentAttachments.FindAsync([id], ct);
-            if (attachment is null) return Results.NotFound();
+            if (attachment is null) return Problem.NotFound();
             var fileName = attachment.FileName;
             db.DocumentAttachments.Remove(attachment);
             await db.SaveChangesAsync(ct);

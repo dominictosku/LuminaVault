@@ -24,28 +24,26 @@ export class MonthlySummariesApi {
   }
 
   createMonthlySummary(input: MonthlyAccountSummaryInput) {
-    return this.http.post<MonthlyAccountSummary>(
-      '/api/finance/monthly-summaries',
-      input,
-    ).pipe(tap(() => this.cache.invalidate('accounts')));
+    return this.http
+      .post<MonthlyAccountSummary>('/api/finance/monthly-summaries', input)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   updateMonthlySummary(id: number, input: MonthlyAccountSummaryInput) {
-    return this.http.put<MonthlyAccountSummary>(
-      `/api/finance/monthly-summaries/${id}`,
-      input,
-    ).pipe(tap(() => this.cache.invalidate('accounts')));
+    return this.http
+      .put<MonthlyAccountSummary>(`/api/finance/monthly-summaries/${id}`, input)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   deleteMonthlySummary(id: number) {
-    return this.http.delete<void>(`/api/finance/monthly-summaries/${id}`)
+    return this.http
+      .delete<void>(`/api/finance/monthly-summaries/${id}`)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   reconcileMonthlySummary(id: number, input: MonthlyReconciliationInput) {
-    return this.http.post<MonthlyAccountSummary>(
-      `/api/finance/monthly-summaries/${id}/reconcile`,
-      input,
-    ).pipe(tap(() => this.cache.invalidate('accounts')));
+    return this.http
+      .post<MonthlyAccountSummary>(`/api/finance/monthly-summaries/${id}/reconcile`, input)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

@@ -24,7 +24,7 @@ internal static class FinanceMappers
                 .OrderBy(s => s.SortOrder).ThenBy(s => s.Id)
                 .Select(s => new TransactionSplitDto(s.Id, s.Category, s.Amount, s.Notes, s.SortOrder))
                 .ToArray(),
-            transaction.CreatedAt, transaction.UpdatedAt);
+            transaction.CreatedAt, transaction.UpdatedAt, transaction.Version);
 
     public static HoldingDto MapHolding(Holding holding, HoldingPerformance? performance = null)
     {
@@ -70,7 +70,7 @@ internal static class FinanceMappers
             subscription.AutoRenew, subscription.Status, subscription.Notes,
             SubscriptionSchedule.ToMonthlyAmount(subscription),
             subscription.Attachments.Select(AttachmentEndpoints.MapAttachment).ToArray(),
-            subscription.CreatedAt, subscription.UpdatedAt);
+            subscription.CreatedAt, subscription.UpdatedAt, subscription.Version);
 
     public static FinanceBudgetDto MapBudget(FinanceBudget budget, decimal spent)
     {

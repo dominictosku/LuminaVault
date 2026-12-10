@@ -31,12 +31,12 @@ internal static class OdsTestBuilder
         sb.Append("<office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1.2\"><office:body><office:spreadsheet>");
         foreach (var (name, rows) in sheets)
         {
-            sb.Append($"<table:table table:name=\"{Esc(name)}\">");
+            sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"<table:table table:name=\"{Esc(name)}\">");
             foreach (var row in rows)
             {
                 sb.Append("<table:table-row>");
                 foreach (var cell in row)
-                    sb.Append($"<table:table-cell office:value-type=\"string\"><text:p>{Esc(cell)}</text:p></table:table-cell>");
+                    sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"<table:table-cell office:value-type=\"string\"><text:p>{Esc(cell)}</text:p></table:table-cell>");
                 sb.Append("</table:table-row>");
             }
             sb.Append("</table:table>");

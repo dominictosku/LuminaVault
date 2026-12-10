@@ -6,17 +6,23 @@
 
   <div class="surface p-1 inline-flex flex-wrap gap-1 mb-4">
     @for (item of tabs; track item.id) {
-      <button type="button" class="px-4 py-2 rounded-lg text-sm transition"
-              [class.bg-white/10]="tab() === item.id"
-              [class.text-white]="tab() === item.id"
-              [class.text-slate-400]="tab() !== item.id"
-              (click)="setTab(item.id)">
+      <button
+        type="button"
+        class="px-4 py-2 rounded-lg text-sm transition"
+        [class.bg-white/10]="tab() === item.id"
+        [class.text-white]="tab() === item.id"
+        [class.text-slate-400]="tab() !== item.id"
+        (click)="setTab(item.id)"
+      >
         {{ item.label }}
       </button>
     }
   </div>
 
   @switch (tab()) {
+    @case ('preferences') {
+      <app-settings-preferences />
+    }
     @case ('assets') {
       <app-settings-categories kind="assets" />
     }
@@ -24,16 +30,24 @@
       <app-settings-categories kind="finance" />
     }
     @case ('rules') {
-      <app-settings-rules />
+      @defer (on immediate) {
+        <app-settings-rules />
+      }
     }
     @case ('rates') {
-      <app-settings-rates />
+      @defer (on immediate) {
+        <app-settings-rates />
+      }
     }
     @case ('security') {
-      <app-settings-security />
+      @defer (on immediate) {
+        <app-settings-security />
+      }
     }
     @case ('connection') {
-      <app-settings-connection />
+      @defer (on immediate) {
+        <app-settings-connection />
+      }
     }
   }
 </div>

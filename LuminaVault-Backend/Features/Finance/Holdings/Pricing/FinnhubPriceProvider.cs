@@ -7,6 +7,7 @@ namespace LuminaVault.Pricing;
 public class FinnhubPriceProvider : IPriceProvider
 {
     public const string ProviderName = "Finnhub";
+    private static readonly SemaphoreSlim RequestSlots = new(4);
     private readonly HttpClient _http;
     private readonly ILogger<FinnhubPriceProvider> _log;
     private readonly string? _apiKey;
@@ -47,10 +48,13 @@ public class FinnhubPriceProvider : IPriceProvider
         var symbol = !string.IsNullOrWhiteSpace(lookup.ProviderId)
             ? lookup.ProviderId.Trim()
             : lookup.Symbol.Trim();
-        var url = $"quote?symbol={Uri.EscapeDataString(symbol)}&token={Uri.EscapeDataString(_apiKey!)}";
+        var url = $"quote?symbol={Uri.EscapeDataString(symbol)}";
+        await RequestSlots.WaitAsync(ct);
         try
         {
-            using var resp = await _http.GetAsync(url, ct);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Add("X-Finnhub-Token", _apiKey);
+            using var resp = await _http.SendAsync(request, ct);
             if ((int)resp.StatusCode == 429)
                 return new PriceQuote(lookup.HoldingId, null, "Finnhub rate limit hit (60 calls/min on free tier). Try again shortly.", null);
             resp.EnsureSuccessStatusCode();
@@ -63,11 +67,13 @@ public class FinnhubPriceProvider : IPriceProvider
             }
             return new PriceQuote(lookup.HoldingId, data.CurrentPrice, null, symbol);
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "Finnhub quote failed for {Symbol}", symbol);
             return new PriceQuote(lookup.HoldingId, null, $"Finnhub request failed: {ex.Message}", null);
         }
+        finally { RequestSlots.Release(); }
     }
 
     private record QuoteResponse(

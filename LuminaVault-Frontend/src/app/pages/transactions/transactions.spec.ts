@@ -15,13 +15,29 @@ import { TransactionsComponent } from './transactions';
 
 describe('TransactionsComponent zoneless signal reactivity', () => {
   const checking: FinanceAccount = {
-    id: 1, name: 'Main Bank', institution: null, type: 'Checking', currency: 'CHF',
-    startingBalance: 1000, balance: 1000, color: '#14b8a6', notes: null, isArchived: false,
+    id: 1,
+    name: 'Main Bank',
+    institution: null,
+    type: 'Checking',
+    currency: 'CHF',
+    startingBalance: 1000,
+    balance: 1000,
+    color: '#14b8a6',
+    notes: null,
+    isArchived: false,
     createdAt: '2026-01-01',
   };
   const broker: FinanceAccount = {
-    id: 2, name: 'Broker USD', institution: null, type: 'Investment', currency: 'USD',
-    startingBalance: 5000, balance: 5000, color: '#818cf8', notes: null, isArchived: false,
+    id: 2,
+    name: 'Broker USD',
+    institution: null,
+    type: 'Investment',
+    currency: 'USD',
+    startingBalance: 5000,
+    balance: 5000,
+    color: '#818cf8',
+    notes: null,
+    isArchived: false,
     createdAt: '2026-01-01',
   };
 
@@ -41,12 +57,23 @@ describe('TransactionsComponent zoneless signal reactivity', () => {
             deleteFinanceTransaction: vi.fn().mockReturnValue(of(void 0)),
           },
         },
-        { provide: SettingsApi, useValue: { listFinanceCategories: () => of([{ id: 1, name: 'Food', color: '#fff', sortOrder: 0 }]) } },
+        {
+          provide: SettingsApi,
+          useValue: {
+            listFinanceCategories: () => of([{ id: 1, name: 'Food', color: '#fff', sortOrder: 0 }]),
+          },
+        },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn().mockResolvedValue(true) } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } },
         { provide: ReceiptOcr, useValue: { recognize: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn() } },
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: { queryParamMap: convertToParamMap({}) },
+          },
+        },
       ],
     });
     return TestBed.runInInjectionContext(() => new TransactionsComponent());

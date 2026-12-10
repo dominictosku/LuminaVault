@@ -26,19 +26,27 @@ import { ToastService } from '../../shared/toast/toast.service';
 
         @if (loading()) {
           <div class="space-y-2">
-            @for (_ of [1, 2, 3, 4]; track _) { <div class="surface-muted h-12 animate-pulse"></div> }
+            @for (_ of [1, 2, 3, 4]; track _) {
+              <div class="surface-muted h-12 animate-pulse"></div>
+            }
           </div>
         } @else if (rates().length === 0) {
           <div class="text-sm text-slate-500">No exchange rates yet. CHF is the base currency.</div>
         } @else {
           <div class="divide-y divide-white/5">
             @for (rate of rates(); track rate.id) {
-              <button type="button"
-                      class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
-                      (click)="edit(rate)">
+              <button
+                type="button"
+                class="w-full py-3 flex items-center gap-3 text-left hover:bg-white/5 px-2 rounded-lg transition"
+                (click)="edit(rate)"
+              >
                 <span class="font-mono font-medium w-16">{{ rate.currency }}</span>
-                <span class="text-sm text-slate-300 flex-1">1 {{ rate.currency }} = {{ rate.rateToBase }} CHF</span>
-                <span class="text-xs text-slate-500">from {{ rate.effectiveDate | date:'MMM d, y' }}</span>
+                <span class="text-sm text-slate-300 flex-1"
+                  >1 {{ rate.currency }} = {{ rate.rateToBase }} CHF</span
+                >
+                <span class="text-xs text-slate-500"
+                  >from {{ rate.effectiveDate | date: 'MMM d, y' }}</span
+                >
               </button>
             }
           </div>
@@ -54,19 +62,44 @@ import { ToastService } from '../../shared/toast/toast.service';
         <form (ngSubmit)="save()" class="space-y-4">
           <div>
             <label class="label">Currency</label>
-            <input class="input" name="currency" [(ngModel)]="model.currency" placeholder="USD" maxlength="8" required />
+            <input
+              class="input"
+              name="currency"
+              [(ngModel)]="model.currency"
+              placeholder="USD"
+              maxlength="8"
+              required
+            />
           </div>
           <div>
             <label class="label">Rate to CHF</label>
-            <input class="input" type="number" step="0.00000001" min="0" name="rateToBase" [(ngModel)]="model.rateToBase" required />
-            <div class="text-xs text-slate-500 mt-1">Example: if 1 USD equals 0.91 CHF, enter 0.91.</div>
+            <input
+              class="input"
+              type="number"
+              step="0.00000001"
+              min="0"
+              name="rateToBase"
+              [(ngModel)]="model.rateToBase"
+              required
+            />
+            <div class="text-xs text-slate-500 mt-1">
+              Example: if 1 USD equals 0.91 CHF, enter 0.91.
+            </div>
           </div>
           <div>
             <label class="label">Effective date</label>
-            <input class="input" type="date" name="rateEffectiveDate" [(ngModel)]="effectiveDate" required />
+            <input
+              class="input"
+              type="date"
+              name="rateEffectiveDate"
+              [(ngModel)]="effectiveDate"
+              required
+            />
           </div>
           @if (error()) {
-            <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+            <div
+              class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2"
+            >
               {{ error() }}
             </div>
           }
@@ -76,9 +109,19 @@ import { ToastService } from '../../shared/toast/toast.service';
                 <i class="pi pi-trash"></i>
               </button>
             }
-            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">Cancel</button>
-            <button class="btn btn-primary flex-1 justify-center" type="submit" [disabled]="saving()">
-              @if (saving()) { <i class="pi pi-spin pi-spinner"></i> } @else { <i class="pi pi-check"></i> }
+            <button type="button" class="btn btn-ghost flex-1 justify-center" (click)="reset()">
+              Cancel
+            </button>
+            <button
+              class="btn btn-primary flex-1 justify-center"
+              type="submit"
+              [disabled]="saving()"
+            >
+              @if (saving()) {
+                <i class="pi pi-spin pi-spinner"></i>
+              } @else {
+                <i class="pi pi-check"></i>
+              }
               Save
             </button>
           </div>
@@ -103,13 +146,19 @@ export class SettingsRatesComponent {
 
   constructor() {
     this.crud.configure({
-      create: input => this.api.createExchangeRate(input),
+      create: (input) => this.api.createExchangeRate(input),
       update: (id, input) => this.api.updateExchangeRate(id, input),
-      delete: id => this.api.deleteExchangeRate(id),
+      delete: (id) => this.api.deleteExchangeRate(id),
       toastSubject: 'Exchange rate',
       saveErrorFallback: 'Save failed.',
-      onSaved: () => { this.reset(); this.fetch(true); },
-      onRemoved: () => { this.reset(); this.fetch(true); },
+      onSaved: () => {
+        this.reset();
+        this.fetch(true);
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetch(true);
+      },
     });
     this.fetch();
   }
@@ -117,7 +166,7 @@ export class SettingsRatesComponent {
   fetch(force = false) {
     this.loading.set(true);
     this.refStore.loadExchangeRates(force).subscribe({
-      next: rows => {
+      next: (rows) => {
         this.rates.set(rows);
         this.loading.set(false);
       },
@@ -131,7 +180,11 @@ export class SettingsRatesComponent {
   edit(rate: ExchangeRate) {
     this.crud.startEdit(rate.id);
     this.effectiveDate = rate.effectiveDate.substring(0, 10);
-    this.model = { currency: rate.currency, effectiveDate: rate.effectiveDate, rateToBase: rate.rateToBase };
+    this.model = {
+      currency: rate.currency,
+      effectiveDate: rate.effectiveDate,
+      rateToBase: rate.rateToBase,
+    };
   }
 
   save() {
@@ -149,7 +202,8 @@ export class SettingsRatesComponent {
   remove() {
     this.crud.remove({
       title: 'Delete exchange rate?',
-      message: 'Amounts in this currency will fall back to 1:1 in aggregate CHF totals until a rate is added again.',
+      message:
+        'Amounts in this currency will fall back to 1:1 in aggregate CHF totals until a rate is added again.',
       confirmText: 'Delete',
     });
   }

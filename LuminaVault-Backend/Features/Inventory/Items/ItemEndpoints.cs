@@ -20,7 +20,7 @@ public record ItemDto(
     int? BatteryChargeIntervalMonths = null,
     DateTime? LastChargedAt = null,
     bool NeedsBatteryCharge = false,
-    DateTime? NextBatteryChargeDue = null);
+    DateTime? NextBatteryChargeDue = null, string? Version = null);
 
 public record ItemInput(
     string Name, string? Category, string? Description, string? Brand, string? Model,
@@ -29,7 +29,7 @@ public record ItemInput(
     int? RoomId, int? FurnitureId, int? ContainerId,
     bool HasLithiumBattery = false,
     int? BatteryChargeIntervalMonths = 3,
-    DateTime? LastChargedAt = null);
+    DateTime? LastChargedAt = null, string? Version = null);
 
 /// Thin HTTP adapter for `/api/items`. Business logic and querying live in `ItemService`.
 public static class ItemEndpoints
@@ -47,7 +47,7 @@ public static class ItemEndpoints
         g.MapGet("/{id:int}", async (int id, ItemService service, CancellationToken ct) =>
         {
             var item = await service.GetByIdAsync(id, ct);
-            return item is null ? Results.NotFound() : Results.Ok(item);
+            return item is null ? Problem.NotFound() : Results.Ok(item);
         }).Produces<ItemDto>();
 
         g.MapPost("/", async ([FromBody] ItemInput input, ItemService service, CancellationToken ct) =>
@@ -59,34 +59,34 @@ public static class ItemEndpoints
         g.MapPut("/{id:int}", async (int id, [FromBody] ItemInput input, ItemService service, CancellationToken ct) =>
         {
             var (updated, error, notFound) = await service.UpdateAsync(id, input, ct);
-            if (notFound) return Results.NotFound();
+            if (notFound) return Problem.NotFound();
             return error ?? Results.Ok(updated);
         }).Produces<ItemDto>();
 
         g.MapDelete("/{id:int}", async (int id, ItemService service, CancellationToken ct) =>
-            await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+            await service.DeleteAsync(id, ct) ? Results.NoContent() : Problem.NotFound());
 
         g.MapPost("/{id:int}/charge", async (int id, ItemService service, CancellationToken ct) =>
         {
             var updated = await service.MarkChargedAsync(id, ct);
-            return updated is null ? Results.NotFound() : Results.Ok(updated);
+            return updated is null ? Problem.NotFound() : Results.Ok(updated);
         }).Produces<ItemDto>();
 
         g.MapPost("/{id:int}/model", async (int id, IFormFile file, ItemService service, CancellationToken ct) =>
         {
             var (result, error, notFound) = await service.UploadModelAsync(id, file, ct);
-            if (notFound) return Results.NotFound();
+            if (notFound) return Problem.NotFound();
             return error ?? Results.Ok(result);
         }).Produces<ItemModelUploadDto>().DisableAntiforgery().WithRequestTimeout("upload");
 
         g.MapDelete("/{id:int}/model", async (int id, ItemService service, CancellationToken ct) =>
-            await service.DeleteModelAsync(id, ct) ? Results.NoContent() : Results.NotFound());
+            await service.DeleteModelAsync(id, ct) ? Results.NoContent() : Problem.NotFound());
 
         app.MapGet("/api/items/{id:int}/model", async (int id, ItemService service, CancellationToken ct) =>
         {
             var resolved = await service.ResolveModelFileAsync(id, ct);
             return resolved is null
-                ? Results.NotFound()
+                ? Problem.NotFound()
                 : Results.File(resolved.Value.FilePath, resolved.Value.ContentType, enableRangeProcessing: true);
         }).RequireAuthorization().WithTags("Items");
 
@@ -116,7 +116,7 @@ public static class ItemEndpoints
             i.BatteryChargeIntervalMonths,
             i.LastChargedAt,
             i.NeedsBatteryCharge(),
-            i.GetNextBatteryChargeDue());
+            i.GetNextBatteryChargeDue(), i.Version);
     }
 }
 

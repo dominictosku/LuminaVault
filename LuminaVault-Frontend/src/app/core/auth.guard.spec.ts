@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, CanActivateFn, Router, RouterStateSnapshot } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ActivatedRouteSnapshot,
+  CanActivateFn,
+  Router,
+  RouterStateSnapshot,
+} from '@angular/router';
+import { describe, expect, it, vi } from 'vitest';
 import { authGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
@@ -20,7 +25,8 @@ describe('authGuard', () => {
 
   const run = () =>
     TestBed.runInInjectionContext(() =>
-      (authGuard as CanActivateFn)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+      (authGuard as CanActivateFn)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    );
 
   it('allows navigation when authenticated', () => {
     const { createUrlTree } = setup(true);

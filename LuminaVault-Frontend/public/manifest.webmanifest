@@ -1,0 +1,14 @@
+{
+  "name": "LuminaVault",
+  "short_name": "LuminaVault",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0a13",
+  "theme_color": "#0b0a13",
+  "description": "Your private inventory and finance vault",
+  "icons": [
+    { "src": "/icons/icon-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

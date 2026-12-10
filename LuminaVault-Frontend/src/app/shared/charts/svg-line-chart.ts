@@ -10,8 +10,8 @@ export interface SvgAreaPaths {
 
 export function computeChartBounds(values: readonly number[], includeZero = false): ChartBounds {
   if (values.length === 0) return { min: 0, max: 1 };
-  let min = includeZero ? Math.min(...values, 0) : Math.min(...values);
-  let max = includeZero ? Math.max(...values, 0) : Math.max(...values);
+  const min = includeZero ? Math.min(...values, 0) : Math.min(...values);
+  const max = includeZero ? Math.max(...values, 0) : Math.max(...values);
   if (min === max) return { min: min - 1, max: max + 1 };
   const pad = (max - min) * 0.08;
   return { min: min - pad, max: max + pad };
@@ -32,7 +32,7 @@ export function buildSvgAreaPaths(
   const n = values.length;
 
   const xs = values.map((_, i) => padX + (n === 1 ? spanX / 2 : (i / (n - 1)) * spanX));
-  const ys = values.map(v => padY + spanY - ((v - bounds.min) / range) * spanY);
+  const ys = values.map((v) => padY + spanY - ((v - bounds.min) / range) * spanY);
 
   const segments = xs.map((x, i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${ys[i].toFixed(1)}`);
   const linePath = segments.join(' ');

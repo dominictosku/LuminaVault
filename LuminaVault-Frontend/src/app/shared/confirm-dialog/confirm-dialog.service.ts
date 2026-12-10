@@ -29,7 +29,7 @@ export class ConfirmDialogService {
       tone: options.tone ?? 'danger',
     });
 
-    return new Promise<boolean>(resolve => {
+    return new Promise<boolean>((resolve) => {
       this.resolver = resolve;
     });
   }

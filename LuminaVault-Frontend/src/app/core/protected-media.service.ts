@@ -27,7 +27,7 @@ export class ProtectedMediaService {
     if (!pending) {
       pending = this.http.get(url, { responseType: 'blob' }).pipe(
         tap({
-          next: blob => {
+          next: (blob) => {
             this.inFlight.delete(url);
             if (this.blobCache.size >= MAX_CACHED_BLOBS) {
               const oldestKey = this.blobCache.keys().next().value;
@@ -48,7 +48,7 @@ export class ProtectedMediaService {
 
   /** Creates a fresh object URL for the caller to manage and revoke on cleanup. */
   objectUrl(url: string): Observable<string> {
-    return this.fetchBlob(url).pipe(map(blob => URL.createObjectURL(blob)));
+    return this.fetchBlob(url).pipe(map((blob) => URL.createObjectURL(blob)));
   }
 
   /** Clears cached blobs (e.g. on logout). */
@@ -72,7 +72,7 @@ export class ProtectedMediaService {
       }
     }
     this.fetchBlob(url).subscribe({
-      next: blob => {
+      next: (blob) => {
         const objectUrl = URL.createObjectURL(blob);
         if (popup && !popup.closed) {
           popup.location.href = objectUrl;

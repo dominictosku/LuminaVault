@@ -15,12 +15,14 @@ export class BalanceSnapshotsApi {
   }
 
   createBalanceSnapshot(input: AccountBalanceSnapshotInput) {
-    return this.http.post<AccountBalanceSnapshot>('/api/finance/balance-snapshots', input)
+    return this.http
+      .post<AccountBalanceSnapshot>('/api/finance/balance-snapshots', input)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   deleteBalanceSnapshot(id: number) {
-    return this.http.delete<void>(`/api/finance/balance-snapshots/${id}`)
+    return this.http
+      .delete<void>(`/api/finance/balance-snapshots/${id}`)
       .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

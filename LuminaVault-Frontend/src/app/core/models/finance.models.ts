@@ -65,11 +65,24 @@ export type {
 } from './api.generated';
 
 export const FINANCE_ACCOUNT_TYPES: FinanceAccountType[] = [
-  'Checking', 'Savings', 'Cash', 'CreditCard', 'Investment', 'Crypto', 'Loan', 'Other',
+  'Checking',
+  'Savings',
+  'Cash',
+  'CreditCard',
+  'Investment',
+  'Crypto',
+  'Loan',
+  'Other',
 ];
 
 export const FINANCE_TRANSACTION_KINDS: FinanceTransactionKind[] = [
-  'Income', 'Expense', 'Transfer', 'Buy', 'Sell', 'Dividend', 'Fee',
+  'Income',
+  'Expense',
+  'Transfer',
+  'Buy',
+  'Sell',
+  'Dividend',
+  'Fee',
 ];
 export const TRADE_TRANSACTION_KINDS: FinanceTransactionKind[] = ['Buy', 'Sell', 'Dividend', 'Fee'];
 export const CASH_TRANSACTION_KINDS: FinanceTransactionKind[] = ['Income', 'Expense', 'Transfer'];
@@ -78,11 +91,20 @@ export const INVESTMENT_ACCOUNT_TYPES: FinanceAccountType[] = ['Investment', 'Cr
 export const isInvestmentAccount = (type: FinanceAccountType | null | undefined) =>
   type === 'Investment' || type === 'Crypto';
 
-export const FINANCE_TRANSACTION_STATUSES: FinanceTransactionStatus[] = ['Pending', 'Cleared', 'Reconciled'];
+export const FINANCE_TRANSACTION_STATUSES: FinanceTransactionStatus[] = [
+  'Pending',
+  'Cleared',
+  'Reconciled',
+];
 
 export const SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ['Active', 'Paused', 'Cancelled'];
 
-export const SAVINGS_GOAL_STATUSES: SavingsGoalStatus[] = ['Active', 'Paused', 'Achieved', 'Cancelled'];
+export const SAVINGS_GOAL_STATUSES: SavingsGoalStatus[] = [
+  'Active',
+  'Paused',
+  'Achieved',
+  'Cancelled',
+];
 
 export const LOAN_STATUSES: LoanStatus[] = ['Active', 'PaidOff', 'Closed'];
 

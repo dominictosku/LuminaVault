@@ -77,7 +77,7 @@
 
 ### 🔐 Security & Platform
 - **Self-Hosted Privacy**: Single-file SQLite database (`luminavault.db`). Zero telemetry, zero external dependencies.
-- **Stateless Single-User JWT Auth**: Registration automatically locks permanently after the first user is created.
+- **Single-User Device Sessions**: Registration automatically locks permanently after the first user is created.
 - **Two-Factor Authentication (TOTP)**: RFC 6238 authenticator app support with QR enrollment and 10 one-time recovery codes.
 - **Hardened Security**: Strict same-origin CSP, brute-force login throttling, and fully self-hosted, offline Tesseract OCR.
 - **Modern UI**: Dark glassmorphism interface built with Angular 21 (Zoneless + Signals), Tailwind CSS v4, and PrimeIcons.
@@ -195,6 +195,18 @@ npm --prefix LuminaVault-Frontend test
 ```
 
 <br>
+
+### Quality and browser checks
+
+The shared `scripts/ci/backend.sh` and `scripts/ci/frontend.sh` run the checks used by GitHub and Gitea, including analyzers, API type drift, ESLint, Prettier, tests, coverage, vulnerability checks and production builds.
+
+```bash
+cd LuminaVault-Frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser smoke suite starts an isolated backend and removes its temporary vault when finished. It covers login/refresh, split expenses, CSV import, planner rendering and MFA recovery. `bash scripts/ci/container-smoke.sh` builds and checks hardened containers using a disposable Compose volume.
 
 ## 📄 License
 

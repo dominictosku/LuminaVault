@@ -47,26 +47,38 @@ public sealed class UploadStorage
             return new SaveUploadResult(null, options.UnsupportedTypeMessage);
         }
 
-        if (options.AllowedContentTypes.Length > 0 &&
-            !options.AllowedContentTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
-        {
-            return new SaveUploadResult(null, options.UnsupportedTypeMessage);
-        }
-
-        var contentType = options.ContentTypeForExtension?.Invoke(extension, file.ContentType)
-            ?? (string.IsNullOrWhiteSpace(file.ContentType) ? options.DefaultContentType : file.ContentType);
         var storedFileName = $"{Guid.NewGuid():N}{extension}";
-
         Directory.CreateDirectory(_storage.UploadsDirectory);
-        await using (var fs = File.Create(_storage.UploadPath(storedFileName)))
-            await file.CopyToAsync(fs, ct);
-
-        return new SaveUploadResult(new StoredUpload(
-            storedFileName,
-            Path.GetFileName(file.FileName),
-            contentType,
-            file.Length,
-            extension), null);
+        var path = _storage.UploadPath(storedFileName);
+        try
+        {
+            long size = 0;
+            await using (var source = file.OpenReadStream())
+            await using (var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
+            {
+                var buffer = new byte[65536];
+                int count;
+                while ((count = await source.ReadAsync(buffer, ct)) > 0)
+                {
+                    size += count;
+                    if (size > options.MaxBytes) throw new InvalidDataException(options.MaxSizeMessage);
+                    await target.WriteAsync(buffer.AsMemory(0, count), ct);
+                }
+            }
+            var contentType = await UploadContentInspector.DetectAsync(path, extension, ct);
+            if (contentType is null || (options.AllowedContentTypes.Length > 0 &&
+                !options.AllowedContentTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase)))
+            {
+                File.Delete(path);
+                return new SaveUploadResult(null, options.UnsupportedTypeMessage);
+            }
+            return new SaveUploadResult(new StoredUpload(storedFileName, Path.GetFileName(file.FileName), contentType, size, extension), null);
+        }
+        catch
+        {
+            DeleteIfExists(storedFileName);
+            throw;
+        }
     }
 
     public string? GetExistingFilePath(string? fileName)

@@ -159,7 +159,7 @@ internal static class TaxExportEndpoints
             var priceDate = holding?.LastPriceAt;
             var stale = !priceDate.HasValue || priceDate.Value.Date < yearEnd.Date;
             if (stale && lastPrice.HasValue)
-                warnings.Add($"{group.Key.Symbol}: using last known price from {priceDate?.ToString("yyyy-MM-dd") ?? "an unknown date"} — verify against the Dec 31 quote before filing.");
+                warnings.Add($"{group.Key.Symbol}: using last known price from {priceDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "an unknown date"} — verify against the Dec 31 quote before filing.");
             if (!lastPrice.HasValue)
                 warnings.Add($"{group.Key.Symbol}: no last price recorded — value cell left blank.");
 

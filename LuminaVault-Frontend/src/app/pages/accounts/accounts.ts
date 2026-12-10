@@ -30,7 +30,8 @@ export class AccountsComponent {
   private snapshotsApi = inject(BalanceSnapshotsApi);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
-  protected crud = inject<CrudFormController<FinanceAccountInput, FinanceAccount>>(CrudFormController);
+  protected crud =
+    inject<CrudFormController<FinanceAccountInput, FinanceAccount>>(CrudFormController);
   // Pass-through signals so the template keeps reading editingId()/saving()/error() unchanged.
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
@@ -49,13 +50,19 @@ export class AccountsComponent {
 
   constructor() {
     this.crud.configure({
-      create: input => this.accountsApi.createFinanceAccount(input),
+      create: (input) => this.accountsApi.createFinanceAccount(input),
       update: (id, input) => this.accountsApi.updateFinanceAccount(id, input),
-      delete: id => this.accountsApi.deleteFinanceAccount(id),
+      delete: (id) => this.accountsApi.deleteFinanceAccount(id),
       toastSubject: 'Account',
       saveErrorFallback: 'Save failed.',
-      onSaved: () => { this.reset(); this.fetch(); },
-      onRemoved: () => { this.reset(); this.fetch(); },
+      onSaved: () => {
+        this.reset();
+        this.fetch();
+      },
+      onRemoved: () => {
+        this.reset();
+        this.fetch();
+      },
     });
     this.fetch();
   }
@@ -63,7 +70,7 @@ export class AccountsComponent {
   fetch() {
     this.loading.set(true);
     this.refStore.loadAccounts().subscribe({
-      next: accounts => {
+      next: (accounts) => {
         this.accounts.set(accounts);
         this.loading.set(false);
         this.fetchSnapshots();
@@ -74,7 +81,7 @@ export class AccountsComponent {
 
   fetchSnapshots() {
     this.snapshotsApi.listBalanceSnapshots(this.editingId() ?? undefined).subscribe({
-      next: s => this.snapshots.set(s),
+      next: (s) => this.snapshots.set(s),
       error: () => this.snapshots.set([]),
     });
   }
@@ -145,7 +152,7 @@ export class AccountsComponent {
         this.toast.success('Balance snapshot saved.');
         this.fetch();
       },
-      error: e => this.error.set(e?.error?.error ?? 'Could not save balance snapshot.'),
+      error: (e) => this.error.set(e?.error?.error ?? 'Could not save balance snapshot.'),
     });
   }
 
@@ -161,7 +168,7 @@ export class AccountsComponent {
         this.toast.success('Snapshot deleted.');
         this.fetch();
       },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not delete snapshot.'),
+      error: (e) => this.toast.error(e?.error?.error ?? 'Could not delete snapshot.'),
     });
   }
 

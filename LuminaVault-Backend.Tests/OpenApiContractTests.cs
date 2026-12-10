@@ -11,6 +11,7 @@ namespace LuminaVault.Tests;
 public class OpenApiContractTests : IClassFixture<LuminaVaultFactory>
 {
     private readonly HttpClient _http;
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public OpenApiContractTests(LuminaVaultFactory factory)
     {
@@ -79,7 +80,7 @@ public class OpenApiContractTests : IClassFixture<LuminaVaultFactory>
         // WebApplicationFactory emits `servers: [{ url: "http://localhost" }]`; strip so the
         // committed contract is host-independent.
         dict.Remove("servers");
-        return JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true })
+        return JsonSerializer.Serialize(dict, JsonOptions)
             .Replace("\r\n", "\n") + "\n";
     }
 

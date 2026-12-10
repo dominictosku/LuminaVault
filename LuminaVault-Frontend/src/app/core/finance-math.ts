@@ -81,7 +81,10 @@ export function activeSubscriptionsMonthlyTotal(subscriptions: Iterable<Subscrip
 /// Derive the cash impact of a trade from quantity and per-unit price. Used by the
 /// transaction form to auto-fill the amount field when the user types qty/price.
 /// Returns 0 when either input is non-positive (the form treats 0 as "don't auto-fill").
-export function tradeAmount(quantity: number | null | undefined, pricePerUnit: number | null | undefined): number {
+export function tradeAmount(
+  quantity: number | null | undefined,
+  pricePerUnit: number | null | undefined,
+): number {
   const qty = Number(quantity) || 0;
   const price = Number(pricePerUnit) || 0;
   if (qty <= 0 || price <= 0) return 0;

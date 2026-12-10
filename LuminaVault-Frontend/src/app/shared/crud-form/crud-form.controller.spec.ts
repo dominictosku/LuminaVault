@@ -18,7 +18,10 @@ describe('CrudFormController', () => {
         { provide: ToastService, useValue: { success: toastSuccess, error: toastError } },
       ],
     });
-    const controller = TestBed.inject<CrudFormController<{ name: string }, { id: number; name: string }>>(CrudFormController);
+    const controller =
+      TestBed.inject<CrudFormController<{ name: string }, { id: number; name: string }>>(
+        CrudFormController,
+      );
     return { controller, confirm, toastSuccess, toastError };
   }
 
