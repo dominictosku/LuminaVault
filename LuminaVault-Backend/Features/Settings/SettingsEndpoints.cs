@@ -38,11 +38,13 @@ public static class SettingsEndpoints
 
         MapNamedCategoryCrud(g, "asset-categories",
             db => db.AssetCategories,
-            c => new AssetCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt));
+            c => new AssetCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt),
+            RenameAssetCategoryReferencesAsync);
 
         MapNamedCategoryCrud(g, "finance-categories",
             db => db.FinanceCategories,
-            c => new FinanceCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt));
+            c => new FinanceCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt),
+            RenameFinanceCategoryReferencesAsync);
 
         g.MapGet("/finance-category-rules", async (AppDbContext db) =>
             await db.FinanceCategoryRules
@@ -217,7 +219,8 @@ public static class SettingsEndpoints
         IEndpointRouteBuilder group,
         string urlSegment,
         Func<AppDbContext, DbSet<TEntity>> dbSet,
-        Func<TEntity, TDto> map)
+        Func<TEntity, TDto> map,
+        Func<AppDbContext, string, string, Task<IResult?>> renameReferences)
         where TEntity : class, INamedCategory, new()
     {
         group.MapGet($"/{urlSegment}", async (AppDbContext db) =>
@@ -256,10 +259,25 @@ public static class SettingsEndpoints
             if (await dbSet(db).AnyAsync(c => c.Id != id && c.Name.ToLower() == name.ToLower()))
                 return Problem.Conflict("Category already exists.");
 
+            var previousName = category.Name;
+            await using var tx = await db.Database.BeginTransactionAsync();
+
             category.Name = name;
             category.Color = string.IsNullOrWhiteSpace(input.Color) ? "#7c3aed" : input.Color.Trim();
             category.SortOrder = input.SortOrder;
             await db.SaveChangesAsync();
+
+            if (!string.Equals(previousName, name, StringComparison.Ordinal))
+            {
+                var renameError = await renameReferences(db, previousName, name);
+                if (renameError is not null)
+                {
+                    await tx.RollbackAsync();
+                    return renameError;
+                }
+            }
+
+            await tx.CommitAsync();
             return Results.Ok(map(category));
         });
 
@@ -271,5 +289,51 @@ public static class SettingsEndpoints
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+    }
+
+    static async Task<IResult?> RenameAssetCategoryReferencesAsync(AppDbContext db, string oldName, string newName)
+    {
+        var oldLower = oldName.ToLower();
+        await db.Items
+            .Where(i => i.Category != null && i.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Category, newName));
+        return null;
+    }
+
+    static async Task<IResult?> RenameFinanceCategoryReferencesAsync(AppDbContext db, string oldName, string newName)
+    {
+        var oldLower = oldName.ToLower();
+        var newLower = newName.ToLower();
+
+        if (!string.Equals(oldLower, newLower, StringComparison.Ordinal))
+        {
+            var oldBudgetMonths = await db.FinanceBudgets
+                .Where(b => b.Category.ToLower() == oldLower)
+                .Select(b => b.Month)
+                .ToListAsync();
+            if (oldBudgetMonths.Count > 0 && await db.FinanceBudgets
+                .AnyAsync(b => b.Category.ToLower() == newLower && oldBudgetMonths.Contains(b.Month)))
+            {
+                return Problem.Conflict($"A budget already exists for '{newName}' in one or more of the same months.");
+            }
+        }
+
+        await db.FinanceTransactions
+            .Where(t => t.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Category, newName));
+        await db.TransactionSplits
+            .Where(s => s.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Category, newName));
+        await db.FinanceBudgets
+            .Where(b => b.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.Category, newName));
+        await db.Subscriptions
+            .Where(s => s.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Category, newName));
+        await db.FinanceCategoryRules
+            .Where(r => r.Category.ToLower() == oldLower)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Category, newName));
+
+        return null;
     }
 }

@@ -12,18 +12,18 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Budgeted</div>
-          <div class="text-2xl font-semibold mt-2">{{ overview()?.totalBudget ?? 0 | currency:'CHF':'symbol-narrow' }}</div>
+          <div class="text-2xl font-semibold mt-2">{{ overview()?.totalBudget ?? 0 | money:'CHF' }}</div>
         </div>
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Spent</div>
-          <div class="text-2xl font-semibold mt-2">{{ overview()?.totalSpent ?? 0 | currency:'CHF':'symbol-narrow' }}</div>
+          <div class="text-2xl font-semibold mt-2">{{ overview()?.totalSpent ?? 0 | money:'CHF' }}</div>
         </div>
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Remaining</div>
           <div class="text-2xl font-semibold mt-2"
                [class.text-emerald-300]="(overview()?.remaining ?? 0) >= 0"
                [class.text-red-300]="(overview()?.remaining ?? 0) < 0">
-            {{ overview()?.remaining ?? 0 | currency:'CHF':'symbol-narrow' }}
+            {{ overview()?.remaining ?? 0 | money:'CHF' }}
           </div>
         </div>
       </div>
@@ -47,7 +47,7 @@
                     <div class="flex items-center justify-between gap-3">
                       <div class="font-medium truncate">{{ row.category }}</div>
                       <div class="text-sm text-slate-300">
-                        {{ row.spent | currency:'CHF':'symbol-narrow' }} / {{ row.limitAmount | currency:'CHF':'symbol-narrow' }}
+                        {{ row.spent | money:'CHF' }} / {{ row.limitAmount | money:'CHF' }}
                       </div>
                     </div>
                     <div class="mt-3 h-2 rounded-full bg-white/5 overflow-hidden">
@@ -61,7 +61,7 @@
                     <div class="mt-2 flex justify-between text-xs text-slate-500">
                       <span>{{ row.usedPercent | number:'1.0-1' }}% used</span>
                       <span [class.text-emerald-300]="row.remaining >= 0" [class.text-red-300]="row.remaining < 0">
-                        {{ row.remaining | currency:'CHF':'symbol-narrow' }} left
+                        {{ row.remaining | money:'CHF' }} left
                       </span>
                     </div>
                   </div>

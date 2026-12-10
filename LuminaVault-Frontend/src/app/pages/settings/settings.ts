@@ -174,7 +174,7 @@ export class SettingsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => { this.saving.set(false); this.error.set(e?.error?.error ?? 'Save failed.'); },
+      error: e => { this.saving.set(false); this.error.set(extractHttpError(e, 'Save failed.')); },
     });
   }
 
@@ -192,10 +192,13 @@ export class SettingsComponent {
     const op = this.tab() === 'assets'
       ? this.api.deleteAssetCategory(this.editingId()!)
       : this.api.deleteFinanceCategory(this.editingId()!);
-    op.subscribe(() => {
-      this.toast.success(`${subject} deleted.`);
-      this.reset();
-      this.fetch();
+    op.subscribe({
+      next: () => {
+        this.toast.success(`${subject} deleted.`);
+        this.reset();
+        this.fetch();
+      },
+      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 
@@ -235,7 +238,7 @@ export class SettingsComponent {
         }
         this.twoFaBusy.set(false);
       },
-      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(e?.error?.error ?? 'Could not start setup.'); },
+      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(extractHttpError(e, 'Could not start setup.')); },
     });
   }
 
@@ -253,7 +256,7 @@ export class SettingsComponent {
         this.toast.success('Two-factor authentication enabled.');
         this.loadTwoFa();
       },
-      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(e?.error?.error ?? 'That code did not match.'); },
+      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(extractHttpError(e, 'That code did not match.')); },
     });
   }
 
@@ -275,7 +278,7 @@ export class SettingsComponent {
         this.twoFa.set(status);
         this.toast.success('Two-factor authentication disabled.');
       },
-      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(e?.error?.error ?? 'Could not disable.'); },
+      error: e => { this.twoFaBusy.set(false); this.twoFaError.set(extractHttpError(e, 'Could not disable.')); },
     });
   }
 
@@ -327,7 +330,7 @@ export class SettingsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => { this.saving.set(false); this.error.set(e?.error?.error ?? 'Save failed.'); },
+      error: e => { this.saving.set(false); this.error.set(extractHttpError(e, 'Save failed.')); },
     });
   }
 
@@ -379,7 +382,7 @@ export class SettingsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => { this.saving.set(false); this.error.set(e?.error?.error ?? 'Save failed.'); },
+      error: e => { this.saving.set(false); this.error.set(extractHttpError(e, 'Save failed.')); },
     });
   }
 
@@ -422,7 +425,7 @@ export class SettingsComponent {
       },
       error: e => {
         this.saving.set(false);
-        this.error.set(e?.error?.error ?? 'Password change failed.');
+        this.error.set(extractHttpError(e, 'Password change failed.'));
       },
     });
   }

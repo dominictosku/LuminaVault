@@ -1,15 +1,30 @@
 const formatters = new Map<string, Intl.NumberFormat>();
 
+export interface MoneyFormatOptions {
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
+}
+
 /**
  * Memoized Intl.NumberFormat currency formatter (de-CH locale) so templates and
  * computed signals don't allocate a fresh Intl.NumberFormat on every check.
  */
-export function formatMoney(value: number | null | undefined, currency = 'CHF'): string {
+export function formatMoney(
+  value: number | null | undefined,
+  currency = 'CHF',
+  options?: MoneyFormatOptions,
+): string {
   const code = (currency || 'CHF').toUpperCase();
-  let fmt = formatters.get(code);
+  const min = options?.minimumFractionDigits;
+  const max = options?.maximumFractionDigits;
+  const key = `${code}|${min ?? ''}|${max ?? ''}`;
+  let fmt = formatters.get(key);
   if (!fmt) {
-    fmt = new Intl.NumberFormat('de-CH', { style: 'currency', currency: code });
-    formatters.set(code, fmt);
+    const intlOptions: Intl.NumberFormatOptions = { style: 'currency', currency: code };
+    if (min !== undefined) intlOptions.minimumFractionDigits = min;
+    if (max !== undefined) intlOptions.maximumFractionDigits = max;
+    fmt = new Intl.NumberFormat('de-CH', intlOptions);
+    formatters.set(key, fmt);
   }
   return fmt.format(value ?? 0);
 }

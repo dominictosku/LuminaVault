@@ -7,19 +7,14 @@ RUN mkdir -p /data && chown -R $APP_UID:$APP_UID /data
 USER $APP_UID
 EXPOSE 8080
 
-# Build stage.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Build & publish stage.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS publish
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["LuminaVault-Backend.csproj", "."]
 RUN dotnet restore "./LuminaVault-Backend.csproj"
 COPY . .
-RUN dotnet build "./LuminaVault-Backend.csproj" -c $BUILD_CONFIGURATION -o /app/build
-
-# Publish stage.
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./LuminaVault-Backend.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "./LuminaVault-Backend.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # Final runtime image.
 FROM base AS final

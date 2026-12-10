@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVER_URL_STORAGE_KEY, setConfiguredServerUrl } from '../../core/api-base';
 import { AuthService } from '../../core/auth.service';
@@ -128,5 +128,45 @@ describe('SettingsComponent - Server Connection & Notifications', () => {
       }),
     );
     expect(toastSuccess).toHaveBeenCalledWith('Test notification sent.');
+  });
+
+  it('surfaces backend error message when category deletion fails', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SettingsApi,
+          useValue: {
+            listAssetCategories: () => of([]),
+            listFinanceCategories: () => of([]),
+            listFinanceCategoryRules: () => of([]),
+            listExchangeRates: () => of([]),
+            deleteAssetCategory: () => throwError(() => ({ error: { error: 'Category is protected.' } })),
+          },
+        },
+        { provide: AuthService, useValue: { changePassword: vi.fn() } },
+        {
+          provide: AuthApi,
+          useValue: { twoFactorStatus: () => of({ enabled: false, hasAuthenticator: false, recoveryCodesRemaining: 0 }) },
+        },
+        { provide: ConfirmDialogService, useValue: { confirm: vi.fn().mockResolvedValue(true) } },
+        { provide: ToastService, useValue: { success: vi.fn(), info: vi.fn(), error: vi.fn() } },
+        {
+          provide: DesktopNotificationService,
+          useValue: {
+            isSupported: () => false,
+            isPermissionGranted: vi.fn().mockResolvedValue(false),
+            requestPermission: vi.fn(),
+            send: vi.fn(),
+          },
+        },
+      ],
+    });
+
+    const component = TestBed.runInInjectionContext(() => new SettingsComponent());
+    component.editingId.set(7);
+    await component.remove();
+
+    expect(component.error()).toBe('Category is protected.');
   });
 });

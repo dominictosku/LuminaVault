@@ -59,10 +59,10 @@
                   <div class="font-medium truncate">{{ s.accountName || 'Account' }}</div>
                   @if (s.notes) { <div class="text-xs text-slate-500 truncate">{{ s.notes }}</div> }
                 </div>
-                <div class="text-right text-emerald-300">{{ s.income | currency:s.currency:'symbol-narrow' }}</div>
-                <div class="text-right text-red-300">{{ s.expenses | currency:s.currency:'symbol-narrow' }}</div>
+                <div class="text-right text-emerald-300">{{ s.income | money:s.currency }}</div>
+                <div class="text-right text-red-300">{{ s.expenses | money:s.currency }}</div>
                 <div class="text-right font-medium" [class.text-emerald-300]="s.net >= 0" [class.text-red-300]="s.net < 0">
-                  {{ s.net | currency:s.currency:'symbol-narrow' }}
+                  {{ s.net | money:s.currency }}
                 </div>
                 <div>
                   <span class="text-xs px-2 py-1 rounded"
@@ -74,7 +74,7 @@
                   </span>
                   @if (s.closingDifference != null) {
                     <div class="text-xs text-slate-500 mt-1">
-                      Δ {{ s.closingDifference | currency:s.currency:'symbol-narrow' }}
+                      Δ {{ s.closingDifference | money:s.currency }}
                     </div>
                   }
                 </div>
@@ -127,7 +127,7 @@
         <div class="surface-muted p-3 flex justify-between text-sm">
           <span class="text-slate-400">Net movement</span>
           <span [class.text-emerald-300]="netPreview() >= 0" [class.text-red-300]="netPreview() < 0">
-            {{ netPreview() | currency:currencyPreview():'symbol-narrow' }}
+            {{ netPreview() | money:currencyPreview() }}
           </span>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -160,13 +160,13 @@
             <div class="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <div class="text-xs text-slate-500">Expected closing</div>
-                <div>{{ editingSummary()!.expectedClosingBalance ?? 0 | currency:currencyPreview():'symbol-narrow' }}</div>
+                <div>{{ editingSummary()!.expectedClosingBalance ?? 0 | money:currencyPreview() }}</div>
               </div>
               <div>
                 <div class="text-xs text-slate-500">Difference</div>
                 <div [class.text-emerald-300]="(editingSummary()!.closingDifference ?? 0) === 0"
                      [class.text-red-300]="(editingSummary()!.closingDifference ?? 0) !== 0">
-                  {{ editingSummary()!.closingDifference ?? 0 | currency:currencyPreview():'symbol-narrow' }}
+                  {{ editingSummary()!.closingDifference ?? 0 | money:currencyPreview() }}
                 </div>
               </div>
             </div>

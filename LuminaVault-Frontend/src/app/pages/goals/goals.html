@@ -15,11 +15,11 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Saved</div>
-          <div class="text-2xl font-semibold mt-2">{{ totals().current | currency:'CHF':'symbol-narrow' }}</div>
+          <div class="text-2xl font-semibold mt-2">{{ totals().current | money:'CHF' }}</div>
         </div>
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Target</div>
-          <div class="text-2xl font-semibold mt-2">{{ totals().target | currency:'CHF':'symbol-narrow' }}</div>
+          <div class="text-2xl font-semibold mt-2">{{ totals().target | money:'CHF' }}</div>
         </div>
         <div class="surface p-4">
           <div class="text-xs text-slate-400 uppercase tracking-wide">Progress</div>
@@ -53,8 +53,8 @@
                         </div>
                       </div>
                       <div class="text-sm text-slate-300">
-                        {{ goal.currentAmount | currency:goal.currency:'symbol-narrow' }} /
-                        {{ goal.targetAmount | currency:goal.currency:'symbol-narrow' }}
+                        {{ goal.currentAmount | money:goal.currency }} /
+                        {{ goal.targetAmount | money:goal.currency }}
                       </div>
                     </div>
                     <div class="mt-3 h-2 rounded-full bg-white/5 overflow-hidden">
@@ -66,7 +66,7 @@
                     </div>
                     <div class="mt-2 flex justify-between text-xs text-slate-500">
                       <span>{{ goal.progressPercent | number:'1.0-1' }}% complete</span>
-                      <span>{{ goal.remaining | currency:goal.currency:'symbol-narrow' }} remaining</span>
+                      <span>{{ goal.remaining | money:goal.currency }} remaining</span>
                     </div>
                   </div>
                 </div>

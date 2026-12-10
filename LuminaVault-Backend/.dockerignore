@@ -14,6 +14,12 @@
 **/azds.yaml
 **/bin
 **/charts
+data/
+logs/
+uploads/
+**/*.db
+**/*.db-wal
+**/*.db-shm
 **/docker-compose*
 **/Dockerfile*
 **/node_modules

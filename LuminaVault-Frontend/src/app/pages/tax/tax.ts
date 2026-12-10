@@ -1,14 +1,15 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TaxApi } from '../../core/data-access/tax-api';
 import { downloadBlob, extractBlobHttpError } from '../../core/file-download';
 import { extractHttpError } from '../../core/format';
 import { TaxExport } from '../../core/models';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-tax',
-  imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
+  imports: [FormsModule, MoneyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './tax.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

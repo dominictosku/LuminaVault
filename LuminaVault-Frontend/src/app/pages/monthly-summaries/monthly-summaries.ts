@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -11,10 +11,11 @@ import {
 } from '../../core/models';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-monthly-summaries',
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, MoneyPipe, DatePipe],
   templateUrl: './monthly-summaries.html',
   providers: [CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,

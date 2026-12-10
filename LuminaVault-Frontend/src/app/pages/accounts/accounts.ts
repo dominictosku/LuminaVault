@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AccountsApi } from '../../core/data-access/accounts-api';
@@ -14,10 +14,11 @@ import {
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-accounts',
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, MoneyPipe, DatePipe],
   templateUrl: './accounts.html',
   providers: [CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,

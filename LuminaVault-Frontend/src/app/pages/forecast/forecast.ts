@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, NgClass } from '@angular/common';
+import { DatePipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { ForecastApi } from '../../core/data-access/forecast-api';
 import { extractHttpError, formatMoney } from '../../core/format';
 import { CashFlowForecast, FinanceAccount, ForecastEvent } from '../../core/models';
 import { buildSvgAreaPaths, computeChartBounds } from '../../shared/charts/svg-line-chart';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 const CHART_WIDTH = 1000;
 const CHART_HEIGHT = 240;
@@ -15,7 +16,7 @@ const PAD_Y = 16;
 
 @Component({
   selector: 'app-forecast',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, NgClass],
+  imports: [FormsModule, RouterLink, MoneyPipe, DatePipe, NgClass],
   templateUrl: './forecast.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

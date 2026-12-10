@@ -173,7 +173,7 @@
             </div>
             <div class="flex items-center gap-2">
               @if (item.value != null) {
-                <span class="text-slate-300">{{ item.value | currency }}</span>
+                <span class="text-slate-300">{{ item.value | money }}</span>
               }
               @if (item.needsBatteryCharge) {
                 <button type="button" class="btn btn-warning !py-1 !px-2.5 text-xs flex items-center gap-1 shadow-sm"

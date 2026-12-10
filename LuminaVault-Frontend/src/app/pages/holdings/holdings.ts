@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -15,10 +15,11 @@ import {
 } from '../../core/models';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-holdings',
-  imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
+  imports: [FormsModule, MoneyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './holdings.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

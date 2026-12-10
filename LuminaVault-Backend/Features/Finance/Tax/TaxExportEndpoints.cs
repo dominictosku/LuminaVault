@@ -1,5 +1,6 @@
 using LuminaVault.Data;
 using LuminaVault.Domain;
+using LuminaVault.Validation;
 using Microsoft.EntityFrameworkCore;
 using static LuminaVault.Endpoints.FinanceHelpers;
 using static LuminaVault.Endpoints.OdsWriter;
@@ -52,25 +53,40 @@ public record TaxExportDto(
 
 internal static class TaxExportEndpoints
 {
+    private const int MinTaxYear = 1900;
+    private const int MaxTaxYear = 2100;
+
     public static void Map(IEndpointRouteBuilder app)
     {
         var tax = app.MapGroup("/api/finance/tax-export").RequireAuthorization().WithTags("Finance");
 
-        tax.MapGet("/", async (AppDbContext db, int? year) =>
+        tax.MapGet("/", async (AppDbContext db, int? year, CancellationToken ct) =>
         {
-            var bundle = await BuildBundle(db, year ?? DateTime.UtcNow.Year - 1);
+            var resolved = year ?? DateTime.UtcNow.Year - 1;
+            var yearError = ValidateYear(resolved);
+            if (yearError is not null) return yearError;
+
+            var bundle = await BuildBundle(db, resolved, ct);
             return Results.Ok(bundle);
         });
 
-        tax.MapGet("/ods", async (AppDbContext db, int? year) =>
+        tax.MapGet("/ods", async (AppDbContext db, int? year, CancellationToken ct) =>
         {
             var resolved = year ?? DateTime.UtcNow.Year - 1;
-            var bundle = await BuildBundle(db, resolved);
+            var yearError = ValidateYear(resolved);
+            if (yearError is not null) return yearError;
+
+            var bundle = await BuildBundle(db, resolved, ct);
             var bytes = BuildOds(bundle);
             return Results.File(bytes, "application/vnd.oasis.opendocument.spreadsheet",
                 $"LuminaVault-tax-{resolved}.ods");
         });
     }
+
+    private static IResult? ValidateYear(int year) =>
+        year is < MinTaxYear or > MaxTaxYear
+            ? Problem.BadRequest($"Tax year must be between {MinTaxYear} and {MaxTaxYear}.")
+            : null;
 
     public static async Task<TaxExportDto> BuildBundle(AppDbContext db, int year, CancellationToken ct = default)
     {

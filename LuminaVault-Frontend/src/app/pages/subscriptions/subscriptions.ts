@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -26,6 +26,7 @@ import { activeSubscriptionsMonthlyTotal } from '../../core/finance-math';
 import { ProtectedMediaService } from '../../core/protected-media.service';
 import { FilterPreset } from '../../shared/filters/filter-presets.service';
 import { FilterStateController } from '../../shared/filters/filter-state.controller';
+import { MoneyPipe } from '../../shared/money.pipe';
 import {
   DEFAULT_SORT,
   SORT_COLUMN_LABELS,
@@ -57,7 +58,7 @@ const DEFAULT_FILTERS: SubscriptionFilters = {
 
 @Component({
   selector: 'app-subscriptions',
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, MoneyPipe, DatePipe],
   templateUrl: './subscriptions.html',
   providers: [FilterStateController, CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -175,8 +176,10 @@ export class SubscriptionsComponent {
         this.subscriptions.set(r.subscriptions);
         this.financeCategories.set(r.financeCategories);
         const preferred = this.preferredCategory();
-        if (preferred && this.model.category === 'Subscriptions')
+        if (preferred && this.model.category === 'Subscriptions') {
           this.model.category = preferred;
+          this.selectedCategory.set(preferred);
+        }
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -394,7 +397,9 @@ export class SubscriptionsComponent {
     this.startedOn = new Date().toISOString().substring(0, 10);
     this.nextDueOn = new Date().toISOString().substring(0, 10);
     this.model = this.defaultModel();
-    this.model.category = this.preferredCategory() ?? this.model.category;
+    const category = this.preferredCategory() ?? this.model.category;
+    this.model.category = category;
+    this.selectedCategory.set(category);
   }
 
   preferredCategory() {

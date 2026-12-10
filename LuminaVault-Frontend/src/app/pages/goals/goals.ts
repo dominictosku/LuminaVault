@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -12,10 +12,11 @@ import {
   SavingsGoalStatus,
 } from '../../core/models';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-goals',
-  imports: [FormsModule, CurrencyPipe, DecimalPipe, DatePipe, NgClass],
+  imports: [FormsModule, MoneyPipe, DecimalPipe, DatePipe, NgClass],
   templateUrl: './goals.html',
   providers: [CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,

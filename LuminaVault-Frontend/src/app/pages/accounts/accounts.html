@@ -40,7 +40,7 @@
                 </div>
                 <span class="text-xs px-2 py-1 rounded bg-slate-800 text-slate-300">{{ a.type }}</span>
               </div>
-              <div class="mt-5 text-2xl font-semibold">{{ a.balance | currency:a.currency:'symbol-narrow' }}</div>
+              <div class="mt-5 text-2xl font-semibold">{{ a.balance | money:a.currency }}</div>
               <div class="text-xs text-slate-500 mt-1">Opened {{ a.createdAt | date:'mediumDate' }}</div>
             </button>
           }
@@ -140,11 +140,11 @@
               @for (snapshot of snapshots(); track snapshot.id) {
                 <div class="surface-muted p-3 flex items-center justify-between gap-3 text-sm">
                   <div class="min-w-0">
-                    <div>{{ snapshot.actualBalance | currency:snapshot.currency:'symbol-narrow' }}</div>
+                    <div>{{ snapshot.actualBalance | money:snapshot.currency }}</div>
                     <div class="text-xs text-slate-500 truncate">
                       {{ snapshot.snapshotDate | date:'mediumDate' }} · diff
                       <span [class.text-emerald-300]="snapshot.difference === 0" [class.text-red-300]="snapshot.difference !== 0">
-                        {{ snapshot.difference | currency:snapshot.currency:'symbol-narrow' }}
+                        {{ snapshot.difference | money:snapshot.currency }}
                       </span>
                     </div>
                   </div>

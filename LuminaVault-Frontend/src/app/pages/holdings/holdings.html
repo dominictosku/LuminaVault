@@ -74,16 +74,16 @@
   <div class="surface p-5 mb-4 grid grid-cols-2 md:grid-cols-5 gap-4">
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Market value</div>
-      <div class="text-xl font-semibold mt-1">{{ totals().marketValue | currency:'CHF':'symbol-narrow' }}</div>
+      <div class="text-xl font-semibold mt-1">{{ totals().marketValue | money:'CHF' }}</div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Cost basis</div>
-      <div class="text-xl font-semibold mt-1">{{ totals().costBasis | currency:'CHF':'symbol-narrow' }}</div>
+      <div class="text-xl font-semibold mt-1">{{ totals().costBasis | money:'CHF' }}</div>
     </div>
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Unrealized P&amp;L</div>
       <div class="text-xl font-semibold mt-1" [ngClass]="toneClass(totals().pnl)">
-        {{ totals().pnl | currency:'CHF':'symbol-narrow' }}
+        {{ totals().pnl | money:'CHF' }}
       </div>
     </div>
     <div>
@@ -95,7 +95,7 @@
     <div>
       <div class="text-xs uppercase tracking-wide text-slate-400">Total return</div>
       <div class="text-xl font-semibold mt-1" [ngClass]="toneClass(totals().totalReturn)">
-        {{ totals().totalReturn | currency:'CHF':'symbol-narrow' }}
+        {{ totals().totalReturn | money:'CHF' }}
       </div>
     </div>
   </div>
@@ -112,7 +112,7 @@
             <div>
               <div class="flex items-center justify-between gap-3 text-sm">
                 <span class="truncate">{{ row.name }}</span>
-                <span>{{ row.marketValue | currency:a.baseCurrency:'symbol-narrow' }}</span>
+                <span>{{ row.marketValue | money:a.baseCurrency }}</span>
               </div>
               <div class="mt-1 h-2 rounded bg-slate-800 overflow-hidden">
                 <div class="h-full bg-emerald-400" [style.width.%]="row.percent"></div>
@@ -145,7 +145,7 @@
             <div class="flex items-center justify-between gap-3 text-sm">
               <span class="min-w-0"><span class="font-mono">{{ row.symbol }}</span> <span class="text-slate-500 truncate">{{ row.accountName }}</span></span>
               <span [ngClass]="toneClass(row.totalReturn)">
-                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | currency:a.baseCurrency:'symbol-narrow' }}
+                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money:a.baseCurrency }}
               </span>
             </div>
           }
@@ -153,7 +153,7 @@
             <div class="flex items-center justify-between gap-3 text-sm">
               <span class="min-w-0"><span class="font-mono">{{ row.symbol }}</span> <span class="text-slate-500 truncate">{{ row.accountName }}</span></span>
               <span [ngClass]="toneClass(row.totalReturn)">
-                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | currency:a.baseCurrency:'symbol-narrow' }}
+                {{ row.totalReturn >= 0 ? '+' : '' }}{{ row.totalReturn | money:a.baseCurrency }}
               </span>
             </div>
           }
@@ -192,9 +192,9 @@
               <div class="text-xs text-slate-500">{{ g.holdings.length }} position{{ g.holdings.length === 1 ? '' : 's' }} · {{ g.currency }}</div>
             </div>
             <div class="text-right">
-              <div class="font-medium">{{ g.marketValue | currency:g.currency:'symbol-narrow' }}</div>
+              <div class="font-medium">{{ g.marketValue | money:g.currency }}</div>
               <div class="text-xs" [ngClass]="toneClass(g.totalReturn)">
-                total {{ g.totalReturn >= 0 ? '+' : '' }}{{ g.totalReturn | currency:g.currency:'symbol-narrow' }}
+                total {{ g.totalReturn >= 0 ? '+' : '' }}{{ g.totalReturn | money:g.currency }}
               </div>
             </div>
           </header>
@@ -221,32 +221,32 @@
                       <span class="text-xs text-slate-500 ml-2">price set {{ h.lastPriceAt | date:'MMM d' }}</span>
                     }
                   </div>
-                  <div class="text-right text-sm text-slate-300">{{ h.averageCost | currency:h.currency:'symbol-narrow':'1.2-4' }}</div>
+                  <div class="text-right text-sm text-slate-300">{{ h.averageCost | money:h.currency:'1.2-4' }}</div>
                   <div class="text-right text-sm">
                     @if (h.lastPrice != null) {
-                      {{ h.lastPrice | currency:h.currency:'symbol-narrow':'1.2-4' }}
+                      {{ h.lastPrice | money:h.currency:'1.2-4' }}
                     } @else {
                       <span class="text-slate-500">—</span>
                     }
                   </div>
                   <div class="text-right text-sm">
                     @if (h.marketValue != null) {
-                      {{ h.marketValue | currency:h.currency:'symbol-narrow' }}
+                      {{ h.marketValue | money:h.currency }}
                     } @else {
-                      <span class="text-slate-500">cost: {{ h.costBasis | currency:h.currency:'symbol-narrow' }}</span>
+                      <span class="text-slate-500">cost: {{ h.costBasis | money:h.currency }}</span>
                     }
                   </div>
                   <div class="text-right text-sm" [ngClass]="toneClass(h.unrealizedPnL)">
                     @if (h.unrealizedPnL != null) {
-                      {{ h.unrealizedPnL >= 0 ? '+' : '' }}{{ h.unrealizedPnL | currency:h.currency:'symbol-narrow' }}
+                      {{ h.unrealizedPnL >= 0 ? '+' : '' }}{{ h.unrealizedPnL | money:h.currency }}
                       <div class="text-[11px]">{{ h.unrealizedPnLPercent | number:'1.0-2' }}%</div>
                       <div class="text-[11px]" [ngClass]="toneClass(h.totalReturn)">
-                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | currency:h.currency:'symbol-narrow' }}
+                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | money:h.currency }}
                       </div>
                     } @else {
                       <span class="text-slate-500">—</span>
                       <div class="text-[11px]" [ngClass]="toneClass(h.totalReturn)">
-                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | currency:h.currency:'symbol-narrow' }}
+                        total {{ h.totalReturn >= 0 ? '+' : '' }}{{ h.totalReturn | money:h.currency }}
                       </div>
                     }
                   </div>

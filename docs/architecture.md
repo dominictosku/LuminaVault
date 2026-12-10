@@ -45,7 +45,7 @@ The frontend is an **Angular 21** single-page application built with modern reac
 - **Zoneless Change Detection**: Runs without `zone.js` for superior runtime performance and deterministic change triggers.
 - **Signals**: State management is handled through Angular Signals (`signal`, `computed`, `effect`).
 - **Standalone Components**: Modular architecture with no `NgModule` baggage.
-- **Glassmorphism Design**: Frosted glass dark-mode aesthetic utilizing Tailwind CSS v4 and PrimeNG 21 components.
+- **Glassmorphism Design**: Frosted glass dark-mode aesthetic utilizing Tailwind CSS v4 and PrimeIcons.
 
 ```
 LuminaVault-Frontend/

@@ -1,6 +1,6 @@
-import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { sankey, sankeyJustify, sankeyLinkHorizontal } from 'd3-sankey';
+import { MoneyPipe } from '../money.pipe';
 
 export interface FinanceSankeyRow {
   category: string;
@@ -43,7 +43,7 @@ interface RenderedLink {
 @Component({
   selector: 'app-finance-sankey',
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (totalIncome() <= 0 && totalExpenses() <= 0) {
@@ -74,7 +74,7 @@ interface RenderedLink {
                     [attr.fill]="nodeColor(node.kind)"
                     [attr.opacity]="nodeOpacity(node)"
                     class="transition-opacity">
-                <title>{{ node.label }}: {{ node.amount | currency:currency():'symbol-narrow':'1.0-0' }} ({{ sharePercent(node) }}%)</title>
+                <title>{{ node.label }}: {{ node.amount | money:currency():'1.0-0' }} ({{ sharePercent(node) }}%)</title>
               </rect>
               <text [attr.x]="labelX(node)"
                     [attr.y]="(node.y0 + node.y1) / 2"
@@ -88,7 +88,7 @@ interface RenderedLink {
                     [attr.text-anchor]="labelAnchor(node)"
                     dy="0.35em"
                     class="fill-slate-500 text-[10px] pointer-events-none">
-                {{ node.amount | currency:currency():'symbol-narrow':'1.0-0' }}
+                {{ node.amount | money:currency():'1.0-0' }}
               </text>
             </g>
           }

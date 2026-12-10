@@ -55,10 +55,11 @@ internal static class SubscriptionEndpoints
         {
             var subscription = await db.Subscriptions.Include(s => s.Attachments).FirstOrDefaultAsync(s => s.Id == id);
             if (subscription is null) return Results.NotFound();
-            foreach (var attachment in subscription.Attachments)
-                uploads.DeleteIfExists(attachment.FileName);
+            var attachmentFiles = subscription.Attachments.Select(a => a.FileName).ToList();
             db.Subscriptions.Remove(subscription);
             await db.SaveChangesAsync();
+            foreach (var fileName in attachmentFiles)
+                uploads.DeleteIfExists(fileName);
             return Results.NoContent();
         });
 

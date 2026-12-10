@@ -30,25 +30,25 @@
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Net worth</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.netWorth | currency:stats()!.baseCurrency:'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.netWorth | money:stats()!.baseCurrency }}</div>
         <div class="text-xs text-slate-500 mt-1">Accounts plus assets</div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Asset value</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.assetValue | currency:stats()!.baseCurrency:'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.assetValue | money:stats()!.baseCurrency }}</div>
         <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.assetCount }} tracked units</div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Subscriptions</div>
-        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.monthlySubscriptionCost | currency:stats()!.baseCurrency:'symbol-narrow' }}</div>
-        <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.annualSubscriptionCost | currency:stats()!.baseCurrency:'symbol-narrow' }}/year</div>
+        <div class="text-2xl font-semibold mt-2">{{ stats()!.totals.monthlySubscriptionCost | money:stats()!.baseCurrency }}</div>
+        <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.annualSubscriptionCost | money:stats()!.baseCurrency }}/year</div>
       </section>
       <section class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">12 month transaction net</div>
         <div class="text-2xl font-semibold mt-2"
              [class.text-emerald-300]="stats()!.totals.transactionNet >= 0"
              [class.text-red-300]="stats()!.totals.transactionNet < 0">
-          {{ stats()!.totals.transactionNet | currency:stats()!.baseCurrency:'symbol-narrow' }}
+          {{ stats()!.totals.transactionNet | money:stats()!.baseCurrency }}
         </div>
         <div class="text-xs text-slate-500 mt-1">{{ stats()!.totals.transactionCount }} detailed transactions</div>
       </section>
@@ -100,15 +100,15 @@
             <div class="group relative">
               <div class="flex justify-between gap-3 text-sm mb-1">
                 <span class="truncate">{{ a.account }}</span>
-                <span class="text-slate-300">{{ a.balance | currency:a.currency:'symbol-narrow' }}</span>
+                <span class="text-slate-300">{{ a.balance | money:a.currency }}</span>
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
                 <div class="h-full bg-gradient-to-r from-violet-500 to-pink-500" [style.width.%]="accountWidth(a.baseBalance)"></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ a.account }} · {{ a.baseBalance | currency:stats()!.baseCurrency:'symbol-narrow' }}
+                {{ a.account }} · {{ a.baseBalance | money:stats()!.baseCurrency }}
               </div>
-              <div class="text-xs text-slate-500 mt-1">{{ a.type }} · {{ a.baseBalance | currency:stats()!.baseCurrency:'symbol-narrow' }}</div>
+              <div class="text-xs text-slate-500 mt-1">{{ a.type }} · {{ a.baseBalance | money:stats()!.baseCurrency }}</div>
             </div>
           }
         </div>
@@ -139,15 +139,15 @@
             <div class="group relative">
               <div class="flex justify-between text-sm mb-1">
                 <span class="truncate">{{ row.category }}</span>
-                <span class="text-slate-300">{{ row.monthlyAmount | currency:stats()!.baseCurrency:'symbol-narrow' }}/mo</span>
+                <span class="text-slate-300">{{ row.monthlyAmount | money:stats()!.baseCurrency }}/mo</span>
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
                 <div class="h-full bg-gradient-to-r from-amber-300 to-pink-400" [style.width.%]="subscriptionWidth(row)"></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ row.category }} · {{ row.monthlyAmount | currency:stats()!.baseCurrency:'symbol-narrow' }}/mo
+                {{ row.category }} · {{ row.monthlyAmount | money:stats()!.baseCurrency }}/mo
               </div>
-              <div class="text-xs text-slate-500 mt-1">{{ row.count }} active · {{ row.annualAmount | currency:stats()!.baseCurrency:'symbol-narrow' }}/year</div>
+              <div class="text-xs text-slate-500 mt-1">{{ row.count }} active · {{ row.annualAmount | money:stats()!.baseCurrency }}/year</div>
             </div>
           }
         </div>
@@ -175,7 +175,7 @@
                 <div class="text-xs text-slate-500 truncate">{{ expense.category }} · {{ expense.accountName || 'Account' }}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="text-red-300">{{ expense.amount | currency:stats()!.baseCurrency:'symbol-narrow' }}</div>
+                <div class="text-red-300">{{ expense.amount | money:stats()!.baseCurrency }}</div>
                 <div class="text-xs text-slate-500">{{ expense.occurredOn | date:'MMM d' }}</div>
               </div>
             </div>
@@ -193,8 +193,8 @@
                 <div class="text-xs text-slate-500 truncate">{{ sub.category }} · due {{ sub.nextDueOn | date:'MMM d' }}</div>
               </div>
               <div class="text-right shrink-0">
-                <div>{{ sub.monthlyAmount | currency:sub.currency:'symbol-narrow' }}/mo</div>
-                <div class="text-xs text-slate-500">{{ sub.annualAmount | currency:sub.currency:'symbol-narrow' }}/year</div>
+                <div>{{ sub.monthlyAmount | money:sub.currency }}/mo</div>
+                <div class="text-xs text-slate-500">{{ sub.annualAmount | money:sub.currency }}/year</div>
               </div>
             </div>
           }
@@ -211,7 +211,7 @@
             <div class="group relative">
               <div class="flex justify-between text-sm mb-1">
                 <span class="truncate">{{ row.category }}</span>
-                <span class="text-slate-300">{{ row.amount | currency:stats()!.baseCurrency:'symbol-narrow' }}</span>
+                <span class="text-slate-300">{{ row.amount | money:stats()!.baseCurrency }}</span>
               </div>
               <div class="h-2 rounded-full bg-white/5 overflow-hidden">
                 <div class="h-full" [class.bg-violet-400]="mode === 'asset'"
@@ -220,7 +220,7 @@
                      [style.width.%]="share(row.amount, total)"></div>
               </div>
               <div class="chart-tooltip right-0 top-7">
-                {{ row.category }} · {{ row.amount | currency:stats()!.baseCurrency:'symbol-narrow' }}
+                {{ row.category }} · {{ row.amount | money:stats()!.baseCurrency }}
               </div>
               <div class="flex justify-between text-xs text-slate-500 mt-1">
                 <span>{{ row.count }} entries</span>

@@ -95,8 +95,6 @@ def main():
             section += "\nMIT terms for the license declared in this package's metadata:\n\n" + mit_terms
         elif not any(LICENSE_NAME.match(p.name) for p in files):
             raise ValueError(f"No license text found for {name}@{version}; review before releasing")
-        if name == "primeng":
-            section += "\nThis is the community version. The MIT section below applies; the LTS section\nonly applies to versions with an -lts suffix.\n"
         for file in files:
             section += f"\n--- {file.name} ---\n" + read(file)
         frontend_sections.append(section)

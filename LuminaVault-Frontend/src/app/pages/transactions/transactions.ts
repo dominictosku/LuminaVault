@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -31,6 +31,7 @@ import { FilterPreset } from '../../shared/filters/filter-presets.service';
 import { FilterStateController } from '../../shared/filters/filter-state.controller';
 import { isSplitBalanced, remainingToAllocate, sumSplits } from './split-math';
 import { monthToRange } from './month-range';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 type TransactionFilters = {
   q: string;
@@ -45,7 +46,7 @@ const DEFAULT_FILTERS: TransactionFilters = { q: '', account: null, kind: null, 
 
 @Component({
   selector: 'app-transactions',
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [FormsModule, MoneyPipe, DatePipe, DecimalPipe],
   templateUrl: './transactions.html',
   providers: [FilterStateController],
   changeDetection: ChangeDetectionStrategy.OnPush,

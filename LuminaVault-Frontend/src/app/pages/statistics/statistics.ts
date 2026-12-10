@@ -1,16 +1,17 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FinanceSummaryApi } from '../../core/data-access/finance-summary-api';
 import { formatMoney } from '../../core/format';
 import { FinanceStatistics } from '../../core/models';
 import { FinanceSankeyComponent, FinanceSankeyRow } from '../../shared/sankey/finance-sankey';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 type SubscriptionRow = { category: string; monthlyAmount: number; annualAmount: number; count: number };
 
 @Component({
   selector: 'app-statistics',
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FinanceSankeyComponent],
+  imports: [MoneyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, FinanceSankeyComponent],
   templateUrl: './statistics.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

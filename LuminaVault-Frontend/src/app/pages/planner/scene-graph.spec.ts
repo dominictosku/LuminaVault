@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { SceneNode, findFurnitureIdInAncestors, findItemInAncestors } from './scene-graph';
+import { disposeObject3D } from './scene';
 
 function node(userData: Record<string, unknown>, parent: SceneNode | null = null): SceneNode {
   return { userData, parent };
@@ -40,5 +42,36 @@ describe('findItemInAncestors', () => {
   it('returns null when no ancestor carries an item', () => {
     expect(findItemInAncestors(node({ furnitureId: 1 }))).toBeNull();
     expect(findItemInAncestors(undefined)).toBeNull();
+  });
+});
+
+describe('disposeObject3D', () => {
+  it('disposes owned meshes once while preserving shared cached glTF prototypes', () => {
+    const root = new THREE.Group();
+
+    const ownedGeo = new THREE.BoxGeometry(1, 1, 1);
+    const ownedMat = new THREE.MeshStandardMaterial();
+    const ownedGeoDispose = vi.spyOn(ownedGeo, 'dispose');
+    const ownedMatDispose = vi.spyOn(ownedMat, 'dispose');
+    // Two walls sharing one material should only dispose that material once.
+    root.add(new THREE.Mesh(ownedGeo, ownedMat));
+    root.add(new THREE.Mesh(ownedGeo, ownedMat));
+
+    const cachedProto = new THREE.Group();
+    cachedProto.userData['sharedAssets'] = true;
+    const cachedGeo = new THREE.BoxGeometry(1, 1, 1);
+    const cachedMat = new THREE.MeshStandardMaterial();
+    const cachedGeoDispose = vi.spyOn(cachedGeo, 'dispose');
+    const cachedMatDispose = vi.spyOn(cachedMat, 'dispose');
+    cachedProto.add(new THREE.Mesh(cachedGeo, cachedMat));
+
+    root.add(cachedProto.clone(true));
+
+    disposeObject3D(root);
+
+    expect(ownedGeoDispose).toHaveBeenCalledTimes(1);
+    expect(ownedMatDispose).toHaveBeenCalledTimes(1);
+    expect(cachedGeoDispose).not.toHaveBeenCalled();
+    expect(cachedMatDispose).not.toHaveBeenCalled();
   });
 });

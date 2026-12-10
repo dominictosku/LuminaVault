@@ -1,4 +1,4 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -6,10 +6,11 @@ import { BudgetsApi } from '../../core/data-access/budgets-api';
 import { SettingsApi } from '../../core/data-access/settings-api';
 import { FinanceBudget, FinanceBudgetInput, FinanceBudgetOverview, FinanceCategory } from '../../core/models';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 @Component({
   selector: 'app-budgets',
-  imports: [FormsModule, CurrencyPipe, DecimalPipe],
+  imports: [FormsModule, MoneyPipe, DecimalPipe],
   templateUrl: './budgets.html',
   providers: [CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,

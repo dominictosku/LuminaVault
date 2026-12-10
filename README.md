@@ -27,7 +27,6 @@
   <img src="https://img.shields.io/badge/Three.js-r171-black?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js">
   <img src="https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4">
   <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
-  <img src="https://img.shields.io/badge/PrimeNG_21-007ad9?style=flat-square" alt="PrimeNG 21">
 </p>
 
 </div>
@@ -81,7 +80,7 @@
 - **Stateless Single-User JWT Auth**: Registration automatically locks permanently after the first user is created.
 - **Two-Factor Authentication (TOTP)**: RFC 6238 authenticator app support with QR enrollment and 10 one-time recovery codes.
 - **Hardened Security**: Strict same-origin CSP, brute-force login throttling, and fully self-hosted, offline Tesseract OCR.
-- **Modern UI**: Dark glassmorphism interface built with Angular 21 (Zoneless + Signals), PrimeNG, and Tailwind CSS v4.
+- **Modern UI**: Dark glassmorphism interface built with Angular 21 (Zoneless + Signals), Tailwind CSS v4, and PrimeIcons.
 
 <br>
 
@@ -107,7 +106,7 @@ Detailed documentation has been organized into dedicated guides in the [`docs/`]
 |---|---|
 | **Frontend** | Angular 21 (Zoneless, Signals, Standalone Components) |
 | **Desktop Shell** | Tauri v2 (Native Rust host, OS notifications, WebKit/WebView2) |
-| **UI & Styling** | PrimeNG 21 · Tailwind CSS v4 · PrimeIcons · Frosted Glassmorphism |
+| **UI & Styling** | Tailwind CSS v4 · PrimeIcons · Frosted Glassmorphism |
 | **3D Engine** | Three.js r171 · OrbitControls · GLTFLoader · GSAP Animation Suite |
 | **Backend** | ASP.NET Core 10 (Minimal APIs, Vertical Slice Architecture) |
 | **ORM & Database** | Entity Framework Core 9/10 · SQLite with WAL mode & automated migrations |

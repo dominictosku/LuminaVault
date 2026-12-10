@@ -162,7 +162,7 @@
             <div class="group relative">
               <div class="flex justify-between text-sm mb-1">
                 <span>{{ c.category }}</span>
-                <span class="text-slate-400">{{ c.amount | currency:'CHF':'symbol-narrow' }}</span>
+                <span class="text-slate-400">{{ c.amount | money:'CHF' }}</span>
               </div>
               <div class="h-2 rounded bg-slate-800 overflow-hidden">
                 <div class="h-full bg-amber-300" [style.width.%]="categoryWidth(c.amount)"></div>
@@ -207,7 +207,7 @@
               </div>
               <div class="text-right">
                 <div [class.text-emerald-300]="t.kind === 'Income'" [class.text-red-300]="t.kind === 'Expense'">
-                  {{ transactionSign(t.kind) }}{{ t.amount | currency:'CHF':'symbol-narrow' }}
+                  {{ transactionSign(t.kind) }}{{ t.amount | money:'CHF' }}
                 </div>
                 <div class="text-xs text-slate-500">{{ t.occurredOn | date:'MMM d' }}</div>
               </div>
@@ -239,8 +239,8 @@
                 <div class="text-xs text-slate-500">{{ s.nextDueOn | date:'MMM d' }} · {{ s.category }}</div>
               </div>
               <div class="text-right text-sm">
-                <div>{{ s.amount | currency:s.currency:'symbol-narrow' }}</div>
-                <div class="text-xs text-slate-500">{{ s.monthlyAmount | currency:s.currency:'symbol-narrow' }}/mo</div>
+                <div>{{ s.amount | money:s.currency }}</div>
+                <div class="text-xs text-slate-500">{{ s.monthlyAmount | money:s.currency }}/mo</div>
               </div>
             </div>
           }

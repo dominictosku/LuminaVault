@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 
@@ -115,6 +116,22 @@ public class TaxExportTests : IClassFixture<LuminaVaultFactory>
         Assert.True(bytes.Length > 100);
         Assert.Equal((byte)'P', bytes[0]);
         Assert.Equal((byte)'K', bytes[1]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1899)]
+    [InlineData(2101)]
+    [InlineData(99999)]
+    public async Task Invalid_tax_year_returns_bad_request(int invalidYear)
+    {
+        await _api.EnsureAuthedAsync();
+
+        var jsonResp = await _api.Raw.GetAsync($"/api/finance/tax-export/?year={invalidYear}");
+        Assert.Equal(HttpStatusCode.BadRequest, jsonResp.StatusCode);
+
+        var odsResp = await _api.Raw.GetAsync($"/api/finance/tax-export/ods?year={invalidYear}");
+        Assert.Equal(HttpStatusCode.BadRequest, odsResp.StatusCode);
     }
 
     async Task<AccountDto> CreateAccount(string name, string type)

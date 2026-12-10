@@ -30,6 +30,7 @@ interface RoomMesh {
   group: THREE.Group;
   floor: THREE.Mesh;
   walls: THREE.Mesh[];
+  wallMat: THREE.MeshPhysicalMaterial;
   glowEdges: THREE.LineSegments;
   label: THREE.Sprite;
   looseItemMarkers: THREE.Mesh[];
@@ -243,7 +244,7 @@ export class PlannerScene {
     });
 
     this.scene.add(g);
-    return { data: r, group: g, floor, walls, glowEdges: edges, label, looseItemMarkers };
+    return { data: r, group: g, floor, walls, wallMat, glowEdges: edges, label, looseItemMarkers };
   }
 
   /**
@@ -405,7 +406,7 @@ export class PlannerScene {
     if (s.mode === 'overview') {
       this.flyTo({ camPos: new THREE.Vector3(12, 14, 16), target: new THREE.Vector3(2, 0, 2) });
       for (const r of this.rooms) {
-        for (const w of r.walls) this.trackTween(gsap.to(w.material as THREE.Material, { opacity: 0.18, duration: 0.6 }));
+        this.trackTween(gsap.to(r.wallMat, { opacity: 0.18, duration: 0.6 }));
         this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: 0.85, duration: 0.6 }));
       }
       hideAllFurnitureItems();
@@ -424,7 +425,7 @@ export class PlannerScene {
       // Drop walls of the focused room
       for (const r of this.rooms) {
         const focused = r.data.id === s.room.id;
-        for (const w of r.walls) this.trackTween(gsap.to(w.material as THREE.Material, { opacity: focused ? 0.05 : 0.02, duration: 0.5 }));
+        this.trackTween(gsap.to(r.wallMat, { opacity: focused ? 0.05 : 0.02, duration: 0.5 }));
         this.trackTween(gsap.to(r.glowEdges.material as THREE.Material, { opacity: focused ? 1 : 0.15, duration: 0.5 }));
       }
       hideAllFurnitureItems();
@@ -736,29 +737,47 @@ export class PlannerScene {
   }
 }
 
-function disposeMaterial(mat: THREE.Material) {
+function disposeMaterial(mat: THREE.Material, disposedTextures: Set<THREE.Texture>) {
   const m = mat as unknown as Record<string, unknown>;
   for (const key of ['map', 'lightMap', 'bumpMap', 'normalMap', 'specularMap', 'envMap', 'alphaMap', 'aoMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) {
     const tex = m[key];
-    if (tex instanceof THREE.Texture) tex.dispose();
+    if (tex instanceof THREE.Texture && !disposedTextures.has(tex)) {
+      disposedTextures.add(tex);
+      tex.dispose();
+    }
   }
   mat.dispose();
 }
 
-function disposeObject3D(root: THREE.Object3D) {
-  root.traverse(obj => {
+export function disposeObject3D(root: THREE.Object3D) {
+  const disposedGeometries = new Set<THREE.BufferGeometry>();
+  const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
+
+  const walk = (obj: THREE.Object3D) => {
+    // Subtrees cloned from the session glTF cache share GPU geometries/materials
+    // with the cached prototype; leave those intact so subsequent visits keep working.
+    if (obj.userData['sharedAssets']) return;
+
     const mesh = obj as THREE.Mesh | THREE.LineSegments | THREE.Points | THREE.Sprite;
-    if ('geometry' in mesh && mesh.geometry instanceof THREE.BufferGeometry) {
+    if ('geometry' in mesh && mesh.geometry instanceof THREE.BufferGeometry && !disposedGeometries.has(mesh.geometry)) {
+      disposedGeometries.add(mesh.geometry);
       mesh.geometry.dispose();
     }
     if ('material' in mesh && mesh.material) {
-      if (Array.isArray(mesh.material)) {
-        for (const mat of mesh.material) disposeMaterial(mat);
-      } else {
-        disposeMaterial(mesh.material);
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!disposedMaterials.has(mat)) {
+          disposedMaterials.add(mat);
+          disposeMaterial(mat, disposedTextures);
+        }
       }
     }
-  });
+
+    for (const child of obj.children) walk(child);
+  };
+
+  walk(root);
 }
 
 function makeLabelSprite(text: string): THREE.Sprite {

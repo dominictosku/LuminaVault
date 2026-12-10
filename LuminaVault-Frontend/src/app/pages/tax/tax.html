@@ -32,22 +32,22 @@
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       <div class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Securities value</div>
-        <div class="text-2xl font-semibold mt-2">{{ b.totalSecuritiesValue | currency:baseCurrency():'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2">{{ b.totalSecuritiesValue | money:baseCurrency() }}</div>
       </div>
       <div class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Cash on Dec 31</div>
-        <div class="text-2xl font-semibold mt-2">{{ b.totalCashBalance | currency:baseCurrency():'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2">{{ b.totalCashBalance | money:baseCurrency() }}</div>
       </div>
       <div class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Total wealth</div>
-        <div class="text-2xl font-semibold mt-2 text-emerald-300">{{ totalWealth() | currency:baseCurrency():'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2 text-emerald-300">{{ totalWealth() | money:baseCurrency() }}</div>
       </div>
       <div class="surface p-4">
         <div class="text-xs text-slate-400 uppercase tracking-wide">Net income</div>
-        <div class="text-2xl font-semibold mt-2">{{ (b.totalIncome - b.totalExpenses) | currency:baseCurrency():'symbol-narrow' }}</div>
+        <div class="text-2xl font-semibold mt-2">{{ (b.totalIncome - b.totalExpenses) | money:baseCurrency() }}</div>
         <div class="text-xs text-slate-500 mt-1">
-          {{ b.totalIncome | currency:baseCurrency():'symbol-narrow':'1.0-0' }} in
-          / {{ b.totalExpenses | currency:baseCurrency():'symbol-narrow':'1.0-0' }} out
+          {{ b.totalIncome | money:baseCurrency():'1.0-0' }} in
+          / {{ b.totalExpenses | money:baseCurrency():'1.0-0' }} out
         </div>
       </div>
     </div>
@@ -100,11 +100,11 @@
                   <td class="px-4 py-2 font-mono">{{ h.symbol }}</td>
                   <td class="px-4 py-2 text-slate-400">{{ h.name || '—' }}</td>
                   <td class="px-4 py-2 text-right font-mono">{{ h.quantity | number:'1.0-8' }}</td>
-                  <td class="px-4 py-2 text-right">{{ h.averageCost | currency:h.currency:'symbol-narrow' }}</td>
-                  <td class="px-4 py-2 text-right">{{ h.costBasis | currency:h.currency:'symbol-narrow' }}</td>
+                  <td class="px-4 py-2 text-right">{{ h.averageCost | money:h.currency }}</td>
+                  <td class="px-4 py-2 text-right">{{ h.costBasis | money:h.currency }}</td>
                   <td class="px-4 py-2 text-right">
                     @if (h.priceAtYearEnd != null) {
-                      {{ h.priceAtYearEnd | currency:h.currency:'symbol-narrow' }}
+                      {{ h.priceAtYearEnd | money:h.currency }}
                     } @else {
                       <span class="text-amber-300">missing</span>
                     }
@@ -117,7 +117,7 @@
                   </td>
                   <td class="px-4 py-2 text-right font-medium">
                     @if (h.estimatedValue != null) {
-                      {{ h.estimatedValue | currency:h.currency:'symbol-narrow' }}
+                      {{ h.estimatedValue | money:h.currency }}
                     } @else {
                       <span class="text-slate-500">—</span>
                     }
@@ -128,7 +128,7 @@
             <tfoot class="text-sm">
               <tr class="border-t border-white/10 bg-white/[0.02]">
                 <td colspan="8" class="px-4 py-2 text-right text-xs uppercase tracking-wide text-slate-400">Total</td>
-                <td class="px-4 py-2 text-right font-semibold">{{ b.totalSecuritiesValue | currency:baseCurrency():'symbol-narrow' }}</td>
+                <td class="px-4 py-2 text-right font-semibold">{{ b.totalSecuritiesValue | money:baseCurrency() }}</td>
               </tr>
             </tfoot>
           </table>
@@ -158,7 +158,7 @@
                 <td class="px-4 py-2 text-slate-400">{{ a.type }}</td>
                 <td class="px-4 py-2 text-slate-400">{{ a.currency }}</td>
                 <td class="px-4 py-2 text-right" [class.text-rose-300]="a.balanceAtYearEnd < 0">
-                  {{ a.balanceAtYearEnd | currency:a.currency:'symbol-narrow' }}
+                  {{ a.balanceAtYearEnd | money:a.currency }}
                 </td>
               </tr>
             }
@@ -166,7 +166,7 @@
           <tfoot class="text-sm">
             <tr class="border-t border-white/10 bg-white/[0.02]">
               <td colspan="3" class="px-4 py-2 text-right text-xs uppercase tracking-wide text-slate-400">Total cash</td>
-              <td class="px-4 py-2 text-right font-semibold">{{ b.totalCashBalance | currency:baseCurrency():'symbol-narrow' }}</td>
+              <td class="px-4 py-2 text-right font-semibold">{{ b.totalCashBalance | money:baseCurrency() }}</td>
             </tr>
           </tfoot>
         </table>
@@ -177,7 +177,7 @@
       <section class="surface overflow-hidden">
         <header class="px-4 py-3 border-b border-white/5">
           <h2 class="font-medium">Income by category</h2>
-          <p class="text-xs text-slate-400">Total: {{ b.totalIncome | currency:baseCurrency():'symbol-narrow' }}</p>
+          <p class="text-xs text-slate-400">Total: {{ b.totalIncome | money:baseCurrency() }}</p>
         </header>
         @if (b.income.length === 0) {
           <div class="p-6 text-sm text-slate-400 text-center">No income recorded in {{ b.year }}.</div>
@@ -187,7 +187,7 @@
               @for (i of b.income; track i.category) {
                 <tr>
                   <td class="px-4 py-2 text-slate-300">{{ i.category }}</td>
-                  <td class="px-4 py-2 text-right">{{ i.amount | currency:baseCurrency():'symbol-narrow' }}</td>
+                  <td class="px-4 py-2 text-right">{{ i.amount | money:baseCurrency() }}</td>
                 </tr>
               }
             </tbody>
@@ -198,7 +198,7 @@
       <section class="surface overflow-hidden">
         <header class="px-4 py-3 border-b border-white/5">
           <h2 class="font-medium">Expenses by category</h2>
-          <p class="text-xs text-slate-400">Total: {{ b.totalExpenses | currency:baseCurrency():'symbol-narrow' }}</p>
+          <p class="text-xs text-slate-400">Total: {{ b.totalExpenses | money:baseCurrency() }}</p>
         </header>
         @if (b.expenses.length === 0) {
           <div class="p-6 text-sm text-slate-400 text-center">No expenses recorded in {{ b.year }}.</div>
@@ -208,7 +208,7 @@
               @for (e of b.expenses; track e.category) {
                 <tr>
                   <td class="px-4 py-2 text-slate-300">{{ e.category }}</td>
-                  <td class="px-4 py-2 text-right">{{ e.amount | currency:baseCurrency():'symbol-narrow' }}</td>
+                  <td class="px-4 py-2 text-right">{{ e.amount | money:baseCurrency() }}</td>
                 </tr>
               }
             </tbody>

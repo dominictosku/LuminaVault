@@ -476,7 +476,12 @@ export function loadModelForKind(kind: FurnitureKind): Promise<THREE.Object3D | 
       if (!r.ok) return null;
       const loader = await createGltfLoader();
       return new Promise<THREE.Object3D | null>((resolve) => {
-        loader.load(url, gltf => resolve(gltf.scene), undefined, () => resolve(null));
+        loader.load(url, gltf => {
+          // Mark cached prototype subtrees so scene disposal doesn't destroy
+          // geometries/materials shared with clones across reloads or revisits.
+          gltf.scene.userData['sharedAssets'] = true;
+          resolve(gltf.scene);
+        }, undefined, () => resolve(null));
       });
     })
     .catch(() => null);

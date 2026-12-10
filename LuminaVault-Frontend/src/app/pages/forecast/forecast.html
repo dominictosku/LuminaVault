@@ -132,7 +132,7 @@
               </div>
               <div class="text-right">
                 <div class="text-sm" [ngClass]="eventToneClass(e.amount)">
-                  {{ e.amount >= 0 ? '+' : '' }}{{ e.amount | currency:e.currency:'symbol-narrow' }}
+                  {{ e.amount >= 0 ? '+' : '' }}{{ e.amount | money:e.currency }}
                 </div>
                 @if (e.currency !== f.baseCurrency) {
                   <div class="text-[11px] text-slate-500">

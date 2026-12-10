@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -9,12 +9,13 @@ import { Item } from '../../core/models';
 import { NotificationCenterService } from '../../shared/notifications/notification-center.service';
 import { ProtectedMediaSrcDirective } from '../../shared/protected-media-src.directive';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 type ItemFilter = 'all' | 'needsCharging';
 
 @Component({
   selector: 'app-items',
-  imports: [FormsModule, RouterLink, CurrencyPipe, DatePipe, ProtectedMediaSrcDirective],
+  imports: [FormsModule, RouterLink, MoneyPipe, DatePipe, ProtectedMediaSrcDirective],
   templateUrl: './items.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

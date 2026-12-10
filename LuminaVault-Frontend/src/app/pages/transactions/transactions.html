@@ -164,7 +164,7 @@
                     }
                     @if (t.kind === 'Transfer') { · {{ t.transferAccountName || 'Transfer' }} }
                     @if (t.quantity && t.pricePerUnit) {
-                      · {{ t.quantity }} × {{ t.pricePerUnit | currency:accountCurrency(t.accountId):'symbol-narrow' }}
+                      · {{ t.quantity }} × {{ t.pricePerUnit | money:accountCurrency(t.accountId) }}
                     }
                   </div>
                 </div>
@@ -172,7 +172,7 @@
                 <div class="text-right font-medium"
                      [class.text-emerald-300]="isPositiveKind(t.kind)"
                      [class.text-red-300]="isNegativeKind(t.kind)">
-                  {{ sign(t.kind) }}{{ t.amount | currency:accountCurrency(t.accountId):'symbol-narrow' }}
+                  {{ sign(t.kind) }}{{ t.amount | money:accountCurrency(t.accountId) }}
                 </div>
               </div>
             }
@@ -279,7 +279,7 @@
                 </div>
               </div>
               <div class="text-xs text-slate-400">
-                Cash impact will be {{ (model.quantity || 0) * (model.pricePerUnit || 0) | currency:formCurrency():'symbol-narrow' }}.
+                Cash impact will be {{ (model.quantity || 0) * (model.pricePerUnit || 0) | money:formCurrency() }}.
                 Override below for slippage or fees baked into the order.
               </div>
             } @else {
@@ -357,11 +357,11 @@
               </div>
               <div class="flex items-center justify-between text-xs gap-2 pt-1">
                 <div class="text-slate-400">
-                  Total: {{ splitsTotal() | currency:formCurrency():'symbol-narrow' }}
+                  Total: {{ splitsTotal() | money:formCurrency() }}
                   @if (splitsBalanced()) {
                     <span class="text-emerald-300 ml-1">· balanced</span>
                   } @else {
-                    <span class="text-amber-300 ml-1">· {{ splitsRemaining() >= 0 ? 'short' : 'over' }} {{ splitsRemaining() | currency:formCurrency():'symbol-narrow' }}</span>
+                    <span class="text-amber-300 ml-1">· {{ splitsRemaining() >= 0 ? 'short' : 'over' }} {{ splitsRemaining() | money:formCurrency() }}</span>
                   }
                 </div>
                 <div class="flex gap-2">

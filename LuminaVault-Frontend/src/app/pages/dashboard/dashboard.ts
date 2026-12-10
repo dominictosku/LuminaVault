@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FinanceSummaryApi } from '../../core/data-access/finance-summary-api';
@@ -7,6 +7,7 @@ import { formatMoney } from '../../core/format';
 import { FinanceSummary, NetWorthSnapshot } from '../../core/models';
 import { buildSvgAreaPaths, computeChartBounds } from '../../shared/charts/svg-line-chart';
 import { ToastService } from '../../shared/toast/toast.service';
+import { MoneyPipe } from '../../shared/money.pipe';
 
 const CHART_WIDTH = 1000;
 const CHART_HEIGHT = 220;
@@ -15,7 +16,7 @@ const CHART_PAD_Y = 12;
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [RouterLink, MoneyPipe, DatePipe, DecimalPipe],
   templateUrl: './dashboard.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
