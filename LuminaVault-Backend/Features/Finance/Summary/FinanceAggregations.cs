@@ -48,7 +48,7 @@ internal static class FinanceAggregations
     {
         var fromTransactions = unsummarizedTransactions
             .Where(t => t.Kind == kind)
-            .SelectMany(t => ExpandCategoryAmounts(t).Select(x => new
+            .SelectMany(t => CategorySpendingService.ExpandCategoryAmounts(t).Select(x => new
             {
                 category = x.Category,
                 amount = CurrencyConversion.ToBase(x.Amount, t.Account?.Currency, t.OccurredOn, rateHistory)
@@ -79,7 +79,7 @@ internal static class FinanceAggregations
     {
         var fromTransactions = unsummarizedTransactions
             .Where(t => t.Kind == kind)
-            .SelectMany(t => ExpandCategoryAmounts(t).Select(x => new
+            .SelectMany(t => CategorySpendingService.ExpandCategoryAmounts(t).Select(x => new
             {
                 category = x.Category,
                 amount = CurrencyConversion.ToBase(x.Amount, t.Account?.Currency, t.OccurredOn, rateHistory)

@@ -13,15 +13,18 @@ public class NotificationScanner
     private readonly NotificationService _service;
     private readonly NotificationOptions _options;
     private readonly CashFlowForecastService _forecast;
+    private readonly CategorySpendingService _categorySpending;
 
     public NotificationScanner(
         NotificationService service,
         NotificationOptions options,
-        CashFlowForecastService forecast)
+        CashFlowForecastService forecast,
+        CategorySpendingService categorySpending)
     {
         _service = service;
         _options = options;
         _forecast = forecast;
+        _categorySpending = categorySpending;
     }
 
     public async Task<int> ScanAllAsync(AppDbContext db, CancellationToken ct = default)
@@ -97,7 +100,7 @@ public class NotificationScanner
 
         // Reuse the exact same FX-aware, summary-aware, split-aware spend calculation as
         // the Budgets page so alerts always agree with what the user sees.
-        var spentByCategory = await CategorySpending(db, month, ct);
+        var spentByCategory = await _categorySpending.GetCategorySpendingAsync(month, ct);
 
         var candidates = new List<NotificationCandidate>();
         foreach (var b in budgets)

@@ -19,7 +19,7 @@ internal static class AccountEndpoints
             var query = db.FinanceAccounts.AsNoTracking().AsQueryable();
             if (!includeArchived) query = query.Where(a => !a.IsArchived);
             var result = await query.OrderBy(a => a.IsArchived).ThenBy(a => a.Name).ToListAsync(ct);
-            return Results.Ok(result.Select(MapAccount));
+            return TypedResults.Ok(result.Select(MapAccount).ToArray());
         });
 
         accounts.MapPost("/", async ([FromBody] FinanceAccountInput input, AppDbContext db) =>
@@ -34,20 +34,20 @@ internal static class AccountEndpoints
             db.FinanceAccounts.Add(account);
             await db.SaveChangesAsync();
             return Results.Created($"/api/finance/accounts/{account.Id}", MapAccount(account));
-        });
+        }).Produces<FinanceAccountDto>(StatusCodes.Status201Created);
 
-        accounts.MapPut("/{id:int}", async (int id, [FromBody] FinanceAccountInput input, AppDbContext db) =>
+        accounts.MapPut("/{id:int}", async (int id, [FromBody] FinanceAccountInput input, AppDbContext db, AccountBalanceLedger ledger) =>
         {
             if (Validate.Required(input.Name, "Account name") is { } failure)
                 return failure;
             var account = await db.FinanceAccounts.FindAsync(id);
             if (account is null) return Results.NotFound();
             ApplyAccount(account, input);
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync();
 
             await db.Entry(account).ReloadAsync();
             return Results.Ok(MapAccount(account));
-        });
+        }).Produces<FinanceAccountDto>();
 
         accounts.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

@@ -60,23 +60,23 @@ internal static class TaxExportEndpoints
     {
         var tax = app.MapGroup("/api/finance/tax-export").RequireAuthorization().WithTags("Finance");
 
-        tax.MapGet("/", async (AppDbContext db, int? year, CancellationToken ct) =>
+        tax.MapGet("/", async (AppDbContext db, AccountBalanceLedger ledger, int? year, CancellationToken ct) =>
         {
             var resolved = year ?? DateTime.UtcNow.Year - 1;
             var yearError = ValidateYear(resolved);
             if (yearError is not null) return yearError;
 
-            var bundle = await BuildBundle(db, resolved, ct);
+            var bundle = await BuildBundle(db, ledger, resolved, ct);
             return Results.Ok(bundle);
-        });
+        }).Produces<TaxExportDto>();
 
-        tax.MapGet("/ods", async (AppDbContext db, int? year, CancellationToken ct) =>
+        tax.MapGet("/ods", async (AppDbContext db, AccountBalanceLedger ledger, int? year, CancellationToken ct) =>
         {
             var resolved = year ?? DateTime.UtcNow.Year - 1;
             var yearError = ValidateYear(resolved);
             if (yearError is not null) return yearError;
 
-            var bundle = await BuildBundle(db, resolved, ct);
+            var bundle = await BuildBundle(db, ledger, resolved, ct);
             var bytes = BuildOds(bundle);
             return Results.File(bytes, "application/vnd.oasis.opendocument.spreadsheet",
                 $"LuminaVault-tax-{resolved}.ods");
@@ -88,7 +88,11 @@ internal static class TaxExportEndpoints
             ? Problem.BadRequest($"Tax year must be between {MinTaxYear} and {MaxTaxYear}.")
             : null;
 
-    public static async Task<TaxExportDto> BuildBundle(AppDbContext db, int year, CancellationToken ct = default)
+    public static async Task<TaxExportDto> BuildBundle(
+        AppDbContext db,
+        AccountBalanceLedger ledger,
+        int year,
+        CancellationToken ct = default)
     {
         var yearEnd = new DateTime(year, 12, 31);
         var yearStart = new DateTime(year, 1, 1);
@@ -100,7 +104,7 @@ internal static class TaxExportEndpoints
         var accounts = await db.FinanceAccounts.AsNoTracking().OrderBy(a => a.Name).ToListAsync(ct);
 
         var holdings = await BuildYearEndHoldings(db, accounts, yearEnd, warnings, ct);
-        var balances = await BuildAccountBalances(db, accounts, yearEnd, ct);
+        var balances = await BuildAccountBalances(ledger, accounts, yearEnd, ct);
         var (income, totalIncome) = await BuildCategoryTotals(db, FinanceTransactionKind.Income, yearStart, nextYear, rateHistory, ct);
         var (expenses, totalExpenses) = await BuildCategoryTotals(db, FinanceTransactionKind.Expense, yearStart, nextYear, rateHistory, ct);
 
@@ -179,13 +183,13 @@ internal static class TaxExportEndpoints
     }
 
     static async Task<TaxAccountBalanceRow[]> BuildAccountBalances(
-        AppDbContext db,
+        AccountBalanceLedger ledger,
         List<FinanceAccount> accounts,
         DateTime yearEnd,
         CancellationToken ct)
     {
         var active = accounts.Where(a => !a.IsArchived).ToList();
-        var balances = await ExpectedBalancesAt(db, active, yearEnd, ct);
+        var balances = await ledger.ExpectedBalancesAtAsync(active, yearEnd, ct);
         var rows = active.Select(account => new TaxAccountBalanceRow(
                 account.Name, account.Currency, account.Type.ToString(),
                 Math.Round(balances.GetValueOrDefault(account.Id, 0m), 2)))
@@ -220,7 +224,7 @@ internal static class TaxExportEndpoints
         var buckets = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var t in tx.Where(t => !HasSummaryFor(t.AccountId, t.OccurredOn, summaryKeys)))
         {
-            foreach (var (category, amount) in ExpandCategoryAmounts(t))
+            foreach (var (category, amount) in CategorySpendingService.ExpandCategoryAmounts(t))
             {
                 var converted = CurrencyConversion.ToBase(amount, t.Account?.Currency, t.OccurredOn, rateHistory);
                 buckets[category] = buckets.GetValueOrDefault(category) + converted;

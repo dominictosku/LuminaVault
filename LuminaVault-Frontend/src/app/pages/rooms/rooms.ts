@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { of, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
 import { InventoryApi } from '../../core/data-access/inventory-api';
+import { InventoryTreeStore } from '../../core/stores/inventory-tree.store';
 import { extractHttpError } from '../../core/format';
 import { Container, FURNITURE_KINDS, Furniture, FurnitureKind, House, Room } from '../../core/models';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
@@ -15,8 +17,10 @@ import { ToastService } from '../../shared/toast/toast.service';
 })
 export class RoomsComponent {
   private api = inject(InventoryApi);
+  private treeStore = inject(InventoryTreeStore);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
+  private roomSelection = new Subject<Room>();
 
   kinds = FURNITURE_KINDS;
   house = signal<House | null>(null);
@@ -35,21 +39,25 @@ export class RoomsComponent {
   renamingFurniture = signal(false);
   editFurnitureName = '';
 
-  constructor() { this.refresh(); }
+  constructor() {
+    this.roomSelection.pipe(
+      switchMap(room => this.api.listFurniture(room.id).pipe(
+        catchError(() => {
+          this.toast.error('Could not load furniture.');
+          return EMPTY;
+        }),
+      )),
+      takeUntilDestroyed(),
+    ).subscribe(f => this.furniture.set(f));
+    this.refresh();
+  }
 
   refresh() {
-    this.api.listHouses().pipe(
-      switchMap(houses => {
-        if (!houses.length) return of({ house: null as House | null, rooms: [] as Room[] });
-        const h = houses[0];
-        return this.api.listRooms(h.id).pipe(
-          switchMap(rooms => of({ house: h, rooms })),
-        );
-      }),
-    ).subscribe({
-      next: r => {
-        this.house.set(r.house);
-        this.rooms.set(r.rooms);
+    this.treeStore.loadTree().subscribe({
+      next: tree => {
+        const h = tree.houses[0] ?? null;
+        this.house.set(h);
+        this.rooms.set(h ? tree.rooms.filter(r => r.houseId === h.id) : []);
       },
       error: () => this.toast.error('Could not load rooms.'),
     });
@@ -77,10 +85,7 @@ export class RoomsComponent {
     this.selectedRoom.set(r);
     this.selectedFurniture.set(null);
     this.containers.set([]);
-    this.api.listFurniture(r.id).subscribe({
-      next: f => this.furniture.set(f),
-      error: () => this.toast.error('Could not load furniture.'),
-    });
+    this.roomSelection.next(r);
   }
 
   async deleteRoom() {

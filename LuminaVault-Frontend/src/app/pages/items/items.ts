@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, switchMap } from 'rxjs';
 import { InventoryApi } from '../../core/data-access/inventory-api';
 import { Item } from '../../core/models';
 import { NotificationCenterService } from '../../shared/notifications/notification-center.service';
@@ -44,8 +44,26 @@ export class ItemsComponent {
   });
 
   private searchTrigger = new Subject<void>();
+  private fetchTrigger = new Subject<void>();
 
   constructor() {
+    this.fetchTrigger.pipe(
+      switchMap(() => {
+        this.loading.set(true);
+        return this.api.listItems({ q: this.query.trim() || undefined }).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(page => {
+      this.items.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+      this.loading.set(false);
+    });
+
     this.searchTrigger.pipe(
       debounceTime(250),
       takeUntilDestroyed(),
@@ -54,15 +72,7 @@ export class ItemsComponent {
   }
 
   fetch() {
-    this.loading.set(true);
-    this.api.listItems({ q: this.query.trim() || undefined }).subscribe({
-      next: page => {
-        this.items.set(page.items);
-        this.nextCursor.set(page.nextCursor);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+    this.fetchTrigger.next();
   }
 
   loadMore() {

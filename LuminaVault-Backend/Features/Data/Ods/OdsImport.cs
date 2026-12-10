@@ -353,7 +353,7 @@ internal static class OdsImport
                     Currency = EmptyToNull(Get(row, headers, "Currency")) ?? "CHF",
                     BillingIntervalUnit = intervalUnit,
                     BillingIntervalCount = intervalCount,
-                    BillingIntervalDays = FinanceHelpers.BillingPeriodInDays(intervalUnit, intervalCount),
+                    BillingIntervalDays = SubscriptionSchedule.BillingPeriodInDays(intervalUnit, intervalCount),
                     StartedOn = ParseDate(Get(row, headers, "Started on", "Startdatum")) ?? DateTime.UtcNow.Date,
                     NextDueOn = ParseDate(Get(row, headers, "Next due", "Nächstes Fälligkeitsdatum")) ?? DateTime.UtcNow.Date,
                     AutoRenew = ParseBool(Get(row, headers, "Auto renew")) || isBudgetSheet,

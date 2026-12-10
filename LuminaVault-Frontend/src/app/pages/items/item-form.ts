@@ -3,12 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, of, switchMap } from 'rxjs';
-import { AttachmentsApi } from '../../core/data-access/attachments-api';
 import { InventoryApi } from '../../core/data-access/inventory-api';
-import { SettingsApi } from '../../core/data-access/settings-api';
-import { AssetCategory, Container, DocumentAttachment, Furniture, Item, ItemInput, Room } from '../../core/models';
-import { ProtectedMediaService } from '../../core/protected-media.service';
+import { extractHttpError } from '../../core/format';
+import { InventoryTreeStore } from '../../core/stores/inventory-tree.store';
+import { AssetCategory, Container, Furniture, Item, ItemInput, Room } from '../../core/models';
+import { DocumentAttachmentsPanelComponent } from '../../shared/attachments/document-attachments-panel';
 import { ConfirmDialogService } from '../../shared/confirm-dialog/confirm-dialog.service';
 import { ProtectedMediaSrcDirective } from '../../shared/protected-media-src.directive';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -16,26 +15,23 @@ import { calculateBatteryStatus } from './item-battery';
 
 @Component({
   selector: 'app-item-form',
-  imports: [FormsModule, RouterLink, ProtectedMediaSrcDirective, DatePipe],
+  imports: [FormsModule, RouterLink, ProtectedMediaSrcDirective, DatePipe, DocumentAttachmentsPanelComponent],
   templateUrl: './item-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ItemFormComponent {
   protected api = inject(InventoryApi);
-  private attachmentsApi = inject(AttachmentsApi);
-  private settingsApi = inject(SettingsApi);
+  private treeStore = inject(InventoryTreeStore);
   private confirmDialog = inject(ConfirmDialogService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private toast = inject(ToastService);
-  private media = inject(ProtectedMediaService);
 
   id = signal<number | null>(null);
   current = signal<Item | null>(null);
   saving = signal(false);
   uploading = signal(false);
   uploadingModel = signal(false);
-  uploadingAttachment = signal(false);
   error = signal<string | null>(null);
   modelError = signal<string | null>(null);
 
@@ -97,25 +93,12 @@ export class ItemFormComponent {
       this.pendingFurnitureParam = Number(furnitureParam);
     }
 
-    this.settingsApi.listAssetCategories().subscribe({
+    this.treeStore.loadAssetCategories().subscribe({
       next: categories => this.assetCategories.set(categories),
       error: () => this.toast.error('Could not load asset categories.'),
     });
 
-    this.api.listHouses().pipe(
-      switchMap(houses => {
-        if (!houses.length) return of({ rooms: [] as Room[], furniture: [] as Furniture[] });
-        return forkJoin(houses.map(h => this.api.listRooms(h.id))).pipe(
-          switchMap(roomLists => {
-            const rooms = roomLists.flat();
-            if (!rooms.length) return of({ rooms, furniture: [] as Furniture[] });
-            return forkJoin(rooms.map(r => this.api.listFurniture(r.id))).pipe(
-              switchMap(furnLists => of({ rooms, furniture: furnLists.flat() })),
-            );
-          }),
-        );
-      }),
-    ).subscribe({
+    this.treeStore.loadTree().subscribe({
       next: r => {
         this.rooms.set(r.rooms);
         this.furniture.set(r.furniture);
@@ -290,37 +273,12 @@ export class ItemFormComponent {
     });
   }
 
-  onUploadAttachment(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file || !this.id()) return;
-    this.uploadingAttachment.set(true);
-    this.api.uploadItemAttachment(this.id()!, file).subscribe({
-      next: () => {
-        this.uploadingAttachment.set(false);
-        input.value = '';
-        this.toast.success('Document uploaded.');
-        this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
-      },
-      error: e => {
-        this.uploadingAttachment.set(false);
-        input.value = '';
-        this.error.set(e?.error?.error ?? 'Upload failed.');
-      },
-    });
-  }
+  readonly uploadItemAttachment = (file: File) => this.api.uploadItemAttachment(this.id()!, file);
 
-  removeAttachment(id: number) {
-    this.attachmentsApi.deleteAttachment(id).subscribe({
-      next: () => {
-        this.toast.success('Document removed.');
-        if (this.id()) this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
-      },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not remove document.'),
-    });
-  }
-
-  openAttachment(attachment: DocumentAttachment) {
-    this.media.open(this.attachmentsApi.attachmentUrl(attachment));
+  reloadItem() {
+    if (this.id()) {
+      this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+    }
   }
 
   onUploadModel(input: HTMLInputElement) {
@@ -333,12 +291,12 @@ export class ItemFormComponent {
         this.uploadingModel.set(false);
         input.value = '';
         this.toast.success('3D model uploaded.');
-        this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+        this.reloadItem();
       },
       error: e => {
         this.uploadingModel.set(false);
         input.value = '';
-        this.modelError.set(e?.error?.error ?? 'Upload failed.');
+        this.modelError.set(extractHttpError(e, 'Upload failed.'));
       },
     });
   }
@@ -348,9 +306,9 @@ export class ItemFormComponent {
     this.api.deleteItemModel(this.id()!).subscribe({
       next: () => {
         this.toast.success('3D model removed.');
-        this.api.getItem(this.id()!).subscribe(i => this.current.set(i));
+        this.reloadItem();
       },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not remove 3D model.'),
+      error: e => this.toast.error(extractHttpError(e, 'Could not remove 3D model.')),
     });
   }
 }

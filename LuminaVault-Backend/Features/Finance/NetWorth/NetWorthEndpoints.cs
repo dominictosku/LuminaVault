@@ -30,7 +30,7 @@ internal static class NetWorthEndpoints
                 .OrderBy(s => s.SnapshotDate)
                 .Take(2000)
                 .ToListAsync();
-            return Results.Ok(rows.Select(Map));
+            return TypedResults.Ok(rows.Select(Map).ToArray());
         });
 
         group.MapPost("/snapshot", async (
@@ -39,7 +39,7 @@ internal static class NetWorthEndpoints
             CancellationToken ct) =>
         {
             var snapshot = await service.CaptureAsync(db, ct);
-            return Results.Ok(Map(snapshot));
+            return TypedResults.Ok(Map(snapshot));
         });
     }
 

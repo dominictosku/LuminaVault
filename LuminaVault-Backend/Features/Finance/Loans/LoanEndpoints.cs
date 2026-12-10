@@ -47,19 +47,19 @@ internal static class LoanEndpoints
                 .ThenBy(l => l.Name)
                 .ToListAsync();
             var asOf = DateTime.UtcNow.Date;
-            return Results.Ok(result.Select(l => MapLoan(l, asOf)));
+            return TypedResults.Ok(result.Select(l => MapLoan(l, asOf)).ToArray());
         });
 
         loans.MapGet("/{id:int}", async (int id, AppDbContext db) =>
         {
-            var loan = await db.Loans.Include(l => l.Account).FirstOrDefaultAsync(l => l.Id == id);
+            var loan = await db.Loans.AsNoTracking().Include(l => l.Account).FirstOrDefaultAsync(l => l.Id == id);
             if (loan is null) return Results.NotFound();
             return Results.Ok(MapLoan(loan, DateTime.UtcNow.Date));
-        });
+        }).Produces<LoanDto>();
 
         loans.MapGet("/{id:int}/schedule", async (int id, AppDbContext db) =>
         {
-            var loan = await db.Loans.FirstOrDefaultAsync(l => l.Id == id);
+            var loan = await db.Loans.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id);
             if (loan is null) return Results.NotFound();
             var schedule = LoanAmortization.Build(loan, DateTime.UtcNow.Date);
             return Results.Ok(new LoanScheduleDto(
@@ -70,7 +70,7 @@ internal static class LoanEndpoints
                 schedule.Rows.Select(r => new LoanScheduleRowDto(
                     r.PaymentNumber, r.PaymentDate, r.Payment, r.Principal, r.Interest,
                     r.ExtraPrincipal, r.Balance)).ToArray()));
-        });
+        }).Produces<LoanScheduleDto>();
 
         loans.MapPost("/", async ([FromBody] LoanInput input, AppDbContext db) =>
         {
@@ -82,7 +82,7 @@ internal static class LoanEndpoints
             await db.SaveChangesAsync();
             await db.Entry(loan).Reference(l => l.Account).LoadAsync();
             return Results.Created($"/api/finance/loans/{loan.Id}", MapLoan(loan, DateTime.UtcNow.Date));
-        });
+        }).Produces<LoanDto>(StatusCodes.Status201Created);
 
         loans.MapPut("/{id:int}", async (int id, [FromBody] LoanInput input, AppDbContext db) =>
         {
@@ -95,7 +95,7 @@ internal static class LoanEndpoints
             await db.SaveChangesAsync();
             await db.Entry(loan).Reference(l => l.Account).LoadAsync();
             return Results.Ok(MapLoan(loan, DateTime.UtcNow.Date));
-        });
+        }).Produces<LoanDto>();
 
         loans.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

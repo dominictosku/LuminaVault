@@ -30,7 +30,7 @@ public static class HouseEndpoints
             db.Houses.Add(h);
             await db.SaveChangesAsync();
             return Results.Created($"/api/houses/{h.Id}", new HouseDto(h.Id, h.Name, h.Description));
-        });
+        }).Produces<HouseDto>(StatusCodes.Status201Created);
 
         g.MapPut("/{id:int}", async (int id, [FromBody] HouseInput input, AppDbContext db) =>
         {
@@ -41,7 +41,7 @@ public static class HouseEndpoints
             h.Description = input.Description;
             await db.SaveChangesAsync();
             return Results.Ok(new HouseDto(h.Id, h.Name, h.Description));
-        });
+        }).Produces<HouseDto>();
 
         g.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
@@ -74,7 +74,7 @@ public static class HouseEndpoints
             await db.SaveChangesAsync();
             return Results.Created($"/api/rooms/{r.Id}",
                 new RoomDto(r.Id, r.HouseId, r.Name, r.Color, r.X, r.Z, r.Width, r.Depth, r.Height));
-        });
+        }).Produces<RoomDto>(StatusCodes.Status201Created);
 
         var r = app.MapGroup("/api/rooms").RequireAuthorization().WithTags("Rooms");
 
@@ -90,7 +90,7 @@ public static class HouseEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(new RoomDto(room.Id, room.HouseId, room.Name, room.Color,
                 room.X, room.Z, room.Width, room.Depth, room.Height));
-        });
+        }).Produces<RoomDto>();
 
         r.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

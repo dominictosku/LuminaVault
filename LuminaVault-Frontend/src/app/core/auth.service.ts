@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { AuthApi } from './data-access/auth-api';
 import { ProtectedMediaService } from './protected-media.service';
+import { ReferenceCacheBus } from './stores/reference-cache-bus';
 
 const TOKEN_KEY = 'lv_token';
 const USER_KEY = 'lv_user';
@@ -12,6 +13,7 @@ export class AuthService {
   private api = inject(AuthApi);
   private router = inject(Router);
   private media = inject(ProtectedMediaService);
+  private cacheBus = inject(ReferenceCacheBus);
 
   private _token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   private _username = signal<string | null>(localStorage.getItem(USER_KEY));
@@ -36,6 +38,7 @@ export class AuthService {
     this._token.set(null);
     this._username.set(null);
     this.media.clearCache();
+    this.cacheBus.invalidate('all');
     this.router.navigate(['/login']);
   }
 

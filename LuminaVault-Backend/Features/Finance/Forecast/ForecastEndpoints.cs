@@ -16,7 +16,7 @@ internal static class ForecastEndpoints
             CancellationToken ct = default) =>
         {
             var forecast = await service.BuildAsync(db, days, accountId, ct);
-            return Results.Ok(forecast);
+            return TypedResults.Ok(forecast);
         });
     }
 }

@@ -63,7 +63,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
             {
                 cycles++;
                 var dueDate = subscription.NextDueOn.Date;
-                var tag = SubscriptionTransactionTag(subscription.Id, dueDate);
+                var tag = SubscriptionSchedule.TransactionTag(subscription.Id, dueDate);
                 if (!existingTags.Add(tag))
                 {
                     skipped++;
@@ -88,7 +88,7 @@ internal sealed class SubscriptionAutomationService(SubscriptionAutomationOption
                     created.Add(transaction);
                 }
 
-                subscription.NextDueOn = AdvanceDueDate(subscription);
+                subscription.NextDueOn = SubscriptionSchedule.AdvanceDueDate(subscription);
                 subscription.UpdatedAt = DateTime.UtcNow;
                 touchedSubscriptions.Add(subscription);
             }

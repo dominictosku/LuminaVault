@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_BASE } from '../api-base';
+import { tap } from 'rxjs';
 import {
   BankCsvImportRequest,
   BankCsvImportResult,
@@ -9,20 +9,22 @@ import {
   OdsMappedImportRequest,
   OdsPreviewResult,
 } from '../models';
+import { ReferenceCacheBus } from '../stores/reference-cache-bus';
 
 @Injectable({ providedIn: 'root' })
 export class DataTransferApi {
   private http = inject(HttpClient);
+  private cache = inject(ReferenceCacheBus);
 
   exportOds() {
-    return this.http.get(`${API_BASE}/api/data/export/ods`, {
+    return this.http.get('/api/data/export/ods', {
       observe: 'response',
       responseType: 'blob',
     });
   }
 
   downloadBackup() {
-    return this.http.get(`${API_BASE}/api/data/backup`, {
+    return this.http.get('/api/data/backup', {
       observe: 'response',
       responseType: 'blob',
     });
@@ -31,32 +33,35 @@ export class DataTransferApi {
   importOds(file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<OdsImportResult>(`${API_BASE}/api/data/import/ods`, fd);
+    return this.http.post<OdsImportResult>('/api/data/import/ods', fd)
+      .pipe(tap(() => this.cache.invalidate('all')));
   }
 
   previewOds(file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<OdsPreviewResult>(`${API_BASE}/api/data/import/ods/preview`, fd);
+    return this.http.post<OdsPreviewResult>('/api/data/import/ods/preview', fd);
   }
 
   importMappedOds(file: File, mapping: OdsMappedImportRequest) {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('mappingJson', JSON.stringify(mapping));
-    return this.http.post<OdsImportResult>(`${API_BASE}/api/data/import/ods/mapped`, fd);
+    return this.http.post<OdsImportResult>('/api/data/import/ods/mapped', fd)
+      .pipe(tap(() => this.cache.invalidate('all')));
   }
 
   previewBankCsv(file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<BankCsvPreviewResult>(`${API_BASE}/api/data/import/bank-csv/preview`, fd);
+    return this.http.post<BankCsvPreviewResult>('/api/data/import/bank-csv/preview', fd);
   }
 
   importBankCsv(file: File, mapping: BankCsvImportRequest) {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('mappingJson', JSON.stringify(mapping));
-    return this.http.post<BankCsvImportResult>(`${API_BASE}/api/data/import/bank-csv`, fd);
+    return this.http.post<BankCsvImportResult>('/api/data/import/bank-csv', fd)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

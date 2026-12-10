@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, expand, reduce } from 'rxjs';
-import { API_BASE } from '../api-base';
+import { EMPTY, Observable, expand, reduce, tap } from 'rxjs';
+import { resolveApiUrl } from '../api-base';
+import { ReferenceCacheBus } from '../stores/reference-cache-bus';
 import {
   Container,
   DocumentAttachment,
@@ -28,78 +29,88 @@ export interface ItemQuery {
 @Injectable({ providedIn: 'root' })
 export class InventoryApi {
   private http = inject(HttpClient);
+  private cache = inject(ReferenceCacheBus);
 
   listHouses() {
-    return this.http.get<House[]>(`${API_BASE}/api/houses`);
+    return this.http.get<House[]>('/api/houses');
   }
 
   createHouse(name: string, description?: string) {
-    return this.http.post<House>(`${API_BASE}/api/houses`, { name, description });
+    return this.http.post<House>('/api/houses', { name, description })
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   updateHouse(id: number, name: string, description?: string) {
-    return this.http.put<House>(`${API_BASE}/api/houses/${id}`, { name, description });
+    return this.http.put<House>(`/api/houses/${id}`, { name, description })
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteHouse(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/houses/${id}`);
+    return this.http.delete<void>(`/api/houses/${id}`)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   listRooms(houseId: number) {
-    return this.http.get<Room[]>(`${API_BASE}/api/houses/${houseId}/rooms`);
+    return this.http.get<Room[]>(`/api/houses/${houseId}/rooms`);
   }
 
   createRoom(houseId: number, room: Omit<Room, 'id' | 'houseId'>) {
-    return this.http.post<Room>(`${API_BASE}/api/houses/${houseId}/rooms`, room);
+    return this.http.post<Room>(`/api/houses/${houseId}/rooms`, room)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   updateRoom(id: number, room: Omit<Room, 'id' | 'houseId'>) {
-    return this.http.put<Room>(`${API_BASE}/api/rooms/${id}`, room);
+    return this.http.put<Room>(`/api/rooms/${id}`, room)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteRoom(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/rooms/${id}`);
+    return this.http.delete<void>(`/api/rooms/${id}`)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   listFurniture(roomId: number) {
-    return this.http.get<Furniture[]>(`${API_BASE}/api/rooms/${roomId}/furniture`);
+    return this.http.get<Furniture[]>(`/api/rooms/${roomId}/furniture`);
   }
 
   createFurniture(
     roomId: number,
     furniture: Omit<Furniture, 'id' | 'roomId' | 'itemCount' | 'containerCount'>,
   ) {
-    return this.http.post<Furniture>(`${API_BASE}/api/rooms/${roomId}/furniture`, furniture);
+    return this.http.post<Furniture>(`/api/rooms/${roomId}/furniture`, furniture)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   updateFurniture(
     id: number,
     furniture: Omit<Furniture, 'id' | 'roomId' | 'itemCount' | 'containerCount'>,
   ) {
-    return this.http.put<Furniture>(`${API_BASE}/api/furniture/${id}`, furniture);
+    return this.http.put<Furniture>(`/api/furniture/${id}`, furniture)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   deleteFurniture(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/furniture/${id}`);
+    return this.http.delete<void>(`/api/furniture/${id}`)
+      .pipe(tap(() => this.cache.invalidate('inventory-tree')));
   }
 
   listContainers(furnitureId: number) {
-    return this.http.get<Container[]>(`${API_BASE}/api/furniture/${furnitureId}/containers`);
+    return this.http.get<Container[]>(`/api/furniture/${furnitureId}/containers`);
   }
 
   createContainer(furnitureId: number, name: string, description?: string) {
-    return this.http.post<Container>(`${API_BASE}/api/furniture/${furnitureId}/containers`, {
+    return this.http.post<Container>(`/api/furniture/${furnitureId}/containers`, {
       name,
       description,
     });
   }
 
   updateContainer(id: number, name: string, description?: string) {
-    return this.http.put<Container>(`${API_BASE}/api/containers/${id}`, { name, description });
+    return this.http.put<Container>(`/api/containers/${id}`, { name, description });
   }
 
   deleteContainer(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/containers/${id}`);
+    return this.http.delete<void>(`/api/containers/${id}`);
   }
 
   listItems(opts: ItemQuery = {}) {
@@ -111,7 +122,7 @@ export class InventoryApi {
     if (opts.needsBatteryCharge != null) params = params.set('needsBatteryCharge', opts.needsBatteryCharge);
     if (opts.cursor) params = params.set('cursor', opts.cursor);
     if (opts.pageSize) params = params.set('pageSize', opts.pageSize);
-    return this.http.get<ItemPage>(`${API_BASE}/api/items`, { params });
+    return this.http.get<ItemPage>('/api/items', { params });
   }
 
   /// Pages through every matching item by following the cursor. The 3D planner needs
@@ -126,60 +137,60 @@ export class InventoryApi {
   }
 
   getItem(id: number) {
-    return this.http.get<Item>(`${API_BASE}/api/items/${id}`);
+    return this.http.get<Item>(`/api/items/${id}`);
   }
 
   createItem(input: ItemInput) {
-    return this.http.post<Item>(`${API_BASE}/api/items`, input);
+    return this.http.post<Item>('/api/items', input);
   }
 
   updateItem(id: number, input: ItemInput) {
-    return this.http.put<Item>(`${API_BASE}/api/items/${id}`, input);
+    return this.http.put<Item>(`/api/items/${id}`, input);
   }
 
   deleteItem(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/items/${id}`);
+    return this.http.delete<void>(`/api/items/${id}`);
   }
 
   chargeItem(id: number) {
-    return this.http.post<Item>(`${API_BASE}/api/items/${id}/charge`, {});
+    return this.http.post<Item>(`/api/items/${id}/charge`, {});
   }
 
   uploadItemPhoto(itemId: number, file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<ItemPhoto>(`${API_BASE}/api/items/${itemId}/photos`, fd);
+    return this.http.post<ItemPhoto>(`/api/items/${itemId}/photos`, fd);
   }
 
   deletePhoto(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/photos/${id}`);
+    return this.http.delete<void>(`/api/photos/${id}`);
   }
 
   uploadItemModel(itemId: number, file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<{ modelUrl: string }>(`${API_BASE}/api/items/${itemId}/model`, fd);
+    return this.http.post<{ modelUrl: string }>(`/api/items/${itemId}/model`, fd);
   }
 
   deleteItemModel(itemId: number) {
-    return this.http.delete<void>(`${API_BASE}/api/items/${itemId}/model`);
+    return this.http.delete<void>(`/api/items/${itemId}/model`);
   }
 
   uploadItemAttachment(itemId: number, file: File) {
     const fd = new FormData();
     fd.append('file', file);
-    return this.http.post<DocumentAttachment>(`${API_BASE}/api/items/${itemId}/attachments`, fd);
+    return this.http.post<DocumentAttachment>(`/api/items/${itemId}/attachments`, fd);
   }
 
   stats() {
-    return this.http.get<StatsSummary>(`${API_BASE}/api/items/stats/summary`);
+    return this.http.get<StatsSummary>('/api/items/stats/summary');
   }
 
   modelUrl(item: { modelUrl?: string | null }) {
-    return item.modelUrl ? `${API_BASE}${item.modelUrl}` : null;
+    return item.modelUrl ? resolveApiUrl(item.modelUrl) : null;
   }
 
   photoUrl(photo: ItemPhoto) {
-    return `${API_BASE}${photo.url}`;
+    return resolveApiUrl(photo.url);
   }
 }

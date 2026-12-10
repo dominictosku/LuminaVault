@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_BASE } from '../api-base';
+import { tap } from 'rxjs';
 import {
   FinanceTransaction,
   FinanceTransactionInput,
@@ -8,10 +8,12 @@ import {
   FinanceTransactionPage,
   FinanceTransactionStatus,
 } from '../models';
+import { ReferenceCacheBus } from '../stores/reference-cache-bus';
 
 @Injectable({ providedIn: 'root' })
 export class TransactionsApi {
   private http = inject(HttpClient);
+  private cache = inject(ReferenceCacheBus);
 
   listFinanceTransactions(opts: {
     q?: string;
@@ -32,19 +34,22 @@ export class TransactionsApi {
     if (opts.to) params = params.set('to', opts.to);
     if (opts.cursor) params = params.set('cursor', opts.cursor);
     if (opts.pageSize) params = params.set('pageSize', opts.pageSize);
-    return this.http.get<FinanceTransactionPage>(`${API_BASE}/api/finance/transactions`, { params });
+    return this.http.get<FinanceTransactionPage>('/api/finance/transactions', { params });
   }
 
   createFinanceTransaction(input: FinanceTransactionInput) {
-    return this.http.post<FinanceTransaction>(`${API_BASE}/api/finance/transactions`, input);
+    return this.http.post<FinanceTransaction>('/api/finance/transactions', input)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   updateFinanceTransaction(id: number, input: FinanceTransactionInput) {
-    return this.http.put<FinanceTransaction>(`${API_BASE}/api/finance/transactions/${id}`, input);
+    return this.http.put<FinanceTransaction>(`/api/finance/transactions/${id}`, input)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   deleteFinanceTransaction(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/finance/transactions/${id}`);
+    return this.http.delete<void>(`/api/finance/transactions/${id}`)
+      .pipe(tap(() => this.cache.invalidate('accounts')));
   }
 
   /// Bulk apply one operation to many transactions in a single request. Server
@@ -56,8 +61,8 @@ export class TransactionsApi {
     status?: FinanceTransactionStatus | null;
   }) {
     return this.http.post<{ matched: number; updated: number }>(
-      `${API_BASE}/api/finance/transactions/bulk`,
+      '/api/finance/transactions/bulk',
       input,
-    );
+    ).pipe(tap(() => this.cache.invalidate('accounts')));
   }
 }

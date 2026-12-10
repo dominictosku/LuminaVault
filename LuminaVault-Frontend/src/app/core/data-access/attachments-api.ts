@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_BASE } from '../api-base';
+import { resolveApiUrl } from '../api-base';
 import { DocumentAttachment } from '../models';
 
 /// Generic document-attachment helpers shared by inventory items and finance
@@ -11,10 +11,10 @@ export class AttachmentsApi {
   private http = inject(HttpClient);
 
   deleteAttachment(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/attachments/${id}`);
+    return this.http.delete<void>(`/api/attachments/${id}`);
   }
 
   attachmentUrl(attachment: DocumentAttachment) {
-    return `${API_BASE}${attachment.url}`;
+    return resolveApiUrl(attachment.url);
   }
 }

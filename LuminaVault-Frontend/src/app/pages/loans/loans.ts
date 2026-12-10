@@ -2,8 +2,8 @@ import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
 import { LoansApi } from '../../core/data-access/loans-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   FinanceAccount,
   Loan,
@@ -24,7 +24,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class LoansComponent {
   private api = inject(LoansApi);
-  private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   protected crud = inject<CrudFormController<LoanInput, Loan>>(CrudFormController);
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
@@ -82,7 +82,7 @@ export class LoansComponent {
     this.loading.set(true);
     forkJoin({
       loans: this.api.listLoans(this.includeClosed()),
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
     }).subscribe({
       next: r => {
         this.loans.set(r.loans);

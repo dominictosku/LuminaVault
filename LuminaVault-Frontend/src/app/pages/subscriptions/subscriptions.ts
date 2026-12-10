@@ -3,16 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
-import { AttachmentsApi } from '../../core/data-access/attachments-api';
 import { SubscriptionsApi } from '../../core/data-access/subscriptions-api';
-import { SettingsApi } from '../../core/data-access/settings-api';
+import { extractHttpError } from '../../core/format';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   SUBSCRIPTION_STATUSES,
   BILLING_INTERVAL_UNITS,
   SUBSCRIPTION_INTERVAL_PRESETS,
   BillingIntervalUnit,
-  DocumentAttachment,
   FinanceAccount,
   FinanceCategory,
   Subscription,
@@ -20,10 +18,10 @@ import {
   SubscriptionIntervalPreset,
   SubscriptionStatus,
 } from '../../core/models';
+import { DocumentAttachmentsPanelComponent } from '../../shared/attachments/document-attachments-panel';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
 import { ToastService } from '../../shared/toast/toast.service';
 import { activeSubscriptionsMonthlyTotal } from '../../core/finance-math';
-import { ProtectedMediaService } from '../../core/protected-media.service';
 import { FilterPreset } from '../../shared/filters/filter-presets.service';
 import { FilterStateController } from '../../shared/filters/filter-state.controller';
 import { MoneyPipe } from '../../shared/money.pipe';
@@ -58,22 +56,19 @@ const DEFAULT_FILTERS: SubscriptionFilters = {
 
 @Component({
   selector: 'app-subscriptions',
-  imports: [FormsModule, MoneyPipe, DatePipe],
+  imports: [FormsModule, MoneyPipe, DatePipe, DocumentAttachmentsPanelComponent],
   templateUrl: './subscriptions.html',
   providers: [FilterStateController, CrudFormController],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubscriptionsComponent {
   protected api = inject(SubscriptionsApi);
-  private accountsApi = inject(AccountsApi);
-  private attachmentsApi = inject(AttachmentsApi);
-  private settingsApi = inject(SettingsApi);
+  private refStore = inject(FinanceReferenceStore);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   protected filters = inject<FilterStateController<SubscriptionFilters>>(FilterStateController);
   protected crud = inject<CrudFormController<SubscriptionInput, Subscription>>(CrudFormController);
   private toast = inject(ToastService);
-  private media = inject(ProtectedMediaService);
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
   protected error = this.crud.error;
@@ -83,7 +78,6 @@ export class SubscriptionsComponent {
   loading = signal(true);
   generatingTransaction = signal(false);
   generatingDue = signal(false);
-  uploadingAttachment = signal(false);
   automationMessage = signal<string | null>(null);
   /// Card grid vs. compact table. Persisted so the choice sticks across visits.
   viewMode = signal<SubscriptionView>(readStoredView());
@@ -167,9 +161,9 @@ export class SubscriptionsComponent {
   fetchAll() {
     this.loading.set(true);
     forkJoin({
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
       subscriptions: this.api.listSubscriptions(true),
-      financeCategories: this.settingsApi.listFinanceCategories(),
+      financeCategories: this.refStore.loadFinanceCategories(),
     }).subscribe({
       next: r => {
         this.accounts.set(r.accounts);
@@ -241,38 +235,8 @@ export class SubscriptionsComponent {
     });
   }
 
-  onUploadAttachment(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file || !this.editingId()) return;
-    this.uploadingAttachment.set(true);
-    this.api.uploadSubscriptionAttachment(this.editingId()!, file).subscribe({
-      next: () => {
-        this.uploadingAttachment.set(false);
-        input.value = '';
-        this.toast.success('Document uploaded.');
-        this.fetchAll();
-      },
-      error: e => {
-        this.uploadingAttachment.set(false);
-        input.value = '';
-        this.error.set(e?.error?.error ?? 'Upload failed.');
-      },
-    });
-  }
-
-  removeAttachment(id: number) {
-    this.attachmentsApi.deleteAttachment(id).subscribe({
-      next: () => {
-        this.toast.success('Document removed.');
-        this.fetchAll();
-      },
-      error: e => this.toast.error(e?.error?.error ?? 'Could not remove document.'),
-    });
-  }
-
-  openAttachment(attachment: DocumentAttachment) {
-    this.media.open(this.attachmentsApi.attachmentUrl(attachment));
-  }
+  readonly uploadSubscriptionAttachment = (file: File) =>
+    this.api.uploadSubscriptionAttachment(this.editingId()!, file);
 
   generateTransaction(status: 'Pending' | 'Cleared') {
     if (!this.editingId()) return;
@@ -289,7 +253,7 @@ export class SubscriptionsComponent {
       },
       error: e => {
         this.generatingTransaction.set(false);
-        this.error.set(e?.error?.error ?? 'Could not generate transaction.');
+        this.error.set(extractHttpError(e, 'Could not generate transaction.'));
       },
     });
   }

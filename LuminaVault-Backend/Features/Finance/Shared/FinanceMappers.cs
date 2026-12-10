@@ -68,7 +68,7 @@ internal static class FinanceMappers
             subscription.BillingIntervalUnit, subscription.BillingIntervalCount, subscription.BillingIntervalDays,
             subscription.StartedOn, subscription.NextDueOn,
             subscription.AutoRenew, subscription.Status, subscription.Notes,
-            ToMonthlyAmount(subscription),
+            SubscriptionSchedule.ToMonthlyAmount(subscription),
             subscription.Attachments.Select(AttachmentEndpoints.MapAttachment).ToArray(),
             subscription.CreatedAt, subscription.UpdatedAt);
 

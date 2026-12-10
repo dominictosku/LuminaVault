@@ -6,10 +6,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaVault.Endpoints;
 
+public interface INamedCategoryInput
+{
+    string Name { get; }
+    string Color { get; }
+    int SortOrder { get; }
+}
+
 public record AssetCategoryDto(int Id, string Name, string Color, int SortOrder, DateTime CreatedAt);
-public record AssetCategoryInput(string Name, string Color, int SortOrder);
+public record AssetCategoryInput(string Name, string Color, int SortOrder) : INamedCategoryInput;
 public record FinanceCategoryDto(int Id, string Name, string Color, int SortOrder, DateTime CreatedAt);
-public record FinanceCategoryInput(string Name, string Color, int SortOrder);
+public record FinanceCategoryInput(string Name, string Color, int SortOrder) : INamedCategoryInput;
 public record FinanceCategoryRuleDto(
     int Id,
     string Pattern,
@@ -36,12 +43,12 @@ public static class SettingsEndpoints
     {
         var g = app.MapGroup("/api/settings").RequireAuthorization().WithTags("Settings");
 
-        MapNamedCategoryCrud(g, "asset-categories",
+        MapNamedCategoryCrud<AssetCategory, AssetCategoryInput, AssetCategoryDto>(g, "asset-categories",
             db => db.AssetCategories,
             c => new AssetCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt),
             RenameAssetCategoryReferencesAsync);
 
-        MapNamedCategoryCrud(g, "finance-categories",
+        MapNamedCategoryCrud<FinanceCategory, FinanceCategoryInput, FinanceCategoryDto>(g, "finance-categories",
             db => db.FinanceCategories,
             c => new FinanceCategoryDto(c.Id, c.Name, c.Color, c.SortOrder, c.CreatedAt),
             RenameFinanceCategoryReferencesAsync);
@@ -66,7 +73,7 @@ public static class SettingsEndpoints
             await EnsureFinanceCategory(db, rule.Category);
             await db.SaveChangesAsync();
             return Results.Created($"/api/settings/finance-category-rules/{rule.Id}", MapRule(rule));
-        });
+        }).Produces<FinanceCategoryRuleDto>(StatusCodes.Status201Created);
 
         g.MapPut("/finance-category-rules/{id:int}", async (int id, [FromBody] FinanceCategoryRuleInput input, AppDbContext db) =>
         {
@@ -80,7 +87,7 @@ public static class SettingsEndpoints
             await EnsureFinanceCategory(db, rule.Category);
             await db.SaveChangesAsync();
             return Results.Ok(MapRule(rule));
-        });
+        }).Produces<FinanceCategoryRuleDto>();
 
         g.MapDelete("/finance-category-rules/{id:int}", async (int id, AppDbContext db) =>
         {
@@ -119,7 +126,7 @@ public static class SettingsEndpoints
             db.ExchangeRates.Add(rate);
             await db.SaveChangesAsync();
             return Results.Created($"/api/settings/exchange-rates/{rate.Id}", MapRate(rate));
-        });
+        }).Produces<ExchangeRateDto>(StatusCodes.Status201Created);
 
         g.MapPut("/exchange-rates/{id:int}", async (int id, [FromBody] ExchangeRateInput input, AppDbContext db) =>
         {
@@ -140,7 +147,7 @@ public static class SettingsEndpoints
             rate.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.Ok(MapRate(rate));
-        });
+        }).Produces<ExchangeRateDto>();
 
         g.MapDelete("/exchange-rates/{id:int}", async (int id, AppDbContext db) =>
         {
@@ -206,31 +213,24 @@ public static class SettingsEndpoints
         });
     }
 
-    /// Internal payload shape for the shared category CRUD. The public records
-    /// (AssetCategoryInput / FinanceCategoryInput) have the same JSON shape and bind
-    /// to this one transparently; using a generic record here keeps the helper from
-    /// reading as if it only handled asset categories.
-    private record NamedCategoryInput(string Name, string Color, int SortOrder);
-
-    /// Standard list/create/update/delete CRUD for `INamedCategory` entities (AssetCategory,
-    /// FinanceCategory). Two settings endpoints used to copy-paste this routine; pulling it
-    /// here means a behavior tweak (e.g. case-insensitive dedup, default color) ships to both.
-    static void MapNamedCategoryCrud<TEntity, TDto>(
+    static void MapNamedCategoryCrud<TEntity, TInput, TDto>(
         IEndpointRouteBuilder group,
         string urlSegment,
         Func<AppDbContext, DbSet<TEntity>> dbSet,
         Func<TEntity, TDto> map,
         Func<AppDbContext, string, string, Task<IResult?>> renameReferences)
         where TEntity : class, INamedCategory, new()
+        where TInput : INamedCategoryInput
     {
         group.MapGet($"/{urlSegment}", async (AppDbContext db) =>
             await dbSet(db)
+                .AsNoTracking()
                 .OrderBy(c => c.SortOrder)
                 .ThenBy(c => c.Name)
                 .Select(c => map(c))
                 .ToListAsync());
 
-        group.MapPost($"/{urlSegment}", async ([FromBody] NamedCategoryInput input, AppDbContext db) =>
+        group.MapPost($"/{urlSegment}", async ([FromBody] TInput input, AppDbContext db) =>
         {
             var name = (input.Name ?? "").Trim();
             if (string.IsNullOrWhiteSpace(name))
@@ -247,9 +247,9 @@ public static class SettingsEndpoints
             dbSet(db).Add(category);
             await db.SaveChangesAsync();
             return Results.Created($"/api/settings/{urlSegment}/{category.Id}", map(category));
-        });
+        }).Produces<TDto>(StatusCodes.Status201Created);
 
-        group.MapPut($"/{urlSegment}/{{id:int}}", async (int id, [FromBody] NamedCategoryInput input, AppDbContext db) =>
+        group.MapPut($"/{urlSegment}/{{id:int}}", async (int id, [FromBody] TInput input, AppDbContext db) =>
         {
             var category = await dbSet(db).FindAsync(id);
             if (category is null) return Results.NotFound();
@@ -279,7 +279,7 @@ public static class SettingsEndpoints
 
             await tx.CommitAsync();
             return Results.Ok(map(category));
-        });
+        }).Produces<TDto>();
 
         group.MapDelete($"/{urlSegment}/{{id:int}}", async (int id, AppDbContext db) =>
         {

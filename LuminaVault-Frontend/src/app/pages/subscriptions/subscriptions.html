@@ -267,7 +267,7 @@
         <div>
           <div class="flex items-center justify-between mb-1">
             <label class="label !mb-0">Billing interval</label>
-            <div class="text-xs text-slate-400">Every {{ model.billingIntervalCount }} {{ model.billingIntervalUnit.toLowerCase() }}{{ model.billingIntervalCount > 1 ? 's' : '' }}</div>
+            <div class="text-xs text-slate-400">Every {{ model.billingIntervalCount ?? 1 }} {{ (model.billingIntervalUnit ?? 'Month').toLowerCase() }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}</div>
           </div>
           <div class="grid grid-cols-[5rem_1fr] gap-2">
             <input class="input" type="number" min="1" step="1" name="intervalCount"
@@ -275,7 +275,7 @@
             <select class="select" name="intervalUnit" [(ngModel)]="model.billingIntervalUnit"
                     aria-label="Billing interval unit">
               @for (u of intervalUnits; track u) {
-                <option [ngValue]="u">{{ u }}{{ model.billingIntervalCount > 1 ? 's' : '' }}</option>
+                <option [ngValue]="u">{{ u }}{{ (model.billingIntervalCount ?? 1) > 1 ? 's' : '' }}</option>
               }
             </select>
           </div>
@@ -347,36 +347,13 @@
             </div>
           </div>
 
-          <div class="surface-muted p-3 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <div class="font-medium text-sm">Documents</div>
-                <div class="text-xs text-slate-500">Contracts, invoices, cancellation letters.</div>
-              </div>
-              <input #subAttachment type="file" class="hidden"
-                     accept=".pdf,.txt,.csv,.ods,.xlsx,.doc,.docx,image/*"
-                     (change)="onUploadAttachment(subAttachment)" />
-              <button type="button" class="btn btn-ghost px-3" (click)="subAttachment.click()" [disabled]="uploadingAttachment()">
-                @if (uploadingAttachment()) { <i class="pi pi-spin pi-spinner"></i> }
-                @else { <i class="pi pi-upload"></i> }
-              </button>
-            </div>
-            @if (selectedSubscription()?.attachments?.length) {
-              <div class="space-y-2">
-                @for (attachment of selectedSubscription()!.attachments; track attachment.id) {
-                  <div class="flex items-center gap-2 text-sm">
-                    <i class="pi pi-file text-amber-300"></i>
-                    <button type="button" class="flex-1 truncate hover:text-amber-300 text-left" (click)="openAttachment(attachment)">
-                      {{ attachment.originalFileName }}
-                    </button>
-                    <button type="button" class="btn btn-danger !py-1 !px-2 text-xs" (click)="removeAttachment(attachment.id)">
-                      <i class="pi pi-trash"></i>
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-          </div>
+          <app-document-attachments-panel
+            variant="compact"
+            subtitle="Contracts, invoices, cancellation letters."
+            [attachments]="selectedSubscription()?.attachments ?? []"
+            [uploadFn]="uploadSubscriptionAttachment"
+            (changed)="fetchAll()"
+            (uploadError)="error.set($event)" />
         }
         @if (error()) {
           <div class="text-red-300 text-sm bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">

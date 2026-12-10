@@ -24,7 +24,7 @@ internal static class GoalEndpoints
                 .ThenBy(g => g.TargetDate ?? DateTime.MaxValue)
                 .ThenBy(g => g.Name)
                 .ToListAsync();
-            return Results.Ok(result.Select(MapGoal));
+            return TypedResults.Ok(result.Select(MapGoal).ToArray());
         });
 
         goals.MapPost("/", async ([FromBody] SavingsGoalInput input, AppDbContext db) =>
@@ -38,7 +38,7 @@ internal static class GoalEndpoints
             await db.SaveChangesAsync();
             await db.Entry(goal).Reference(g => g.Account).LoadAsync();
             return Results.Created($"/api/finance/goals/{goal.Id}", MapGoal(goal));
-        });
+        }).Produces<SavingsGoalDto>(StatusCodes.Status201Created);
 
         goals.MapPut("/{id:int}", async (int id, [FromBody] SavingsGoalInput input, AppDbContext db) =>
         {
@@ -52,7 +52,7 @@ internal static class GoalEndpoints
             await db.SaveChangesAsync();
             await db.Entry(goal).Reference(g => g.Account).LoadAsync();
             return Results.Ok(MapGoal(goal));
-        });
+        }).Produces<SavingsGoalDto>();
 
         goals.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

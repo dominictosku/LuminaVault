@@ -14,9 +14,9 @@ internal static class MonthlySummaryEndpoints
     {
         var monthlySummaries = app.MapGroup("/api/finance/monthly-summaries").RequireAuthorization().WithTags("Finance");
 
-        monthlySummaries.MapGet("/", async (AppDbContext db, int? accountId, DateTime? from, DateTime? to) =>
+        monthlySummaries.MapGet("/", async (AppDbContext db, AccountBalanceLedger ledger, int? accountId, DateTime? from, DateTime? to, CancellationToken ct) =>
         {
-            var query = db.MonthlyAccountSummaries.Include(s => s.Account).AsQueryable();
+            var query = db.MonthlyAccountSummaries.AsNoTracking().Include(s => s.Account).AsQueryable();
             if (accountId.HasValue) query = query.Where(s => s.AccountId == accountId.Value);
             if (from.HasValue) query = query.Where(s => s.Month >= MonthStart(from.Value));
             if (to.HasValue) query = query.Where(s => s.Month <= MonthStart(to.Value));
@@ -25,83 +25,83 @@ internal static class MonthlySummaryEndpoints
                 .OrderByDescending(s => s.Month)
                 .ThenBy(s => s.Account!.Name)
                 .Take(500)
-                .ToListAsync();
-            var expected = await ExpectedClosingBalances(db, result);
-            return Results.Ok(result.Select(s => MapMonthlySummary(s, expected.GetValueOrDefault(s.Id))));
+                .ToListAsync(ct);
+            var expected = await ledger.ExpectedClosingBalancesAsync(result, ct);
+            return TypedResults.Ok(result.Select(s => MapMonthlySummary(s, expected.GetValueOrDefault(s.Id))).ToArray());
         });
 
-        monthlySummaries.MapPost("/", async ([FromBody] MonthlyAccountSummaryInput input, AppDbContext db) =>
+        monthlySummaries.MapPost("/", async ([FromBody] MonthlyAccountSummaryInput input, AppDbContext db, AccountBalanceLedger ledger, CancellationToken ct) =>
         {
             var validation = await ValidateMonthlySummary(input, db);
             if (validation is not null) return validation;
 
             var month = MonthStart(input.Month);
-            if (await db.MonthlyAccountSummaries.AnyAsync(s => s.AccountId == input.AccountId && s.Month == month))
+            if (await db.MonthlyAccountSummaries.AnyAsync(s => s.AccountId == input.AccountId && s.Month == month, ct))
                 return Problem.Conflict("This account already has a summary for that month.");
 
             var monthlySummary = new MonthlyAccountSummary();
             ApplyMonthlySummary(monthlySummary, input);
             db.MonthlyAccountSummaries.Add(monthlySummary);
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync(ct);
 
-            await db.Entry(monthlySummary).Reference(s => s.Account).LoadAsync();
-            var expected = await ExpectedBalanceAt(db, monthlySummary.AccountId, MonthEnd(monthlySummary.Month));
+            await db.Entry(monthlySummary).Reference(s => s.Account).LoadAsync(ct);
+            var expected = await ledger.ExpectedBalanceAtAsync(monthlySummary.AccountId, MonthEnd(monthlySummary.Month), ct);
             return Results.Created($"/api/finance/monthly-summaries/{monthlySummary.Id}", MapMonthlySummary(monthlySummary, expected));
-        });
+        }).Produces<MonthlyAccountSummaryDto>(StatusCodes.Status201Created);
 
-        monthlySummaries.MapPut("/{id:int}", async (int id, [FromBody] MonthlyAccountSummaryInput input, AppDbContext db) =>
+        monthlySummaries.MapPut("/{id:int}", async (int id, [FromBody] MonthlyAccountSummaryInput input, AppDbContext db, AccountBalanceLedger ledger, CancellationToken ct) =>
         {
             var monthlySummary = await db.MonthlyAccountSummaries
                 .Include(s => s.Account)
-                .FirstOrDefaultAsync(s => s.Id == id);
+                .FirstOrDefaultAsync(s => s.Id == id, ct);
             if (monthlySummary is null) return Results.NotFound();
             var validation = await ValidateMonthlySummary(input, db);
             if (validation is not null) return validation;
 
             var month = MonthStart(input.Month);
             if (await db.MonthlyAccountSummaries.AnyAsync(s =>
-                s.Id != id && s.AccountId == input.AccountId && s.Month == month))
+                s.Id != id && s.AccountId == input.AccountId && s.Month == month, ct))
             {
                 return Problem.Conflict("This account already has a summary for that month.");
             }
 
             ApplyMonthlySummary(monthlySummary, input);
             monthlySummary.UpdatedAt = DateTime.UtcNow;
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync(ct);
 
-            await db.Entry(monthlySummary).Reference(s => s.Account).LoadAsync();
-            var expected = await ExpectedBalanceAt(db, monthlySummary.AccountId, MonthEnd(monthlySummary.Month));
+            await db.Entry(monthlySummary).Reference(s => s.Account).LoadAsync(ct);
+            var expected = await ledger.ExpectedBalanceAtAsync(monthlySummary.AccountId, MonthEnd(monthlySummary.Month), ct);
             return Results.Ok(MapMonthlySummary(monthlySummary, expected));
-        });
+        }).Produces<MonthlyAccountSummaryDto>();
 
-        monthlySummaries.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
+        monthlySummaries.MapDelete("/{id:int}", async (int id, AppDbContext db, AccountBalanceLedger ledger, CancellationToken ct) =>
         {
-            var monthlySummary = await db.MonthlyAccountSummaries.FindAsync(id);
+            var monthlySummary = await db.MonthlyAccountSummaries.FindAsync([id], ct);
             if (monthlySummary is null) return Results.NotFound();
             db.MonthlyAccountSummaries.Remove(monthlySummary);
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync(ct);
 
             return Results.NoContent();
         });
 
-        monthlySummaries.MapPost("/{id:int}/reconcile", async (int id, [FromBody] MonthlyReconciliationInput input, AppDbContext db) =>
+        monthlySummaries.MapPost("/{id:int}/reconcile", async (int id, [FromBody] MonthlyReconciliationInput input, AppDbContext db, AccountBalanceLedger ledger, CancellationToken ct) =>
         {
             var monthlySummary = await db.MonthlyAccountSummaries
                 .Include(s => s.Account)
-                .FirstOrDefaultAsync(s => s.Id == id);
+                .FirstOrDefaultAsync(s => s.Id == id, ct);
             if (monthlySummary is null) return Results.NotFound();
             if (input.IsReconciled && monthlySummary.ClosingBalance is null)
                 return Problem.BadRequest("Add a closing balance before reconciling this month.");
 
             var endOfMonth = MonthEnd(monthlySummary.Month);
-            var expected = await ExpectedBalanceAt(db, monthlySummary.AccountId, endOfMonth);
+            var expected = await ledger.ExpectedBalanceAtAsync(monthlySummary.AccountId, endOfMonth, ct);
             monthlySummary.IsReconciled = input.IsReconciled;
             monthlySummary.ReconciledAt = input.IsReconciled ? DateTime.UtcNow : null;
             monthlySummary.ReconciliationNotes = Clean(input.Notes);
             monthlySummary.UpdatedAt = DateTime.UtcNow;
 
             var snapshot = await db.AccountBalanceSnapshots
-                .FirstOrDefaultAsync(s => s.AccountId == monthlySummary.AccountId && s.SnapshotDate == endOfMonth);
+                .FirstOrDefaultAsync(s => s.AccountId == monthlySummary.AccountId && s.SnapshotDate == endOfMonth, ct);
             if (input.IsReconciled && monthlySummary.ClosingBalance.HasValue)
             {
                 if (snapshot is null)
@@ -126,11 +126,11 @@ internal static class MonthlySummaryEndpoints
             // Reconcile is a multi-step write: it updates the summary, creates/updates a
             // balance snapshot, and then recomputes account balances. Wrap so a crash
             // between any two of these can't leave the books inconsistent.
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync(ct);
 
-            var refreshedExpected = await ExpectedBalanceAt(db, monthlySummary.AccountId, endOfMonth);
+            var refreshedExpected = await ledger.ExpectedBalanceAtAsync(monthlySummary.AccountId, endOfMonth, ct);
             return Results.Ok(MapMonthlySummary(monthlySummary, refreshedExpected));
-        });
+        }).Produces<MonthlyAccountSummaryDto>();
     }
 
     static void ApplyMonthlySummary(MonthlyAccountSummary monthlySummary, MonthlyAccountSummaryInput input)

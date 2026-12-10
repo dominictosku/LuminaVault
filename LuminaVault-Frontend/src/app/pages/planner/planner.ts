@@ -3,9 +3,10 @@ import {
   computed, inject, signal, viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { InventoryApi } from '../../core/data-access/inventory-api';
+import { InventoryTreeStore } from '../../core/stores/inventory-tree.store';
 import { Furniture, Item, Room } from '../../core/models';
 import { ProtectedMediaSrcDirective } from '../../shared/protected-media-src.directive';
 import { ToastService } from '../../shared/toast/toast.service';
@@ -19,6 +20,7 @@ import { PlannerScene, PlannerState } from './scene';
 })
 export class PlannerComponent implements AfterViewInit, OnDestroy {
   protected api = inject(InventoryApi);
+  private treeStore = inject(InventoryTreeStore);
   private auth = inject(AuthService);
   private router = inject(Router);
   private toast = inject(ToastService);
@@ -71,25 +73,15 @@ export class PlannerComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void { this.engine?.dispose(); }
 
   refresh() {
-    this.api.listHouses().pipe(
-      switchMap(houses => {
-        if (!houses.length) return of({ rooms: [] as Room[], furniture: [] as Furniture[], items: [] as Item[] });
-        return forkJoin(houses.map(h => this.api.listRooms(h.id))).pipe(
-          switchMap(roomLists => {
-            const rooms = roomLists.flat();
-            const furn$ = rooms.length ? forkJoin(rooms.map(r => this.api.listFurniture(r.id))) : of([] as Furniture[][]);
-            return forkJoin([furn$, this.api.listAllItems()]).pipe(
-              switchMap(([fLists, items]) => of({ rooms, furniture: (fLists as Furniture[][]).flat(), items })),
-            );
-          }),
-        );
-      }),
-    ).subscribe({
-      next: d => {
-        this.rooms.set(d.rooms);
-        this.furniture.set(d.furniture);
-        this.items.set(d.items);
-        this.engine?.setData(d.rooms, d.furniture, d.items);
+    forkJoin({
+      tree: this.treeStore.loadTree(),
+      items: this.api.listAllItems(),
+    }).subscribe({
+      next: ({ tree, items }) => {
+        this.rooms.set(tree.rooms);
+        this.furniture.set(tree.furniture);
+        this.items.set(items);
+        this.engine?.setData(tree.rooms, tree.furniture, items);
       },
       error: () => this.toast.error('Could not load 3D planner data.'),
     });

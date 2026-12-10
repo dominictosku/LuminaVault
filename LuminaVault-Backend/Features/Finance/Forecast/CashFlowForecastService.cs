@@ -58,7 +58,7 @@ public class CashFlowForecastService
         foreach (var t in pending)
         {
             if (!accountsById.TryGetValue(t.AccountId, out var account)) continue;
-            var primarySigned = SignedAmountForPrimaryAccount(t);
+            var primarySigned = AccountBalanceLedger.SignedAmountForPrimaryAccount(t);
             var label = string.IsNullOrWhiteSpace(t.Payee) ? "(no payee)" : t.Payee;
             events.Add(new ForecastEvent(
                 t.OccurredOn.Date,
@@ -91,13 +91,13 @@ public class CashFlowForecastService
             if (!accountsById.TryGetValue(sub.AccountId!.Value, out var account)) continue;
             var dueDate = sub.NextDueOn.Date;
             // Catch up if NextDueOn drifted into the past (e.g. user paused syncing).
-            while (dueDate < today) dueDate = AdvanceDueDate(dueDate, sub.BillingIntervalUnit, sub.BillingIntervalCount);
+            while (dueDate < today) dueDate = SubscriptionSchedule.AdvanceDueDate(dueDate, sub.BillingIntervalUnit, sub.BillingIntervalCount);
 
             var cycles = 0;
             while (dueDate <= to && cycles < 366)
             {
                 cycles++;
-                var tag = SubscriptionTransactionTag(sub.Id, dueDate);
+                var tag = SubscriptionSchedule.TransactionTag(sub.Id, dueDate);
                 if (!pendingTagSet.Contains(tag))
                 {
                     events.Add(new ForecastEvent(
@@ -110,7 +110,7 @@ public class CashFlowForecastService
                         sub.Currency,
                         -CurrencyConversion.ToBase(sub.Amount, sub.Currency, rates)));
                 }
-                dueDate = AdvanceDueDate(dueDate, sub.BillingIntervalUnit, sub.BillingIntervalCount);
+                dueDate = SubscriptionSchedule.AdvanceDueDate(dueDate, sub.BillingIntervalUnit, sub.BillingIntervalCount);
             }
         }
 

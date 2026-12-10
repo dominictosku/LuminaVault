@@ -14,67 +14,67 @@ internal static class BudgetEndpoints
     {
         var budgets = app.MapGroup("/api/finance/budgets").RequireAuthorization().WithTags("Finance");
 
-        budgets.MapGet("/", async (AppDbContext db, DateTime? month) =>
+        budgets.MapGet("/", async (AppDbContext db, CategorySpendingService spending, DateTime? month, CancellationToken ct) =>
         {
             var targetMonth = MonthStart(month ?? DateTime.UtcNow);
-            var spent = await CategorySpending(db, targetMonth);
+            var spent = await spending.GetCategorySpendingAsync(targetMonth, ct);
             var result = await db.FinanceBudgets
+                .AsNoTracking()
                 .Where(b => b.Month == targetMonth)
                 .OrderBy(b => b.Category)
-                .ToListAsync();
-            return Results.Ok(result.Select(b => MapBudget(b, spent.GetValueOrDefault(b.Category, 0m))));
+                .ToListAsync(ct);
+            return TypedResults.Ok(result.Select(b => MapBudget(b, spent.GetValueOrDefault(b.Category, 0m))).ToArray());
         });
 
-        budgets.MapGet("/overview", async (AppDbContext db, DateTime? month) =>
+        budgets.MapGet("/overview", async (AppDbContext db, CategorySpendingService spending, DateTime? month, CancellationToken ct) =>
         {
             var targetMonth = MonthStart(month ?? DateTime.UtcNow);
-            var spent = await CategorySpending(db, targetMonth);
+            var spent = await spending.GetCategorySpendingAsync(targetMonth, ct);
             var budgetsForMonth = await db.FinanceBudgets
+                .AsNoTracking()
                 .Where(b => b.Month == targetMonth)
                 .OrderBy(b => b.Category)
-                .ToListAsync();
-            var rows = budgetsForMonth.Select(b => MapBudget(b, spent.GetValueOrDefault(b.Category, 0m))).ToList();
-            return Results.Ok(new
-            {
-                month = targetMonth,
-                totalBudget = rows.Sum(r => r.LimitAmount),
-                totalSpent = rows.Sum(r => r.Spent),
-                remaining = rows.Sum(r => r.Remaining),
-                rows
-            });
+                .ToListAsync(ct);
+            var rows = budgetsForMonth.Select(b => MapBudget(b, spent.GetValueOrDefault(b.Category, 0m))).ToArray();
+            return TypedResults.Ok(new BudgetOverviewDto(
+                targetMonth,
+                rows.Sum(r => r.LimitAmount),
+                rows.Sum(r => r.Spent),
+                rows.Sum(r => r.Remaining),
+                rows));
         });
 
-        budgets.MapPost("/", async ([FromBody] FinanceBudgetInput input, AppDbContext db) =>
+        budgets.MapPost("/", async ([FromBody] FinanceBudgetInput input, AppDbContext db, CategorySpendingService spending, CancellationToken ct) =>
         {
             var validation = ValidateBudget(input);
             if (validation is not null) return validation;
             var month = MonthStart(input.Month);
-            if (await db.FinanceBudgets.AnyAsync(b => b.Category == input.Category.Trim() && b.Month == month))
+            if (await db.FinanceBudgets.AnyAsync(b => b.Category == input.Category.Trim() && b.Month == month, ct))
                 return Problem.Conflict("This category already has a budget for that month.");
             var budget = new FinanceBudget();
             ApplyBudget(budget, input);
             db.FinanceBudgets.Add(budget);
-            await db.SaveChangesAsync();
-            var spent = await CategorySpending(db, budget.Month);
+            await db.SaveChangesAsync(ct);
+            var spent = await spending.GetCategorySpendingAsync(budget.Month, ct);
             return Results.Created($"/api/finance/budgets/{budget.Id}", MapBudget(budget, spent.GetValueOrDefault(budget.Category, 0m)));
-        });
+        }).Produces<FinanceBudgetDto>(StatusCodes.Status201Created);
 
-        budgets.MapPut("/{id:int}", async (int id, [FromBody] FinanceBudgetInput input, AppDbContext db) =>
+        budgets.MapPut("/{id:int}", async (int id, [FromBody] FinanceBudgetInput input, AppDbContext db, CategorySpendingService spending, CancellationToken ct) =>
         {
-            var budget = await db.FinanceBudgets.FindAsync(id);
+            var budget = await db.FinanceBudgets.FindAsync([id], ct);
             if (budget is null) return Results.NotFound();
             var validation = ValidateBudget(input);
             if (validation is not null) return validation;
             var category = input.Category.Trim();
             var month = MonthStart(input.Month);
-            if (await db.FinanceBudgets.AnyAsync(b => b.Id != id && b.Category == category && b.Month == month))
+            if (await db.FinanceBudgets.AnyAsync(b => b.Id != id && b.Category == category && b.Month == month, ct))
                 return Problem.Conflict("This category already has a budget for that month.");
             ApplyBudget(budget, input);
             budget.UpdatedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            var spent = await CategorySpending(db, budget.Month);
+            await db.SaveChangesAsync(ct);
+            var spent = await spending.GetCategorySpendingAsync(budget.Month, ct);
             return Results.Ok(MapBudget(budget, spent.GetValueOrDefault(budget.Category, 0m)));
-        });
+        }).Produces<FinanceBudgetDto>();
 
         budgets.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

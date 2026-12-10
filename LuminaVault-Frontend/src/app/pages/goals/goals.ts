@@ -2,8 +2,8 @@ import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
 import { GoalsApi } from '../../core/data-access/goals-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   FinanceAccount,
   SAVINGS_GOAL_STATUSES,
@@ -23,7 +23,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class GoalsComponent {
   private api = inject(GoalsApi);
-  private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   protected crud = inject<CrudFormController<SavingsGoalInput, SavingsGoal>>(CrudFormController);
   // Pass-through signals so the template keeps reading `editingId()`, `saving()`, `error()`
   // unchanged — the controller is an implementation detail of the component.
@@ -68,7 +68,7 @@ export class GoalsComponent {
     this.loading.set(true);
     forkJoin({
       goals: this.api.listGoals(this.includeInactive()),
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
     }).subscribe({
       next: r => {
         this.goals.set(r.goals);

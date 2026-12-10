@@ -23,32 +23,32 @@ internal static class BalanceSnapshotEndpoints
                 .ThenBy(s => s.Account!.Name)
                 .Take(200)
                 .ToListAsync();
-            return Results.Ok(result.Select(MapBalanceSnapshot));
+            return TypedResults.Ok(result.Select(MapBalanceSnapshot).ToArray());
         });
 
-        balanceSnapshots.MapPost("/", async ([FromBody] AccountBalanceSnapshotInput input, AppDbContext db) =>
+        balanceSnapshots.MapPost("/", async ([FromBody] AccountBalanceSnapshotInput input, AppDbContext db, AccountBalanceLedger ledger) =>
         {
             var validation = await ValidateBalanceSnapshot(input, db);
             if (validation is not null) return validation;
             var date = input.SnapshotDate.Date;
             if (await db.AccountBalanceSnapshots.AnyAsync(s => s.AccountId == input.AccountId && s.SnapshotDate == date))
                 return Problem.Conflict("This account already has a snapshot for that date.");
-            var expected = await ExpectedBalanceAt(db, input.AccountId, date);
+            var expected = await ledger.ExpectedBalanceAtAsync(input.AccountId, date);
             var snapshot = new AccountBalanceSnapshot();
             ApplyBalanceSnapshot(snapshot, input, expected);
             db.AccountBalanceSnapshots.Add(snapshot);
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync();
 
             await db.Entry(snapshot).Reference(s => s.Account).LoadAsync();
             return Results.Created($"/api/finance/balance-snapshots/{snapshot.Id}", MapBalanceSnapshot(snapshot));
-        });
+        }).Produces<AccountBalanceSnapshotDto>(StatusCodes.Status201Created);
 
-        balanceSnapshots.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
+        balanceSnapshots.MapDelete("/{id:int}", async (int id, AppDbContext db, AccountBalanceLedger ledger) =>
         {
             var snapshot = await db.AccountBalanceSnapshots.FindAsync(id);
             if (snapshot is null) return Results.NotFound();
             db.AccountBalanceSnapshots.Remove(snapshot);
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync();
 
             return Results.NoContent();
         });

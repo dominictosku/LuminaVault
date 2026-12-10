@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DataTransferApi } from '../../core/data-access/data-transfer-api';
-import { AccountsApi } from '../../core/data-access/accounts-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import { downloadHttpBlobResponse, extractBlobHttpError } from '../../core/file-download';
 import {
   BankCsvImportResult,
@@ -22,7 +22,7 @@ import { ToastService } from '../../shared/toast/toast.service';
 })
 export class DataComponent {
   private api = inject(DataTransferApi);
-  private financeApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   private toast = inject(ToastService);
   exporting = signal(false);
   backingUp = signal(false);
@@ -59,7 +59,7 @@ export class DataComponent {
   csvStatuses: FinanceTransactionStatus[] = ['Pending', 'Cleared', 'Reconciled'];
 
   constructor() {
-    this.financeApi.listFinanceAccounts().subscribe({
+    this.refStore.loadAccounts().subscribe({
       next: accounts => {
         this.accounts.set(accounts);
         this.csvAccountId = accounts[0]?.id ?? null;

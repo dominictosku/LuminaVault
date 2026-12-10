@@ -56,7 +56,7 @@ public static class PhotoEndpoints
                 throw;
             }
             return Results.Ok(new ItemPhotoDto(photo.Id, $"/api/photos/{photo.Id}", photo.ContentType));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<ItemPhotoDto>().DisableAntiforgery().WithRequestTimeout("upload");
 
         g.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {

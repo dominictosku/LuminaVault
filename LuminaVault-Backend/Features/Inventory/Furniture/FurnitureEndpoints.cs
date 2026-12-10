@@ -46,7 +46,7 @@ public static class FurnitureEndpoints
             return Results.Created($"/api/furniture/{f.Id}",
                 new FurnitureDto(f.Id, f.RoomId, f.Name, f.Kind,
                     f.X, f.Y, f.Z, f.Width, f.Depth, f.Height, f.RotationY, 0, 0));
-        });
+        }).Produces<FurnitureDto>(StatusCodes.Status201Created);
 
         var fg = app.MapGroup("/api/furniture").RequireAuthorization().WithTags("Furniture");
 
@@ -64,7 +64,7 @@ public static class FurnitureEndpoints
                 f.X, f.Y, f.Z, f.Width, f.Depth, f.Height, f.RotationY,
                 await db.Items.CountAsync(i => i.FurnitureId == f.Id),
                 await db.Containers.CountAsync(c => c.FurnitureId == f.Id)));
-        });
+        }).Produces<FurnitureDto>();
 
         fg.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {
@@ -90,7 +90,7 @@ public static class FurnitureEndpoints
             await db.SaveChangesAsync();
             return Results.Created($"/api/containers/{c.Id}",
                 new ContainerDto(c.Id, c.FurnitureId, c.Name, c.Description, 0));
-        });
+        }).Produces<ContainerDto>(StatusCodes.Status201Created);
 
         var cg = app.MapGroup("/api/containers").RequireAuthorization().WithTags("Containers");
 
@@ -103,7 +103,7 @@ public static class FurnitureEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(new ContainerDto(c.Id, c.FurnitureId, c.Name, c.Description,
                 await db.Items.CountAsync(i => i.ContainerId == c.Id)));
-        });
+        }).Produces<ContainerDto>();
 
         cg.MapDelete("/{id:int}", async (int id, AppDbContext db) =>
         {

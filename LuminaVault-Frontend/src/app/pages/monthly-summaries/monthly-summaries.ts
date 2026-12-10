@@ -2,8 +2,8 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
 import { MonthlySummariesApi } from '../../core/data-access/monthly-summaries-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   FinanceAccount,
   MonthlyAccountSummary,
@@ -22,7 +22,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class MonthlySummariesComponent {
   private api = inject(MonthlySummariesApi);
-  private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   private toast = inject(ToastService);
   protected crud = inject<CrudFormController<MonthlyAccountSummaryInput, MonthlyAccountSummary>>(CrudFormController);
   // Pass-through signals so the template keeps reading editingId()/saving()/error() unchanged.
@@ -74,7 +74,7 @@ export class MonthlySummariesComponent {
       onRemoved: () => { this.reset(); this.fetchSummaries(); },
     });
     forkJoin({
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
       summaries: this.api.listMonthlySummaries(),
     }).subscribe({
       next: r => {

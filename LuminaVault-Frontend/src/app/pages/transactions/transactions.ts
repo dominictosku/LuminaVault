@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, debounceTime, forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
+import { EMPTY, Subject, catchError, debounceTime, forkJoin, switchMap } from 'rxjs';
 import { TransactionsApi } from '../../core/data-access/transactions-api';
-import { SettingsApi } from '../../core/data-access/settings-api';
+import { extractHttpError } from '../../core/format';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   CASH_TRANSACTION_KINDS,
   FINANCE_TRANSACTION_KINDS,
@@ -18,7 +18,6 @@ import {
   FinanceTransactionKind,
   FinanceTransactionStatus,
   TRADE_TRANSACTION_KINDS,
-  TransactionSplitInput,
   isInvestmentAccount,
   supportsSplits,
 } from '../../core/models';
@@ -32,6 +31,8 @@ import { FilterStateController } from '../../shared/filters/filter-state.control
 import { isSplitBalanced, remainingToAllocate, sumSplits } from './split-math';
 import { monthToRange } from './month-range';
 import { MoneyPipe } from '../../shared/money.pipe';
+import { TransactionBulkBarComponent } from './transaction-bulk-bar';
+import { EditableSplit, TransactionSplitEditorComponent } from './transaction-split-editor';
 
 type TransactionFilters = {
   q: string;
@@ -40,21 +41,25 @@ type TransactionFilters = {
   month: string;
 };
 
-type EditableSplit = TransactionSplitInput & { uid: number };
-
 const DEFAULT_FILTERS: TransactionFilters = { q: '', account: null, kind: null, month: '' };
 
 @Component({
   selector: 'app-transactions',
-  imports: [FormsModule, MoneyPipe, DatePipe, DecimalPipe],
+  imports: [
+    FormsModule,
+    MoneyPipe,
+    DatePipe,
+    DecimalPipe,
+    TransactionBulkBarComponent,
+    TransactionSplitEditorComponent,
+  ],
   templateUrl: './transactions.html',
   providers: [FilterStateController],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransactionsComponent {
   private api = inject(TransactionsApi);
-  private accountsApi = inject(AccountsApi);
-  private settingsApi = inject(SettingsApi);
+  private refStore = inject(FinanceReferenceStore);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
   private ocr = inject(ReceiptOcr);
@@ -81,6 +86,7 @@ export class TransactionsComponent {
   dateValue = new Date().toISOString().substring(0, 10);
   tagsRaw = '';
   private searchTrigger = new Subject<void>();
+  private fetchTrigger = new Subject<void>();
   private nextSplitUid = 1;
   presetName = '';
 
@@ -93,8 +99,6 @@ export class TransactionsComponent {
   /// IDs of rows the user has checkboxed for a bulk operation. Reset when filters
   /// change (via fetch()) so a stale selection from a hidden row can't be acted on.
   selectedIds = signal<Set<number>>(new Set());
-  bulkCategory = '';
-  bulkStatus: FinanceTransactionStatus | '' = '';
   bulkApplying = signal(false);
 
   /// OCR state for the "Scan receipt" button. `ocrProgress` is the Tesseract.js
@@ -159,6 +163,30 @@ export class TransactionsComponent {
       onChange: () => this.fetch(),
     });
 
+    this.fetchTrigger.pipe(
+      switchMap(() => {
+        this.loading.set(true);
+        this.syncFiltersToUrl();
+        this.clearSelection();
+        return this.api.listFinanceTransactions({
+          q: this.query.trim() || undefined,
+          accountId: this.accountFilter || undefined,
+          kind: this.kindFilter || undefined,
+          ...this.monthRange(),
+        }).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(page => {
+      this.transactions.set(page.items);
+      this.nextCursor.set(page.nextCursor);
+      this.loading.set(false);
+    });
+
     this.searchTrigger.pipe(
       debounceTime(250),
       takeUntilDestroyed(),
@@ -170,14 +198,14 @@ export class TransactionsComponent {
     this.kindFilter = (params.get('kind') as FinanceTransactionKind | null) || null;
     this.monthFilter.set(params.get('month') ?? '');
     forkJoin({
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
       transactions: this.api.listFinanceTransactions({
         q: this.query.trim() || undefined,
         accountId: this.accountFilter || undefined,
         kind: this.kindFilter || undefined,
         ...this.monthRange(),
       }),
-      financeCategories: this.settingsApi.listFinanceCategories(),
+      financeCategories: this.refStore.loadFinanceCategories(),
     }).subscribe({
       next: r => {
         this.accounts.set(r.accounts);
@@ -199,24 +227,7 @@ export class TransactionsComponent {
   }
 
   fetch() {
-    this.loading.set(true);
-    this.syncFiltersToUrl();
-    // Clear bulk selection on refetch — kept selections from a previous filter
-    // would let the user act on rows they can no longer see.
-    this.clearSelection();
-    this.api.listFinanceTransactions({
-      q: this.query.trim() || undefined,
-      accountId: this.accountFilter || undefined,
-      kind: this.kindFilter || undefined,
-      ...this.monthRange(),
-    }).subscribe({
-      next: page => {
-        this.transactions.set(page.items);
-        this.nextCursor.set(page.nextCursor);
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+    this.fetchTrigger.next();
   }
 
   /// Loads the next page using the cursor returned with the previous page. Filter
@@ -461,7 +472,7 @@ export class TransactionsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => { this.saving.set(false); this.error.set(e?.error?.error ?? 'Save failed.'); },
+      error: e => { this.saving.set(false); this.error.set(extractHttpError(e, 'Save failed.')); },
     });
   }
 
@@ -479,7 +490,7 @@ export class TransactionsComponent {
         this.reset();
         this.fetch();
       },
-      error: e => this.error.set(e?.error?.error ?? 'Delete failed.'),
+      error: e => this.error.set(extractHttpError(e, 'Delete failed.')),
     });
   }
 
@@ -535,45 +546,42 @@ export class TransactionsComponent {
       },
       error: e => {
         this.bulkApplying.set(false);
-        this.error.set(e?.error?.error ?? 'Bulk delete failed.');
+        this.error.set(extractHttpError(e, 'Bulk delete failed.'));
       },
     });
   }
 
-  bulkApplyCategory() {
+  bulkApplyCategory(category: string) {
     const ids = Array.from(this.selectedIds());
-    if (ids.length === 0 || !this.bulkCategory.trim()) return;
+    const trimmed = category.trim();
+    if (ids.length === 0 || !trimmed) return;
     this.bulkApplying.set(true);
-    const category = this.bulkCategory.trim();
-    this.api.bulkFinanceTransactions({ ids, operation: 'set-category', category }).subscribe({
+    this.api.bulkFinanceTransactions({ ids, operation: 'set-category', category: trimmed }).subscribe({
       next: r => {
         this.bulkApplying.set(false);
-        this.toast.success(`Re-categorized ${r.updated} transaction${r.updated === 1 ? '' : 's'} → ${category}.`);
-        this.bulkCategory = '';
+        this.toast.success(`Re-categorized ${r.updated} transaction${r.updated === 1 ? '' : 's'} → ${trimmed}.`);
         this.fetch();
       },
       error: e => {
         this.bulkApplying.set(false);
-        this.error.set(e?.error?.error ?? 'Bulk category change failed.');
+        this.error.set(extractHttpError(e, 'Bulk category change failed.'));
       },
     });
   }
 
-  bulkApplyStatus() {
+  bulkApplyStatus(status: FinanceTransactionStatus) {
     const ids = Array.from(this.selectedIds());
-    if (ids.length === 0 || !this.bulkStatus) return;
+    if (ids.length === 0 || !status) return;
     this.bulkApplying.set(true);
-    const status = this.bulkStatus as FinanceTransactionStatus;
     this.api.bulkFinanceTransactions({ ids, operation: 'set-status', status }).subscribe({
       next: r => {
         this.bulkApplying.set(false);
         this.toast.success(`Marked ${r.updated} transaction${r.updated === 1 ? '' : 's'} ${status}.`);
-        this.bulkStatus = '';
         this.fetch();
       },
       error: e => {
         this.bulkApplying.set(false);
-        this.error.set(e?.error?.error ?? 'Bulk status change failed.');
+        this.error.set(extractHttpError(e, 'Bulk status change failed.'));
       },
     });
   }

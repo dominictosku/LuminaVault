@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { AccountsApi } from '../../core/data-access/accounts-api';
 import { BalanceSnapshotsApi } from '../../core/data-access/balance-snapshots-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import {
   AccountBalanceSnapshot,
   AccountBalanceSnapshotInput,
@@ -25,6 +26,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class AccountsComponent {
   private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   private snapshotsApi = inject(BalanceSnapshotsApi);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
@@ -60,7 +62,7 @@ export class AccountsComponent {
 
   fetch() {
     this.loading.set(true);
-    this.accountsApi.listFinanceAccounts().subscribe({
+    this.refStore.loadAccounts().subscribe({
       next: accounts => {
         this.accounts.set(accounts);
         this.loading.set(false);

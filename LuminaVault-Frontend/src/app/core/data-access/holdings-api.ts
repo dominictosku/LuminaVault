@@ -1,6 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_BASE } from '../api-base';
 import {
   Holding,
   HoldingAnalytics,
@@ -15,32 +14,32 @@ export class HoldingsApi {
 
   listHoldings(accountId?: number) {
     const params = accountId ? new HttpParams().set('accountId', accountId) : undefined;
-    return this.http.get<Holding[]>(`${API_BASE}/api/finance/holdings`, { params });
+    return this.http.get<Holding[]>('/api/finance/holdings', { params });
   }
 
   holdingAnalytics(accountId?: number) {
     const params = accountId ? new HttpParams().set('accountId', accountId) : undefined;
-    return this.http.get<HoldingAnalytics>(`${API_BASE}/api/finance/holdings/analytics`, { params });
+    return this.http.get<HoldingAnalytics>('/api/finance/holdings/analytics', { params });
   }
 
   updateHolding(id: number, input: HoldingPriceInput) {
-    return this.http.put<Holding>(`${API_BASE}/api/finance/holdings/${id}`, input);
+    return this.http.put<Holding>(`/api/finance/holdings/${id}`, input);
   }
 
   deleteHolding(id: number) {
-    return this.http.delete<void>(`${API_BASE}/api/finance/holdings/${id}`);
+    return this.http.delete<void>(`/api/finance/holdings/${id}`);
   }
 
   recomputeHoldings() {
-    return this.http.post<void>(`${API_BASE}/api/finance/holdings/recompute`, {});
+    return this.http.post<void>('/api/finance/holdings/recompute', {});
   }
 
   refreshHoldingPrices(accountId?: number) {
     const params = accountId ? new HttpParams().set('accountId', accountId) : undefined;
-    return this.http.post<HoldingRefreshResult>(`${API_BASE}/api/finance/holdings/refresh-prices`, {}, { params });
+    return this.http.post<HoldingRefreshResult>('/api/finance/holdings/refresh-prices', {}, { params });
   }
 
   listPriceProviders() {
-    return this.http.get<PriceProviderStatus[]>(`${API_BASE}/api/finance/price-providers`);
+    return this.http.get<PriceProviderStatus[]>('/api/finance/price-providers');
   }
 }

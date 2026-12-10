@@ -1,9 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { EMPTY, Subject, catchError, forkJoin, switchMap } from 'rxjs';
 import { BudgetsApi } from '../../core/data-access/budgets-api';
-import { SettingsApi } from '../../core/data-access/settings-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import { FinanceBudget, FinanceBudgetInput, FinanceBudgetOverview, FinanceCategory } from '../../core/models';
 import { CrudFormController } from '../../shared/crud-form/crud-form.controller';
 import { MoneyPipe } from '../../shared/money.pipe';
@@ -17,7 +18,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class BudgetsComponent {
   private finance = inject(BudgetsApi);
-  private settings = inject(SettingsApi);
+  private refStore = inject(FinanceReferenceStore);
   protected crud = inject<CrudFormController<FinanceBudgetInput, FinanceBudget>>(CrudFormController);
   protected editingId = this.crud.editingId;
   protected saving = this.crud.saving;
@@ -29,6 +30,7 @@ export class BudgetsComponent {
   loading = signal(true);
   selectedCategory = signal('');
   model: FinanceBudgetInput = this.defaultModel();
+  private fetchTrigger = new Subject<void>();
 
   categoryNames = computed(() => {
     return Array.from(new Set([
@@ -48,26 +50,34 @@ export class BudgetsComponent {
       onSaved: () => { this.reset(); this.fetch(); },
       onRemoved: () => { this.reset(); this.fetch(); },
     });
+    this.fetchTrigger.pipe(
+      switchMap(() => {
+        this.loading.set(true);
+        return forkJoin({
+          overview: this.finance.budgetOverview(this.monthStartIso()),
+          categories: this.refStore.loadFinanceCategories(),
+        }).pipe(
+          catchError(() => {
+            this.loading.set(false);
+            return EMPTY;
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(r => {
+      this.overview.set(r.overview);
+      this.categories.set(r.categories);
+      if (!this.selectedCategory() && r.categories[0]) {
+        this.selectedCategory.set(r.categories[0].name);
+        this.model.category = r.categories[0].name;
+      }
+      this.loading.set(false);
+    });
     this.fetch();
   }
 
   fetch() {
-    this.loading.set(true);
-    forkJoin({
-      overview: this.finance.budgetOverview(this.monthStartIso()),
-      categories: this.settings.listFinanceCategories(),
-    }).subscribe({
-      next: r => {
-        this.overview.set(r.overview);
-        this.categories.set(r.categories);
-        if (!this.selectedCategory() && r.categories[0]) {
-          this.selectedCategory.set(r.categories[0].name);
-          this.model.category = r.categories[0].name;
-        }
-        this.loading.set(false);
-      },
-      error: () => this.loading.set(false),
-    });
+    this.fetchTrigger.next();
   }
 
   onMonthChange(value: string) {

@@ -54,7 +54,7 @@ public static class AttachmentEndpoints
                 throw;
             }
             return Results.Ok(MapAttachment(attachment));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<DocumentAttachmentDto>().DisableAntiforgery().WithRequestTimeout("upload");
 
         var subscriptions = app.MapGroup("/api/finance/subscriptions").RequireAuthorization().WithTags("Attachments");
         subscriptions.MapPost("/{subscriptionId:int}/attachments", async (int subscriptionId, IFormFile file, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
@@ -75,7 +75,7 @@ public static class AttachmentEndpoints
                 throw;
             }
             return Results.Ok(MapAttachment(attachment));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<DocumentAttachmentDto>().DisableAntiforgery().WithRequestTimeout("upload");
 
         app.MapDelete("/api/attachments/{id:int}", async (int id, AppDbContext db, UploadStorage uploads, CancellationToken ct) =>
         {

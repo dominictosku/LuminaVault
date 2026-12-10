@@ -23,9 +23,9 @@ internal static class HoldingEndpoints
                 .ThenBy(h => h.Symbol)
                 .ToListAsync(ct);
             var performance = await ComputePerformance(db, accountId, ct);
-            return Results.Ok(result.Select(h => MapHolding(
+            return TypedResults.Ok(result.Select(h => MapHolding(
                 h,
-                performance.GetValueOrDefault(PerformanceKey(h.AccountId, h.Symbol)))));
+                performance.GetValueOrDefault(PerformanceKey(h.AccountId, h.Symbol)))).ToArray());
         });
 
         holdings.MapGet("/analytics", async (AppDbContext db, int? accountId, CancellationToken ct) =>
@@ -102,7 +102,7 @@ internal static class HoldingEndpoints
                     r.CostBasis <= 0 ? null : Math.Round(r.TotalReturn / r.CostBasis * 100m, 2)))
                 .ToList();
 
-            return Results.Ok(new HoldingAnalyticsDto(
+            return TypedResults.Ok(new HoldingAnalyticsDto(
                 DateTime.UtcNow,
                 CurrencyConversion.BaseCurrency,
                 new HoldingAnalyticsTotals(
@@ -136,7 +136,7 @@ internal static class HoldingEndpoints
             await db.SaveChangesAsync();
             var performance = await ComputePerformance(db, holding.AccountId);
             return Results.Ok(MapHolding(holding, performance.GetValueOrDefault(PerformanceKey(holding.AccountId, holding.Symbol))));
-        });
+        }).Produces<HoldingDto>();
 
         holdings.MapPost("/refresh-prices", async (
             PriceProviderService priceService,
@@ -145,14 +145,14 @@ internal static class HoldingEndpoints
             CancellationToken ct) =>
         {
             var result = await priceService.RefreshAsync(db, accountId, ct);
-            return Results.Ok(result);
+            return TypedResults.Ok(result);
         })
         .RequireRateLimiting("price-refresh");
 
         // The /price-providers route lives outside the /holdings group but is conceptually
         // a holdings-feature concern (which providers are configured, which assets they cover).
         app.MapGet("/api/finance/price-providers", (PriceProviderService priceService) =>
-            Results.Ok(priceService.GetStatuses()))
+            TypedResults.Ok(priceService.GetStatuses()))
             .RequireAuthorization()
             .WithTags("Finance");
 
@@ -165,11 +165,11 @@ internal static class HoldingEndpoints
             return Results.NoContent();
         });
 
-        holdings.MapPost("/recompute", async (AppDbContext db) =>
+        holdings.MapPost("/recompute", async (AppDbContext db, HoldingsProjectionService holdingsProjection, CancellationToken ct) =>
         {
-            var accountIds = await db.FinanceAccounts.Select(a => a.Id).ToListAsync();
+            var accountIds = await db.FinanceAccounts.Select(a => a.Id).ToListAsync(ct);
             foreach (var accountId in accountIds)
-                await RecalculateHoldings(db, accountId);
+                await holdingsProjection.RecalculateHoldingsAsync(accountId, ct);
             return Results.NoContent();
         });
     }

@@ -14,8 +14,10 @@ public record AuthRequest(
     string? SetupSecret = null,
     string? TotpCode = null,
     string? RecoveryCode = null);
+public record AuthStatusResponse(bool HasUser, bool RequiresSetupSecret);
 public record AuthResponse(string Token, string Username);
 public record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+public record TwoFactorChallengeResponse(bool TwoFactorRequired, string? Error);
 
 public static class AuthEndpoints
 {
@@ -26,11 +28,9 @@ public static class AuthEndpoints
         g.MapGet("/status", async (AppDbContext db, AuthSetupOptions setup, IHostEnvironment env) =>
         {
             var hasUser = await db.Users.AnyAsync();
-            return Results.Ok(new
-            {
+            return TypedResults.Ok(new AuthStatusResponse(
                 hasUser,
-                requiresSetupSecret = !hasUser && setup.RequiresRegistrationSecret(env)
-            });
+                !hasUser && setup.RequiresRegistrationSecret(env)));
         }).AllowAnonymous();
 
         g.MapPost("/register", async (
@@ -70,7 +70,7 @@ public static class AuthEndpoints
             }
             stampCache.Set(user.Id, user.SecurityStamp);
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
-        }).AllowAnonymous().RequireRateLimiting("auth");
+        }).Produces<AuthResponse>().AllowAnonymous().RequireRateLimiting("auth");
 
         g.MapPost("/login", async ([FromBody] AuthRequest req, AppDbContext db, JwtService jwt, IPasswordHasher hasher, TotpService totp) =>
         {
@@ -105,7 +105,7 @@ public static class AuthEndpoints
             }
 
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
-        }).AllowAnonymous().RequireRateLimiting("login");
+        }).Produces<AuthResponse>().Produces<TwoFactorChallengeResponse>(StatusCodes.Status401Unauthorized).AllowAnonymous().RequireRateLimiting("login");
 
         g.MapPost("/change-password", async (
             HttpContext ctx,
@@ -131,7 +131,7 @@ public static class AuthEndpoints
             await db.SaveChangesAsync();
             stampCache.Set(user.Id, user.SecurityStamp);
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
-        }).RequireAuthorization().RequireRateLimiting("login");
+        }).Produces<AuthResponse>().RequireAuthorization().RequireRateLimiting("login");
 
         g.MapPost("/revoke-sessions", async (
             HttpContext ctx,
@@ -149,7 +149,7 @@ public static class AuthEndpoints
             await db.SaveChangesAsync();
             stampCache.Set(user.Id, user.SecurityStamp);
             return Results.Ok(new AuthResponse(jwt.Issue(user), user.Username));
-        }).RequireAuthorization().RequireRateLimiting("auth");
+        }).Produces<AuthResponse>().RequireAuthorization().RequireRateLimiting("auth");
 
         return app;
     }
@@ -158,5 +158,5 @@ public static class AuthEndpoints
     // flag the login page keys off to switch into code-entry mode; the HTTP interceptor leaves
     // /auth/ 401s alone, so this doesn't bounce the user out.
     private static IResult TwoFactorChallenge(string? error) =>
-        Results.Json(new { twoFactorRequired = true, error }, statusCode: StatusCodes.Status401Unauthorized);
+        Results.Json(new TwoFactorChallengeResponse(true, error), statusCode: StatusCodes.Status401Unauthorized);
 }

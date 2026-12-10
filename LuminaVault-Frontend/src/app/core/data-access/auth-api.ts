@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { API_BASE } from '../api-base';
 import {
   AuthResponse,
   AuthStatus,
@@ -14,11 +13,11 @@ export class AuthApi {
   private http = inject(HttpClient);
 
   authStatus() {
-    return this.http.get<AuthStatus>(`${API_BASE}/api/auth/status`);
+    return this.http.get<AuthStatus>('/api/auth/status');
   }
 
   login(username: string, password: string, totpCode?: string, recoveryCode?: string) {
-    return this.http.post<AuthResponse>(`${API_BASE}/api/auth/login`, {
+    return this.http.post<AuthResponse>('/api/auth/login', {
       username,
       password,
       totpCode: totpCode || null,
@@ -27,23 +26,23 @@ export class AuthApi {
   }
 
   twoFactorStatus() {
-    return this.http.get<TwoFactorStatus>(`${API_BASE}/api/auth/2fa/status`);
+    return this.http.get<TwoFactorStatus>('/api/auth/2fa/status');
   }
 
   twoFactorSetup() {
-    return this.http.post<TwoFactorSetup>(`${API_BASE}/api/auth/2fa/setup`, {});
+    return this.http.post<TwoFactorSetup>('/api/auth/2fa/setup', {});
   }
 
   twoFactorEnable(code: string) {
-    return this.http.post<TwoFactorEnableResult>(`${API_BASE}/api/auth/2fa/enable`, { code });
+    return this.http.post<TwoFactorEnableResult>('/api/auth/2fa/enable', { code });
   }
 
   twoFactorDisable(password: string) {
-    return this.http.post<TwoFactorStatus>(`${API_BASE}/api/auth/2fa/disable`, { password });
+    return this.http.post<TwoFactorStatus>('/api/auth/2fa/disable', { password });
   }
 
   register(username: string, password: string, setupSecret?: string) {
-    return this.http.post<AuthResponse>(`${API_BASE}/api/auth/register`, {
+    return this.http.post<AuthResponse>('/api/auth/register', {
       username,
       password,
       setupSecret: setupSecret || null,
@@ -51,7 +50,7 @@ export class AuthApi {
   }
 
   changePassword(currentPassword: string, newPassword: string) {
-    return this.http.post<AuthResponse>(`${API_BASE}/api/auth/change-password`, {
+    return this.http.post<AuthResponse>('/api/auth/change-password', {
       currentPassword,
       newPassword,
     });

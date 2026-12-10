@@ -213,6 +213,13 @@ public static class LuminaVaultHostingExtensions
         services.AddScoped<NetWorthSnapshotService>();
         services.AddHostedService<NetWorthBackgroundService>();
 
+        services.AddScoped<HoldingsProjectionService>();
+        services.AddScoped<AccountBalanceLedger>();
+        services.AddScoped<CategorySpendingService>();
+        services.AddScoped<FinanceSummaryService>();
+        services.AddScoped<TransactionService>();
+        services.AddScoped<BankCsvImportService>();
+        services.AddScoped<ItemService>();
         services.AddScoped<CashFlowForecastService>();
 
         var notificationOptions = new NotificationOptions();
@@ -313,7 +320,7 @@ public static class LuminaVaultHostingExtensions
 
         if (app.Environment.IsDevelopment())
         {
-            app.MapOpenApi();
+            app.MapOpenApi().AllowAnonymous();
         }
 
         app.UseCors(CorsPolicyName);

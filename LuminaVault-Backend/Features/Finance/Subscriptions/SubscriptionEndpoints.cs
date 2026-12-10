@@ -23,7 +23,7 @@ internal static class SubscriptionEndpoints
                 .OrderBy(s => s.Status == SubscriptionStatus.Active ? 0 : 1)
                 .ThenBy(s => s.NextDueOn)
                 .ToListAsync();
-            return Results.Ok(result.Select(MapSubscription));
+            return TypedResults.Ok(result.Select(MapSubscription).ToArray());
         });
 
         subscriptions.MapPost("/", async ([FromBody] SubscriptionInput input, AppDbContext db) =>
@@ -36,7 +36,7 @@ internal static class SubscriptionEndpoints
             await db.SaveChangesAsync();
             await db.Entry(subscription).Reference(s => s.Account).LoadAsync();
             return Results.Created($"/api/finance/subscriptions/{subscription.Id}", MapSubscription(subscription));
-        });
+        }).Produces<SubscriptionDto>(StatusCodes.Status201Created);
 
         subscriptions.MapPut("/{id:int}", async (int id, [FromBody] SubscriptionInput input, AppDbContext db) =>
         {
@@ -49,7 +49,7 @@ internal static class SubscriptionEndpoints
             await db.SaveChangesAsync();
             await db.Entry(subscription).Reference(s => s.Account).LoadAsync();
             return Results.Ok(MapSubscription(subscription));
-        });
+        }).Produces<SubscriptionDto>();
 
         subscriptions.MapDelete("/{id:int}", async (int id, AppDbContext db, UploadStorage uploads) =>
         {
@@ -70,18 +70,20 @@ internal static class SubscriptionEndpoints
             CancellationToken ct) =>
         {
             var result = await automation.GenerateDueAsync(db, lookAheadDays, ct);
-            return Results.Ok(result);
+            return TypedResults.Ok(result);
         });
 
         subscriptions.MapPost("/{id:int}/generate-transaction", async (
             int id,
             [FromBody] SubscriptionGenerateTransactionInput input,
-            AppDbContext db) =>
+            AppDbContext db,
+            AccountBalanceLedger ledger,
+            CancellationToken ct) =>
         {
             var subscription = await db.Subscriptions
                 .Include(s => s.Account)
                 .Include(s => s.Attachments)
-                .FirstOrDefaultAsync(s => s.Id == id);
+                .FirstOrDefaultAsync(s => s.Id == id, ct);
             if (subscription is null) return Results.NotFound();
             if (subscription.AccountId is null)
                 return Problem.BadRequest("Choose an account before generating transactions.");
@@ -90,11 +92,11 @@ internal static class SubscriptionEndpoints
             if (input.Status == FinanceTransactionStatus.Reconciled)
                 return Problem.BadRequest("Generate as pending forecast or cleared transaction.");
 
-            var tag = SubscriptionTransactionTag(subscription.Id, subscription.NextDueOn);
+            var tag = SubscriptionSchedule.TransactionTag(subscription.Id, subscription.NextDueOn);
             var existing = await db.FinanceTransactions
                 .Include(t => t.Account)
                 .Include(t => t.TransferAccount)
-                .FirstOrDefaultAsync(t => t.TagsCsv.Contains(tag));
+                .FirstOrDefaultAsync(t => t.TagsCsv.Contains(tag), ct);
 
             FinanceTransaction transaction;
             if (existing is not null)
@@ -131,7 +133,7 @@ internal static class SubscriptionEndpoints
 
             if (input.AdvanceNextDueOn || input.Status == FinanceTransactionStatus.Cleared)
             {
-                subscription.NextDueOn = AdvanceDueDate(subscription);
+                subscription.NextDueOn = SubscriptionSchedule.AdvanceDueDate(subscription);
                 subscription.UpdatedAt = DateTime.UtcNow;
             }
 
@@ -139,16 +141,14 @@ internal static class SubscriptionEndpoints
             // bumps Subscription.NextDueOn, and then recomputes balances. Wrap so a
             // crash can't leave a transaction inserted but the subscription's
             // NextDueOn not advanced (or vice versa).
-            await SaveAndRecalculateBalances(db);
+            await ledger.SaveAndRecalculateBalancesAsync(ct);
 
             await LoadTransactionRefs(db, transaction);
-            await db.Entry(subscription).Reference(s => s.Account).LoadAsync();
-            return Results.Ok(new
-            {
-                transaction = MapTransaction(transaction),
-                subscription = MapSubscription(subscription)
-            });
-        });
+            await db.Entry(subscription).Reference(s => s.Account).LoadAsync(ct);
+            return Results.Ok(new SubscriptionGenerateTransactionResult(
+                MapTransaction(transaction),
+                MapSubscription(subscription)));
+        }).Produces<SubscriptionGenerateTransactionResult>();
     }
 
     static void ApplySubscription(Subscription subscription, SubscriptionInput input)
@@ -165,7 +165,7 @@ internal static class SubscriptionEndpoints
         var (unit, count) = ResolveInterval(input);
         subscription.BillingIntervalUnit = unit;
         subscription.BillingIntervalCount = Math.Max(1, count);
-        subscription.BillingIntervalDays = BillingPeriodInDays(unit, subscription.BillingIntervalCount);
+        subscription.BillingIntervalDays = SubscriptionSchedule.BillingPeriodInDays(unit, subscription.BillingIntervalCount);
         subscription.StartedOn = input.StartedOn.Date;
         subscription.NextDueOn = input.NextDueOn.Date;
         subscription.AutoRenew = input.AutoRenew;

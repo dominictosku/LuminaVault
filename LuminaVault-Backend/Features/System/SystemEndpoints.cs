@@ -4,16 +4,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LuminaVault.Endpoints;
 
+public record AppInfoDto(string App, string Version);
+public record HealthStatusDto(string Status, string Database, string? Message = null);
+
 public static class SystemEndpoints
 {
     public static IEndpointRouteBuilder MapSystem(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/", () => Results.Ok(new { app = "LuminaVault", version = "1.0" }))
+        app.MapGet("/", () => TypedResults.Ok(new AppInfoDto("LuminaVault", "1.0")))
             .RequireAuthorization();
 
         // Authenticated API healthcheck for operators.
         app.MapGet("/api/health", async (AppDbContext db, IHostEnvironment env, ILoggerFactory loggerFactory, CancellationToken ct) =>
             await CheckHealth(db, env, loggerFactory, ct))
+            .Produces<HealthStatusDto>()
             .WithTags("Health")
             .RequireAuthorization();
 
@@ -43,14 +47,14 @@ public static class SystemEndpoints
         try
         {
             await db.Database.ExecuteSqlRawAsync("SELECT 1", ct);
-            return Results.Ok(new { status = "ok", database = "ok" });
+            return Results.Ok(new HealthStatusDto("ok", "ok"));
         }
         catch (Exception ex)
         {
             loggerFactory.CreateLogger("Health").LogError(ex, "Database health check failed.");
             var message = env.IsDevelopment() ? ex.Message : "Database check failed.";
             return Results.Json(
-                new { status = "degraded", database = "error", message },
+                new HealthStatusDto("degraded", "error", message),
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }

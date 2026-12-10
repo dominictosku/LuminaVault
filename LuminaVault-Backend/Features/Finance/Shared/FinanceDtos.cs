@@ -115,6 +115,17 @@ public record FinanceBudgetDto(
 
 public record FinanceBudgetInput(string Category, DateTime Month, decimal LimitAmount, string? Notes);
 
+public record BudgetOverviewDto(
+    DateTime Month,
+    decimal TotalBudget,
+    decimal TotalSpent,
+    decimal Remaining,
+    FinanceBudgetDto[] Rows);
+
+public record SubscriptionGenerateTransactionResult(
+    FinanceTransactionDto Transaction,
+    SubscriptionDto Subscription);
+
 public record SavingsGoalDto(
     int Id, string Name, int? AccountId, string? AccountName, string Currency,
     decimal TargetAmount, decimal CurrentAmount, decimal Remaining, decimal ProgressPercent,

@@ -62,40 +62,15 @@
           </div>
 
           @if (selectedCount() > 0) {
-            <div class="surface mb-3 px-4 py-3 flex flex-wrap items-center gap-3 border border-sky-500/40 bg-sky-500/5">
-              <span class="text-sm font-medium text-sky-100">
-                {{ selectedCount() }} selected
-              </span>
-              <button type="button" class="btn btn-ghost text-xs" (click)="clearSelection()">
-                <i class="pi pi-times"></i> Clear
-              </button>
-              <span class="hidden sm:inline-block h-5 w-px bg-white/10"></span>
-              <div class="flex items-center gap-2">
-                <select class="select py-1 text-sm" [(ngModel)]="bulkCategory" name="bulkCat" [disabled]="bulkApplying()">
-                  <option value="">Set category…</option>
-                  @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
-                </select>
-                <button type="button" class="btn btn-ghost text-xs" (click)="bulkApplyCategory()"
-                        [disabled]="!bulkCategory || bulkApplying()">
-                  Apply
-                </button>
-              </div>
-              <div class="flex items-center gap-2">
-                <select class="select py-1 text-sm" [(ngModel)]="bulkStatus" name="bulkStatus" [disabled]="bulkApplying()">
-                  <option value="">Set status…</option>
-                  @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
-                </select>
-                <button type="button" class="btn btn-ghost text-xs" (click)="bulkApplyStatus()"
-                        [disabled]="!bulkStatus || bulkApplying()">
-                  Apply
-                </button>
-              </div>
-              <span class="hidden sm:inline-block h-5 w-px bg-white/10"></span>
-              <button type="button" class="btn btn-ghost text-xs text-red-200 hover:text-red-100"
-                      (click)="bulkDelete()" [disabled]="bulkApplying()">
-                <i class="pi pi-trash"></i> Delete
-              </button>
-            </div>
+            <app-transaction-bulk-bar
+              [selectedCount]="selectedCount()"
+              [categories]="categories()"
+              [statuses]="statuses"
+              [applying]="bulkApplying()"
+              (clearSelection)="clearSelection()"
+              (applyCategory)="bulkApplyCategory($event)"
+              (applyStatus)="bulkApplyStatus($event)"
+              (deleteSelected)="bulkDelete()" />
           }
 
           @if (loading()) {
@@ -321,62 +296,19 @@
         </div>
 
         @if (canSplit()) {
-          <div class="rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs uppercase tracking-wide text-violet-200 flex items-center gap-1">
-                <i class="pi pi-list"></i> Split across categories
-              </div>
-              @if (splits().length === 0) {
-                <button type="button" class="text-xs text-violet-200 hover:text-white" (click)="addSplit()">
-                  + Add split
-                </button>
-              } @else {
-                <button type="button" class="text-xs text-slate-400 hover:text-slate-200" (click)="clearSplits()">
-                  Remove all
-                </button>
-              }
-            </div>
-
-            @if (splits().length > 0) {
-              <div class="space-y-2">
-                @for (s of splits(); track s.uid; let i = $index) {
-                  <div class="grid grid-cols-[1fr_110px_36px] gap-2 items-center">
-                    <select class="select" name="split-cat-{{ s.uid }}"
-                            [ngModel]="s.category" (ngModelChange)="updateSplitCategory(i, $event)"
-                            aria-label="Split category">
-                      @for (c of categories(); track c) { <option [ngValue]="c">{{ c }}</option> }
-                    </select>
-                    <input class="input" type="number" step="0.01" min="0" name="split-amt-{{ s.uid }}"
-                           [ngModel]="s.amount" (ngModelChange)="updateSplitAmount(i, $event)"
-                           aria-label="Split amount" />
-                    <button type="button" class="btn btn-ghost !p-2" title="Remove split" aria-label="Remove split" (click)="removeSplit(i)">
-                      <i class="pi pi-times"></i>
-                    </button>
-                  </div>
-                }
-              </div>
-              <div class="flex items-center justify-between text-xs gap-2 pt-1">
-                <div class="text-slate-400">
-                  Total: {{ splitsTotal() | money:formCurrency() }}
-                  @if (splitsBalanced()) {
-                    <span class="text-emerald-300 ml-1">· balanced</span>
-                  } @else {
-                    <span class="text-amber-300 ml-1">· {{ splitsRemaining() >= 0 ? 'short' : 'over' }} {{ splitsRemaining() | money:formCurrency() }}</span>
-                  }
-                </div>
-                <div class="flex gap-2">
-                  @if (!splitsBalanced()) {
-                    <button type="button" class="text-xs text-violet-200 hover:text-white" (click)="autoBalanceLastSplit()">
-                      Auto-balance
-                    </button>
-                  }
-                  <button type="button" class="text-xs text-violet-200 hover:text-white" (click)="addSplit()">
-                    + Row
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
+          <app-transaction-split-editor
+            [splits]="splits()"
+            [categories]="categories()"
+            [currency]="formCurrency()"
+            [total]="splitsTotal()"
+            [remaining]="splitsRemaining()"
+            [balanced]="splitsBalanced()"
+            (add)="addSplit()"
+            (clear)="clearSplits()"
+            (remove)="removeSplit($event)"
+            (autoBalance)="autoBalanceLastSplit()"
+            (categoryChange)="updateSplitCategory($event.index, $event.category)"
+            (amountChange)="updateSplitAmount($event.index, $event.amount)" />
         }
 
         <div>

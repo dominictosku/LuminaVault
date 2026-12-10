@@ -92,7 +92,7 @@ public static class OdsEndpoints
         });
 
         // Big sheets can take a real moment to parse + insert; bump from the 30s default.
-        g.MapPost("/import/ods", async ([FromForm] IFormFile file, AppDbContext db) =>
+        g.MapPost("/import/ods", async ([FromForm] IFormFile file, AppDbContext db, AccountBalanceLedger ledger, HoldingsProjectionService holdingsProjection, CancellationToken ct) =>
         {
             if (FormFileValidation.RequireExtension(file, ".ods", "Choose an ODS file.",
                     "Only .ods files are supported.") is { } fileFailure)
@@ -114,9 +114,9 @@ public static class OdsEndpoints
             var assetCount = await OdsImport.Assets(tables, db, warnings);
             var monthlySummaryCount = await OdsImport.MonthlySummaries(tables, db, warnings);
             var transactionCount = await OdsImport.Transactions(tables, db, warnings);
-            await db.SaveChangesAsync();
-            await FinanceHelpers.RecalculateBalances(db);
-            await RecalculateImportedHoldings(db);
+            await db.SaveChangesAsync(ct);
+            await ledger.RecalculateBalancesAsync(ct);
+            await RecalculateImportedHoldings(db, holdingsProjection, ct);
             var holdingCount = await OdsImport.Holdings(tables, db, warnings);
             var loanCount = await OdsImport.Loans(tables, db, warnings);
             await db.SaveChangesAsync();
@@ -125,7 +125,7 @@ public static class OdsEndpoints
             return Results.Ok(new OdsImportResult(
                 accountCount, transactionCount, holdingCount, monthlySummaryCount, subscriptionCount,
                 financeCategoryCount, assetCategoryCount, assetCount, loanCount, warnings.ToArray()));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<OdsImportResult>().DisableAntiforgery().WithRequestTimeout("upload");
 
         g.MapPost("/import/ods/preview", ([FromForm] IFormFile file) =>
         {
@@ -148,9 +148,9 @@ public static class OdsEndpoints
                     SuggestedTarget(kv.Key, orderedHeaders));
             }).ToArray();
             return Results.Ok(new OdsPreviewResult(sheets));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<OdsPreviewResult>().DisableAntiforgery().WithRequestTimeout("upload");
 
-        g.MapPost("/import/ods/mapped", async ([FromForm] IFormFile file, [FromForm] string mappingJson, AppDbContext db) =>
+        g.MapPost("/import/ods/mapped", async ([FromForm] IFormFile file, [FromForm] string mappingJson, AppDbContext db, AccountBalanceLedger ledger, HoldingsProjectionService holdingsProjection, CancellationToken ct) =>
         {
             if (FormFileValidation.RequireExtension(file, ".ods", "Choose an ODS file.",
                     "Only .ods files are supported.") is { } fileFailure)
@@ -216,15 +216,15 @@ public static class OdsEndpoints
                     return Problem.BadRequest("Unsupported import target.");
             }
 
-            await db.SaveChangesAsync();
-            await FinanceHelpers.RecalculateBalances(db);
+            await db.SaveChangesAsync(ct);
+            await ledger.RecalculateBalancesAsync(ct);
             if (counts.Transactions > 0)
-                await RecalculateImportedHoldings(db);
+                await RecalculateImportedHoldings(db, holdingsProjection, ct);
             await tx.CommitAsync();
             return Results.Ok(new OdsImportResult(
                 counts.Accounts, counts.Transactions, counts.Holdings, counts.MonthlySummaries, counts.Subscriptions,
                 counts.FinanceCategories, counts.AssetCategories, counts.Assets, counts.Loans, warnings.ToArray()));
-        }).DisableAntiforgery().WithRequestTimeout("upload");
+        }).Produces<OdsImportResult>().DisableAntiforgery().WithRequestTimeout("upload");
 
         return app;
     }
@@ -237,15 +237,15 @@ public static class OdsEndpoints
             FinanceCategories, AssetCategories, Assets, Loans;
     }
 
-    static async Task RecalculateImportedHoldings(AppDbContext db)
+    static async Task RecalculateImportedHoldings(AppDbContext db, HoldingsProjectionService holdingsProjection, CancellationToken ct)
     {
         var accountIds = await db.FinanceTransactions
             .Where(t => t.Kind == LuminaVault.Domain.FinanceTransactionKind.Buy ||
                         t.Kind == LuminaVault.Domain.FinanceTransactionKind.Sell)
             .Select(t => t.AccountId)
             .Distinct()
-            .ToListAsync();
+            .ToListAsync(ct);
         foreach (var accountId in accountIds)
-            await FinanceHelpers.RecalculateHoldings(db, accountId);
+            await holdingsProjection.RecalculateHoldingsAsync(accountId, ct);
     }
 }

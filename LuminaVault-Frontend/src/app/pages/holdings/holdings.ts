@@ -2,8 +2,8 @@ import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { AccountsApi } from '../../core/data-access/accounts-api';
 import { HoldingsApi } from '../../core/data-access/holdings-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import { aggregateHoldingsByAccount, holdingsTotals } from '../../core/finance-math';
 import {
   FinanceAccount,
@@ -25,7 +25,7 @@ import { MoneyPipe } from '../../shared/money.pipe';
 })
 export class HoldingsComponent {
   private api = inject(HoldingsApi);
-  private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
 
@@ -64,7 +64,7 @@ export class HoldingsComponent {
     forkJoin({
       holdings: this.api.listHoldings(),
       analytics: this.api.holdingAnalytics(),
-      accounts: this.accountsApi.listFinanceAccounts(),
+      accounts: this.refStore.loadAccounts(),
       providers: this.api.listPriceProviders(),
     }).subscribe({
       next: r => {

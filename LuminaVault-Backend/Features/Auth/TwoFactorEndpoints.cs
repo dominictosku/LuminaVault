@@ -29,7 +29,7 @@ public static class TwoFactorEndpoints
                 : Results.Ok(new TwoFactorStatusResponse(
                     user.TwoFactorEnabled,
                     RecoveryCodes.RemainingCount(user.TwoFactorRecoveryCodes)));
-        });
+        }).Produces<TwoFactorStatusResponse>();
 
         // Begin enrolment: mint a fresh secret and hand back the otpauth:// URI for the QR.
         // Not active until /enable proves the user can produce a valid code from it.
@@ -44,7 +44,7 @@ public static class TwoFactorEndpoints
             await db.SaveChangesAsync();
 
             return Results.Ok(new TwoFactorSetupResponse(secret, totp.BuildOtpAuthUri(secret, user.Username, Issuer)));
-        });
+        }).Produces<TwoFactorSetupResponse>();
 
         g.MapPost("/enable", async (HttpContext ctx, [FromBody] TwoFactorEnableRequest req, AppDbContext db, TotpService totp) =>
         {
@@ -61,7 +61,7 @@ public static class TwoFactorEndpoints
             await db.SaveChangesAsync();
 
             return Results.Ok(new TwoFactorEnableResponse(plaintext.ToArray()));
-        }).RequireRateLimiting("login");
+        }).Produces<TwoFactorEnableResponse>().RequireRateLimiting("login");
 
         // Disabling is a sensitive change, so it re-checks the password rather than relying on
         // the existing session alone.
@@ -79,7 +79,7 @@ public static class TwoFactorEndpoints
             await db.SaveChangesAsync();
 
             return Results.Ok(new TwoFactorStatusResponse(false, 0));
-        }).RequireRateLimiting("login");
+        }).Produces<TwoFactorStatusResponse>().RequireRateLimiting("login");
 
         return app;
     }

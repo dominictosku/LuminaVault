@@ -2,8 +2,8 @@ import { DatePipe, NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AccountsApi } from '../../core/data-access/accounts-api';
 import { ForecastApi } from '../../core/data-access/forecast-api';
+import { FinanceReferenceStore } from '../../core/stores/finance-reference.store';
 import { extractHttpError, formatMoney } from '../../core/format';
 import { CashFlowForecast, FinanceAccount, ForecastEvent } from '../../core/models';
 import { buildSvgAreaPaths, computeChartBounds } from '../../shared/charts/svg-line-chart';
@@ -22,7 +22,7 @@ const PAD_Y = 16;
 })
 export class ForecastComponent {
   private api = inject(ForecastApi);
-  private accountsApi = inject(AccountsApi);
+  private refStore = inject(FinanceReferenceStore);
 
   forecast = signal<CashFlowForecast | null>(null);
   accounts = signal<FinanceAccount[]>([]);
@@ -72,7 +72,7 @@ export class ForecastComponent {
   hasNegativeProjection = computed(() => (this.forecast()?.lowestBalance ?? 0) < 0);
 
   constructor() {
-    this.accountsApi.listFinanceAccounts().subscribe({
+    this.refStore.loadAccounts().subscribe({
       next: a => this.accounts.set(a),
       error: () => {},
     });
@@ -122,6 +122,7 @@ export class ForecastComponent {
       case 'Subscription': return 'bg-amber-500/15 text-amber-200 border-amber-500/30';
       case 'Pending': return 'bg-sky-500/15 text-sky-200 border-sky-500/30';
       case 'Transfer': return 'bg-violet-500/15 text-violet-200 border-violet-500/30';
+      default: return 'bg-white/10 text-slate-200 border-white/20';
     }
   }
 }
