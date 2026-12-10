@@ -1,6 +1,6 @@
 site_name: LuminaVault docs
 site_description: Documentation for LuminaVault — self-hosted home inventory with a 3D planner and personal-finance suite.
-site_url: https://dominictosku.github.io/LuminaVault/
+site_url: https://docs.luminakeep.com/luminavault/
 repo_url: https://gitea.luminakeep.com/Dominic/LuminaVault
 repo_name: Dominic/LuminaVault
 edit_uri: _edit/main/docs/

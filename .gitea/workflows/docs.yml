@@ -6,20 +6,28 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "requirements-docs.txt"
+      - "Dockerfile.docs"
       - ".gitea/workflows/docs.yml"
   push:
     branches:
       - main
+    tags:
+      - "v*"
     paths:
       - "docs/**"
       - "mkdocs.yml"
       - "requirements-docs.txt"
+      - "Dockerfile.docs"
       - ".gitea/workflows/docs.yml"
   workflow_dispatch:
 
 concurrency:
   group: docs-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: gitea.luminakeep.com
+  REGISTRY_NAMESPACE: dominic
 
 jobs:
   build:
@@ -44,3 +52,54 @@ jobs:
 
       - name: Build site (strict — fails on broken links / unknown nav entries)
         run: mkdocs build --strict
+
+  publish:
+    name: Build & Push Docs Image
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    timeout-minutes: 15
+    container:
+      image: docker.gitea.com/runner-images:ubuntu-latest
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+    needs:
+      - build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build docs image
+        run: |
+          SHORT_SHA="$(git rev-parse --short=12 HEAD)"
+          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+          docker build \
+            --file Dockerfile.docs \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-docs:sha-${SHORT_SHA}" \
+            -t "${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-docs:latest" \
+            .
+
+      - name: Push docs image to Gitea Registry
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REGISTRY_TOKEN}" ]; then
+            echo "Set the REGISTRY_TOKEN secret (Gitea PAT with write:package) in Actions settings." >&2
+            exit 1
+          fi
+          USER_NAME="${REGISTRY_USERNAME:-${REGISTRY_NAMESPACE}}"
+          printf '%s' "${REGISTRY_TOKEN}" | docker login "${REGISTRY}" -u "${USER_NAME}" --password-stdin
+          trap 'docker logout "${REGISTRY}" >/dev/null 2>&1 || true' EXIT
+
+          FULL="${REGISTRY}/${REGISTRY_NAMESPACE}/luminavault-docs"
+          docker push "${FULL}:sha-${SHORT_SHA}"
+          docker push "${FULL}:latest"
+          if [ "${REF_TYPE}" = "tag" ] && [ -n "${REF_NAME}" ]; then
+            docker tag "${FULL}:sha-${SHORT_SHA}" "${FULL}:${REF_NAME}"
+            docker push "${FULL}:${REF_NAME}"
+          fi
