@@ -1,0 +1,5 @@
+INHERIT: mkdocs.yml
+site_url: https://dominictosku.github.io/LuminaVault/
+repo_url: https://github.com/dominictosku/LuminaVault
+repo_name: dominictosku/LuminaVault
+edit_uri: edit/main/docs/
