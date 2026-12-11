@@ -5,6 +5,15 @@ import { nativeMatrix, releaseVersion, updaterEnabled } from './release-config.m
 import { readFileSync } from 'node:fs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
+test('locked Tauri Rust and JavaScript API versions share a major/minor release', () => {
+  const cargo = readFileSync(new URL('../../LuminaVault-Frontend/src-tauri/Cargo.lock', import.meta.url), 'utf8');
+  const rustVersion = cargo.match(/\[\[package\]\]\nname = "tauri"\nversion = "([^"]+)"/)[1];
+  const npm = JSON.parse(readFileSync(new URL('../../LuminaVault-Frontend/package-lock.json', import.meta.url)));
+  const apiVersion = npm.packages['node_modules/@tauri-apps/api'].version;
+  assert.equal(apiVersion.split('.').slice(0, 2).join('.'), rustVersion.split('.').slice(0, 2).join('.'),
+    `Tauri API ${apiVersion} must match Rust ${rustVersion}; update both lockfiles together`);
+});
+
 test('unsigned release is explicit and incomplete signing configuration fails closed', () => {
   assert.equal(updaterEnabled({}, true), false);
   assert.throws(() => updaterEnabled({}), /Set LUMINA_UPDATE_URL/);
