@@ -5,7 +5,7 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "CI=true ng build",
+    "build": "node scripts/ng-ci.mjs build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "tauri": "tauri",
