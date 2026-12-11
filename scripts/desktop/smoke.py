@@ -12,6 +12,7 @@ import tempfile
 import threading
 import urllib.error
 import urllib.request
+from contextlib import closing
 
 
 class Backend:
@@ -134,8 +135,12 @@ def main():
             retried.stop()
             assert not (directory / '.desktop-upgrade-pending').exists()
             # An unknown migration must be refused without modifying the vault.
-            with sqlite3.connect(directory / 'luminavault.db') as db:
-                db.execute('INSERT INTO __EFMigrationsHistory VALUES (?, ?)', ('99999999999999_FutureSchema', '99.0'))
+            with closing(sqlite3.connect(directory / 'luminavault.db')) as db:
+                with db:
+                    db.execute(
+                        'INSERT INTO __EFMigrationsHistory VALUES (?, ?)',
+                        ('99999999999999_FutureSchema', '99.0')
+                    )
             incompatible = launch()
             assert incompatible.messages.get(timeout=30)['state'] == 'failed'
             assert incompatible.process.wait(timeout=15) != 0
