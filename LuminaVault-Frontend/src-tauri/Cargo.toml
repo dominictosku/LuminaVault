@@ -12,11 +12,12 @@ name = "lumina_vault_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+# 2.8 embeds the Windows manifest in library tests as well as the app executable.
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 log = "0.4"
-tauri = { version = "2.12.5", features = ["tray-icon"] }
+tauri = { version = "2.13.0", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-notification = "2"
 
@@ -31,4 +32,4 @@ tauri-plugin-updater = "2"
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
-tauri = { version = "2.12.5", features = ["test"] }
+tauri = { version = "2.13.0", features = ["test"] }
