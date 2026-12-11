@@ -73,7 +73,7 @@ Build each target on its native architecture. Installers are written below `Lumi
 
 ## Release configuration
 
-GitHub uses [`.github/workflows/publish.yml`](../.github/workflows/publish.yml), matching LuminaPath's `Release` workflow structure: `prepare → verify → dockerhub/desktop → release`. Push a stable `vX.Y.Z` tag or run **Actions → Release → Run workflow** with `release_tag` set to an existing tag. Every job checks out the exact commit resolved by `prepare`. Keep `tauri.conf.json`, `Cargo.toml`, the backend project version and frontend `package.json`/lockfile aligned before tagging.
+GitHub uses `.github/workflows/publish.yml`, matching LuminaPath's `Release` workflow structure: `prepare → verify → dockerhub/desktop → release`. Push a stable `vX.Y.Z` tag or run **Actions → Release → Run workflow** with `release_tag` set to an existing tag. Every job checks out the exact commit resolved by `prepare`. Keep `tauri.conf.json`, `Cargo.toml`, the backend project version and frontend `package.json`/lockfile aligned before tagging.
 
 Set the GitHub secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub token with push access). The workflow publishes:
 
@@ -88,7 +88,7 @@ Set repository variable `LUMINA_RELEASE_MACOS=true` to add both macOS architectu
 
 The final GitHub release is kept as a draft until all files have uploaded, then published using the built-in `GITHUB_TOKEN`. No separate GitHub release PAT is needed. Existing releases are refused; inspect and explicitly delete an incomplete draft before retrying. Docker publishing completes independently of desktop builds; if a native build fails, its images may already exist, but the GitHub release/feed will not be published.
 
-Gitea keeps its separate [`.gitea/workflows/desktop-release.yml`](../.gitea/workflows/desktop-release.yml) for the complete four-platform signed release. Dispatch it with **publish=false** to inspect artifacts, then **publish=true** to publish. It needs trusted native runners labeled `desktop-linux-x64`, `desktop-windows-x64`, `desktop-macos-arm64` and `desktop-macos-x64`, with Node, Python, .NET and rustup available. Its workflow uses the Gitea-compatible v3 artifact protocol. The existing Gitea registry image publishing is unchanged.
+Gitea keeps its separate `.gitea/workflows/desktop-release.yml` for the complete four-platform signed release. Dispatch it with **publish=false** to inspect artifacts, then **publish=true** to publish. It needs trusted native runners labeled `desktop-linux-x64`, `desktop-windows-x64`, `desktop-macos-arm64` and `desktop-macos-x64`, with Node, Python, .NET and rustup available. Its workflow uses the Gitea-compatible v3 artifact protocol. The existing Gitea registry image publishing is unchanged.
 
 Restrict who can dispatch signing jobs and modify release tags; do not run untrusted PR code on signing runners.
 
