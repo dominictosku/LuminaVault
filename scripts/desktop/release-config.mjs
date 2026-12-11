@@ -36,3 +36,32 @@ export function nativeMatrix(includeMac = false) {
   );
   return { include };
 }
+
+export function validateSigningKeys(env) {
+    for (const name of [
+        'LUMINA_UPDATE_PUBLIC_KEY',
+        'TAURI_SIGNING_PRIVATE_KEY'
+    ]) {
+        const value = env[name]?.trim();
+
+        if (!value) {
+            throw new Error(`${name} is missing.`);
+        }
+
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+            throw new Error(`${name} is not valid Base64.`);
+        }
+
+        const decoded = Buffer.from(value, 'base64');
+
+        if (decoded.toString('base64') !== value) {
+            throw new Error(`${name} has invalid Base64 encoding.`);
+        }
+
+        if (!decoded.toString('utf8').startsWith('untrusted comment:')) {
+            throw new Error(`${name} has an invalid Minisign format.`);
+        }
+    }
+
+    console.log('Signing key formats validated successfully.');
+}

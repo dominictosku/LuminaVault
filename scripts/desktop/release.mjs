@@ -9,7 +9,22 @@ const frontend = path.join(root, 'LuminaVault-Frontend');
 const allowUnsigned = process.env.LUMINA_ALLOW_UNSIGNED === 'true';
 releaseVersion(root, process.env.LUMINA_RELEASE_TAG);
 const signedUpdates = updaterEnabled(process.env, allowUnsigned);
-const config = { bundle: { createUpdaterArtifacts: signedUpdates } };
+const config = {
+    bundle: {
+        createUpdaterArtifacts: signedUpdates
+    }
+};
+
+if (signedUpdates) {
+    config.plugins = {
+        updater: {
+            pubkey: process.env.LUMINA_UPDATE_PUBLIC_KEY.trim(),
+            endpoints: [
+                process.env.LUMINA_UPDATE_URL.trim()
+            ]
+        }
+    };
+}
 let bundles;
 if (process.platform === 'darwin') {
   for (const name of ['APPLE_SIGNING_IDENTITY', 'APPLE_CERTIFICATE', 'APPLE_CERTIFICATE_PASSWORD', 'APPLE_ID', 'APPLE_PASSWORD', 'APPLE_TEAM_ID']) {
