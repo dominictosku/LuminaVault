@@ -5,6 +5,25 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/system/compatibility": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopCompatibility"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -4902,6 +4921,44 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DesktopCompatibility": {
+        "required": [
+          "apiVersion",
+          "version",
+          "minimumClientApi",
+          "maximumClientApi"
+        ],
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "version": {
+            "type": "string"
+          },
+          "minimumClientApi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "maximumClientApi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -10134,6 +10191,9 @@
     }
   },
   "tags": [
+    {
+      "name": "System"
+    },
     {
       "name": "LuminaVault-Backend"
     },

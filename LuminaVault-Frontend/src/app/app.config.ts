@@ -1,3 +1,5 @@
+import { desktopActivityInterceptor } from './core/desktop-activity.interceptor';
+import { DesktopService } from './core/desktop.service';
 import { versionInterceptor } from './core/version.interceptor';
 import { provideServiceWorker } from '@angular/service-worker';
 import { isTauriEnvironment } from './core/api-base';
@@ -26,9 +28,23 @@ export const appConfig: ApplicationConfig = {
       enabled: !isDevMode() && !isTauriEnvironment(),
       registrationStrategy: 'registerWhenStable:30000',
     }),
-    provideAppInitializer(() => inject(AuthService).restore()),
+    provideAppInitializer(() => {
+      const desktop = inject(DesktopService),
+        auth = inject(AuthService);
+      return desktop.initialize().then(() => {
+        if (!desktop.blocked()) return auth.restore();
+        return undefined;
+      });
+    }),
     provideRouter(routes, withComponentInputBinding()),
-    provideHttpClient(withInterceptors([baseUrlInterceptor, authInterceptor, versionInterceptor])),
+    provideHttpClient(
+      withInterceptors([
+        baseUrlInterceptor,
+        desktopActivityInterceptor,
+        authInterceptor,
+        versionInterceptor,
+      ]),
+    ),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     // Local tesseract.js OCR; swap to a cloud adapter here if needed.
     { provide: ReceiptOcr, useClass: TesseractReceiptOcr },

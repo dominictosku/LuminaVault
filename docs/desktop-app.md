@@ -1,165 +1,128 @@
-# LuminaVault Desktop App
+# LuminaVault desktop
 
-LuminaVault can be built and run as a lightweight native desktop application powered by [Tauri v2](https://v2.tauri.app/) and the modern Angular frontend. The desktop client connects directly to your self-hosted LuminaVault backend server over REST API, giving you the feel and convenience of a native desktop application with full data synchronization to your private server.
+The desktop app includes the Angular UI, Tauri host and a self-contained .NET backend. End users do not need to install .NET. Choose **Open local vault** on first launch, or enter the address of an existing server. Previously saved remote addresses are preserved on upgrade.
 
----
+Local and remote vaults have separate accounts and data. Switching modes does not synchronize or merge them. Use the existing export/import tools to move data deliberately. Connection and update controls are available from **Change** on the login screen and **Settings → Server connection**.
 
-## ⚡ Highlights
+## Local storage and process lifecycle
 
-- **Ultra-lightweight footprint:** Uses the native web engine (WebKitGTK on Linux, WebKit on macOS, WebView2 on Windows) — typically requiring only ~40–60 MB RAM (compared to ~350 MB+ for Electron).
-- **Dynamic Server URL:** Connect to a local backend on your workstation or to a remote self-hosted server on your NAS or homelab.
-- **Connection Switcher:** Check connectivity, latency, and change backend addresses directly from the Sign-In screen or the Settings page.
-- **Native OS Notifications:** Receive system desktop alerts for battery charge maintenance schedules and upcoming subscription billing dates.
-- **Cross-Platform:** Builds native binaries and bundles for Linux (`.deb`, `.AppImage`), macOS (`.dmg`, `.app`), and Windows (`.msi`, `.exe`).
+The platform's application-data directory for `com.luminavault.desktop` contains:
 
----
-
-## 📐 Architecture & Synchronization
-
-```
-┌────────────────────────────────────────────────────────┐
-│               LuminaVault Desktop App                  │
-│                                                        │
-│  ┌─────────────────────────┐  ┌─────────────────────┐  │
-│  │   Angular Frontend      │  │ Tauri v2 Rust Host  │  │
-│  │   - Dynamic API_BASE    │  │ - OS Notifications  │  │
-│  │   - LocalStorage Config │  │ - Window Management │  │
-│  │   - Offline resilience  │  │ - Webview Bridge    │  │
-│  └───────────┬─────────────┘  └─────────────────────┘  │
-└──────────────┼─────────────────────────────────────────┘
-               │ REST API (Bearer JWT / CORS)
-               ▼
-┌────────────────────────────────────────────────────────┐
-│            LuminaVault Backend Server                  │
-│                                                        │
-│  ┌──────────────────────────────────────────────────┐  │
-│  │ ASP.NET Core 10 Web API                          │  │
-│  │ - CORS: tauri://localhost, custom origins        │  │
-│  │ - SQLite (WAL mode)                              │  │
-│  │ - Notification Scanner & Background Services     │  │
-│  └──────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────┘
+```text
+settings.json
+vaults/<vault-id>/
+  luminavault.db
+  uploads/
+  keys/
+  logs/
+  recovery/upgrade-<id>.lvbackup
 ```
 
-- **Authentication:** Short-lived bearer tokens stay in memory. Rotating refresh credentials are stored in the operating system keyring and scoped to the selected server. Remote HTTP addresses show an interception warning.
-- **CORS Handling:** The backend is configured to accept requests from Tauri desktop origins (`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`) as well as dev origins (`http://localhost:4200`).
+The UI displays the actual data directory. These files live outside the installation directory and survive app updates. Linux uses the XDG data directory, macOS Application Support, and Windows the current user's application data. Runtime extraction uses a private application-cache directory.
 
----
+The native host starts one owned backend on `127.0.0.1` with an OS-assigned port. It waits for a structured readiness message and a database health check before restoring the user session. A per-vault file lock prevents a second backend from opening the same vault; the desktop single-instance plugin brings an existing window forward.
 
-## ⚙️ Prerequisites
+JWT and recovery-encryption keys live in the OS keyring. Launch transport and setup secrets are random and pass through inherited stdin, never command-line arguments or URLs. The renderer receives only the temporary transport secret; registration is mediated by Rust. All ordinary requests still require the user's authentication where applicable. Refresh credentials use a stable `local-vault:<id>` keyring identity even when the port changes.
 
-To build or run the desktop app from source, you will need:
+Linux needs an unlocked Secret Service keyring. macOS and Windows use their native credential stores. Missing keys for an existing vault cause a recovery error; the app never silently replaces them. Keep a password-encrypted export for recovery on another machine: automatic recovery snapshots depend on this machine's keyring.
 
-1. **Node.js** (v20+ recommended) and **npm**
-2. **Rust & Cargo** (1.80+):
-   ```bash
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   ```
-3. **OS System Libraries:**
-   - **Linux (Debian/Ubuntu/Fedora/Arch):**
-     - WebKit2GTK (`webkit2gtk-4.1` or `webkit2gtk4.1-devel`)
-     - GTK 3 (`libgtk-3-dev` or `gtk3-devel`)
-     - libsoup (`libsoup3` or `libsoup3-devel`)
-   - **macOS:** Xcode command line tools (`xcode-select --install`)
-   - **Windows:** Microsoft Visual Studio C++ Build Tools & Edge WebView2
+Closing the window hides it when a tray is available; the backend continues running. **Quit** drains backend requests and stops background jobs before exit, with a bounded forced-stop fallback. Closing the inherited pipe also stops the backend after an unexpected parent exit. A crashed backend shows recovery controls instead of silently restarting during a write.
 
----
+## Updates and recovery
 
-## 🚀 Running in Development
+The app can check manually or, when enabled, on startup. It never installs automatically. **Install and restart** requires a deliberate confirmation, refuses an active frontend save/import/upload and blocks new frontend writes while updating.
 
-1. Ensure the LuminaVault backend server is running:
-   ```bash
-   dotnet run --project LuminaVault-Backend
-   ```
-   *(By default, backend listens on `http://localhost:5256`)*
+1. Check the release feed. In remote mode, confirm that the selected server supports the new client's declared API version.
+2. Download the package and verify its Tauri signature, including the signed release version.
+3. In local mode, stop accepting requests, drain writes and background work, then create and verify an encrypted snapshot of SQLite, uploads and encryption keys.
+4. Stop the owned backend, install the complete desktop release and restart.
+5. Before opening an existing vault with a different release/schema, create a migration snapshot and write an upgrade journal. Clear the journal only after migrations succeed.
 
-2. Start the Tauri development workflow:
-   ```bash
-   cd LuminaVault-Frontend
-   npm run tauri:dev
-   ```
-   This will concurrently launch the Angular dev server and wrap it inside the Tauri native desktop window with hot reloading enabled.
+Interrupted migrations require explicit retry or recovery. Unknown applied migrations and vaults last opened by a newer application are rejected. **Recovery snapshots → Restore** requires typing `RESTORE`, replaces the vault, and revokes prior sessions. Recovery does not silently discard changes or automatically install older executables. To roll back an app release, install a compatible older binary and explicitly restore its matching snapshot. The restore process also retains the replaced files under the vault's recovery-work directories.
 
----
+Windows installers, macOS application bundles and Linux AppImages support in-app updates. Debian/RPM installations use their package manager or a newer installer. Their next launch still performs the same migration snapshot/journal checks.
 
-## 📦 Building the Desktop Binary / Installer
+A developer build without an update endpoint or public key remains usable and clearly reports that updates are not configured. No sample signing key or live publisher URL is embedded.
 
-### Building All Formats
-To create an optimized production build for all configured bundles:
+## Building
+
+Install Node 22, .NET SDK 10, Rust (minimum 1.94; CI uses 1.100.0) and [Tauri's native prerequisites](https://v2.tauri.app/start/prerequisites/). Linux additionally needs Secret Service, OpenSSL/DBus development libraries, ICU and the appropriate WebKitGTK libraries. Windows uses WebView2 and MSVC; macOS needs Xcode command-line tools.
+
 ```bash
 cd LuminaVault-Frontend
+npm ci
+npm run tauri:dev
+# or
 npm run tauri:build
-```
-
-### Building AppImage Specifically
-To build a standalone portable Linux **AppImage**:
-```bash
-cd LuminaVault-Frontend
 npm run tauri:appimage
-```
-*(Or `npx tauri build --bundles appimage`)*
-
-The output `.AppImage` will be placed in:
-```
-LuminaVault-Frontend/src-tauri/target/release/bundle/appimage/LuminaVault_<version>_amd64.AppImage
-```
-
-#### Running the AppImage
-Make the file executable and run it:
-```bash
-chmod +x LuminaVault_*_amd64.AppImage
-./LuminaVault_*_amd64.AppImage
-```
-
-> [!TIP]
-> If running on a system or container without FUSE support (such as certain Docker or minimal WSL setups), prefix execution with:
-> ```bash
-> APPIMAGE_EXTRACT_AND_RUN=1 ./LuminaVault_*_amd64.AppImage
-> ```
-
-### Building Debian Package (.deb)
-To build a `.deb` package for Ubuntu/Debian:
-```bash
-cd LuminaVault-Frontend
 npm run tauri:deb
 ```
 
----
+The pre-build hook calls `scripts/desktop/prepare.mjs`: native-RID `dotnet publish`, self-contained single-file output, native-library extraction enabled, trimming disabled, matching application version, and runtime/package license notices. Generated sidecars and resources are ignored by Git. Plain `cargo check`/`cargo test` requires running `npm run desktop:prepare` first.
 
-## 🌐 Connecting to a Remote or Homelab Server
+Supported release targets:
 
-1. Open the LuminaVault desktop app.
-2. At the sign-in screen, click **Change** on the backend status bar (or go to **Settings → Server connection** when signed in).
-3. Enter the URL of your remote server (for example `http://192.168.1.100:5256` or `https://vault.myhome.net`).
-4. Click **Test** to verify network reachability.
-5. Click **Save** to apply the configuration.
+| Platform | Rust target | .NET RID |
+| --- | --- | --- |
+| Linux x64 | `x86_64-unknown-linux-gnu` | `linux-x64` |
+| Windows x64 | `x86_64-pc-windows-msvc` | `win-x64` |
+| macOS Apple silicon | `aarch64-apple-darwin` | `osx-arm64` |
+| macOS Intel | `x86_64-apple-darwin` | `osx-x64` |
 
-### Allowing Custom Origins on Remote Backend
-If your backend is running behind a custom domain or reverse proxy, configure the allowed origins in your backend environment:
+Build each target on its native architecture. Installers are written below `LuminaVault-Frontend/src-tauri/target/release/bundle/`. A self-contained backend increases installer size; it still requires native OS libraries such as ICU on Linux.
+
+## Release configuration
+
+The manually dispatched `desktop-release.yml` workflows build all four targets from one existing `vX.Y.Z` tag. Keep `tauri.conf.json`, `Cargo.toml`, the backend project version and frontend `package.json`/lockfile aligned before tagging. Dispatch with **publish=false** to inspect the assembled release first. **publish=true** uploads a new draft, attaches the feed last, verifies the upload inventory and publishes only after every platform job passes. Existing release tags/assets are never overwritten; inspect and explicitly remove an incomplete draft before retrying.
+
+GitHub uses native hosted runners and the `desktop-release` environment. Gitea requires trusted native runners labeled `desktop-linux-x64`, `desktop-windows-x64`, `desktop-macos-arm64` and `desktop-macos-x64`, with Node, Python, .NET and rustup available. Its workflow uses the Gitea-compatible v3 artifact protocol. Restrict who can dispatch signing jobs and modify release tags; do not run untrusted PR code on those signing runners.
+
+Configure these repository/environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `LUMINA_UPDATE_URL` | Stable public HTTPS URL serving a Tauri `latest.json` feed |
+| `LUMINA_UPDATE_PUBLIC_KEY` | Contents of the public key generated by the Tauri signer |
+| `LUMINA_RELEASE_PROVIDER` | `gitea` or `github` |
+| `LUMINA_RELEASE_API` | `https://your-gitea/api/v1` or `https://api.github.com` |
+| `LUMINA_RELEASE_REPOSITORY` | `owner/repository` |
+| `LUMINA_RELEASE_DOWNLOAD_BASE` | `https://host/owner/repository/releases/download` (workflow appends the release tag) |
+
+Configure these secrets:
+
+- `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for updater signatures.
+- `LUMINA_RELEASE_TOKEN`, scoped to publishing releases in the destination repository.
+- Windows: `WINDOWS_CERTIFICATE` (base64 PFX) and `WINDOWS_CERTIFICATE_PASSWORD`. The workflow imports it temporarily and passes its thumbprint to the bundler. Locally, import the certificate first and set `LUMINA_WINDOWS_CERTIFICATE_THUMBPRINT`.
+- macOS: `APPLE_CERTIFICATE` (base64 P12), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific password) and `APPLE_TEAM_ID`. The workflow signs, notarizes and validates the application, then smoke-tests the signed embedded backend. Entitlements permit the bundled .NET runtime's JIT and extracted native libraries.
+
+Generate signing keys with the installed Tauri CLI's `signer generate` command and keep the private key outside the repository. The publisher needs the original private key for later releases. Updater signatures and Windows/macOS platform signatures are separate requirements. See the official [updater](https://v2.tauri.app/plugin/updater/), [Windows signing](https://v2.tauri.app/distribute/sign/windows/) and [macOS signing](https://v2.tauri.app/distribute/sign/macos/) documentation.
+
+For local release builds with these environment variables configured:
 
 ```bash
-# In docker-compose or container environment:
-LUMINA_CORS_ORIGINS=https://vault.myhome.net,http://192.168.1.100:5256
+node scripts/desktop/release.mjs
 ```
-*(Tauri desktop client origins `tauri://localhost` and `http://tauri.localhost` are always allowed automatically by LuminaVault backend).*
 
----
+The feed assembler requires all four signed packages, unique immutable URLs, and version-bound signatures. `api_version` identifies the HTTP API used by that client release; update it deliberately when changing protocol compatibility. The backend advertises its supported range at `/api/system/compatibility`.
 
-## 🔔 Native Desktop Notifications
+### Stable feed hosting
 
-LuminaVault Desktop supports OS-level desktop notifications for:
-- **Lithium battery maintenance checks:** Alerts when an item with a lithium battery is due for a top-up charge.
-- **Subscription renewals:** Alerts prior to recurring charge dates.
-- **Critical warnings:** Negative balances or overdue payments.
+GitHub can serve the published `latest.json` release asset via its stable latest-release download URL. For Gitea, or a dedicated updates domain, run the included service behind an HTTPS reverse proxy:
 
-You can test notification dispatch or grant permissions at any time under **Settings → Server connection → Desktop notifications**.
+```bash
+LUMINA_RELEASE_API=https://gitea.example.com/api/v1 \
+LUMINA_RELEASE_REPOSITORY=owner/LuminaVault \
+node scripts/desktop/feed-server.mjs
+```
 
-## Desktop and display improvements
+It listens on `127.0.0.1:9081/latest.json`, resolves the latest non-draft release, validates the complete manifest and caches it for one minute. Set `LUMINA_UPDATE_URL` to the public HTTPS reverse-proxy URL before building clients. `LUMINA_FEED_HOST` and `LUMINA_FEED_PORT` are configurable. An optional server-side API token stays on the configured API origin; release assets themselves must be publicly downloadable. The feed contains URLs/signatures only, never publisher credentials. Publishing the completed release makes the new feed visible on the next refresh.
 
-Closing the desktop window hides it when the system tray is available. The tray provides Open, Notifications, New expense and Quit actions and an unread count. Window size and position persist. Notifications are polled every 30 seconds while the application is running, including while minimized. Exports use a native save dialog.
+## Verification
 
-Ctrl+K / Cmd+K opens search and commands. Settings → Display preferences controls number formatting, display currency, receipt language and balance privacy. Currency conversion is for presentation using saved rates; the backend accounting and historical reports retain their CHF base. Preferences are local to the device.
+`desktop-verify.yml` runs Linux sidecar lifecycle tests and native host guards without signing secrets. The release workflow repeats the backend/frontend tests, native guards and standalone sidecar smoke test on every OS. The smoke test covers registration, transport/CORS, locks, encrypted snapshot verification, restart, EOF shutdown, interrupted upgrade retry, future-schema refusal, session invalidation and explicit restore. Rust tests verify real signed test bytes and reject tampering or a spoofed version. Frontend tests exercise bootstrap, stable credential identity and update/write exclusion.
 
-The web build has an installable manifest and service worker for static application assets. API responses are not cached, and vault access still needs the server. The service worker is disabled in Tauri.
+Platform signing/notarization and full installer upgrades must pass on the configured native runners before publishing; a Linux build cannot establish those results for macOS or Windows.
 
-Signed automatic updates and a bundled backend remain deferred. Linux credential storage needs a working Secret Service/keyring; macOS and Windows use their native credential stores.
+## Other desktop features
+
+The tray offers Open, Notifications, New expense and Quit, with an unread count. Window bounds persist. Native notifications and export save dialogs remain available. Ctrl+K / Cmd+K opens commands. Display preferences control formatting, display currency, receipt language and balance privacy; accounting remains CHF-based. The web build's service worker caches static assets only and is disabled inside Tauri.

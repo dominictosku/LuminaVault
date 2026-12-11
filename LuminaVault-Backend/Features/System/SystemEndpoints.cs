@@ -11,6 +11,10 @@ public static class SystemEndpoints
 {
     public static IEndpointRouteBuilder MapSystem(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/system/compatibility", () => TypedResults.Ok(new LuminaVault.Desktop.DesktopCompatibility(
+            LuminaVault.Desktop.DesktopRuntime.ApiVersion,
+            typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.1.0", 1, 1)))
+            .AllowAnonymous().WithTags("System");
         app.MapGet("/", () => TypedResults.Ok(new AppInfoDto("LuminaVault", "1.0")))
             .RequireAuthorization();
 

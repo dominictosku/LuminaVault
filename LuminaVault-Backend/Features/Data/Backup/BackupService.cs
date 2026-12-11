@@ -87,7 +87,7 @@ internal sealed class BackupService(StoragePaths storage) : IDisposable
         return path;
     }
 
-    public async Task<BackupVerification> VerifyAsync(Stream input, string? passphrase, CancellationToken ct)
+    public async Task<BackupVerification> VerifyAsync(Stream input, string? passphrase, CancellationToken ct, bool allowUnregistered = false)
     {
         var archivePath = TempPath(".zip");
         var id = Guid.NewGuid().ToString("N");
@@ -127,7 +127,7 @@ internal sealed class BackupService(StoragePaths storage) : IDisposable
                 if (!string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"Checksum failed for {file.Path}.");
             }
             if (!File.Exists(Path.Combine(stage, "luminavault.db"))) throw new InvalidDataException("Backup database is missing.");
-            await ValidateDatabase(Path.Combine(stage, "luminavault.db"), ct);
+            await ValidateDatabase(Path.Combine(stage, "luminavault.db"), allowUnregistered, ct);
             Directory.CreateDirectory(Path.Combine(stage, "uploads"));
             var result = new BackupVerification(id, manifest.CreatedAt, manifest.Files.Length, total, manifest.Files.Any(f => f.Path.StartsWith("keys/", StringComparison.Ordinal)));
             await File.WriteAllTextAsync(Path.Combine(stage, "verified.json"), JsonSerializer.Serialize(result), ct);
@@ -195,7 +195,7 @@ internal sealed class BackupService(StoragePaths storage) : IDisposable
         ((path.StartsWith("uploads/", StringComparison.Ordinal) || path.StartsWith("keys/", StringComparison.Ordinal)) &&
          path.Split('/').Length == 2 && !path.Contains('\\') && path.Split('/')[1] is not ("" or "." or "..") && !path.Contains(':'));
 
-    private static async Task ValidateDatabase(string path, CancellationToken ct)
+    private static async Task ValidateDatabase(string path, bool allowUnregistered, CancellationToken ct)
     {
         await using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
         await db.OpenAsync(ct);
@@ -205,7 +205,8 @@ internal sealed class BackupService(StoragePaths storage) : IDisposable
         cmd.CommandText = "PRAGMA foreign_key_check;";
         if (await cmd.ExecuteScalarAsync(ct) is not null) throw new InvalidDataException("SQLite foreign key check failed.");
         cmd.CommandText = "SELECT COUNT(*) FROM Users;";
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) != 1) throw new InvalidDataException("Backup must contain the single vault user.");
+        var users = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        if (users > 1 || users < (allowUnregistered ? 0 : 1)) throw new InvalidDataException("Backup must contain the single vault user.");
     }
 
     private static async Task CreateDatabaseSnapshot(AppDbContext db, string targetPath, CancellationToken ct)

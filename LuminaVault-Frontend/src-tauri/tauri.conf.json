@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../dist/LuminaVault/browser",
     "devUrl": "http://localhost:4200",
-    "beforeDevCommand": "npm start",
-    "beforeBuildCommand": "npm run build"
+    "beforeDevCommand": "node ../scripts/desktop/prepare.mjs && npm start",
+    "beforeBuildCommand": "node ../scripts/desktop/prepare.mjs && npm run build"
   },
   "app": {
     "windows": [
@@ -34,6 +34,21 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "externalBin": [
+      "binaries/luminavault-backend"
+    ],
+    "resources": [
+      "resources/backend/"
+    ],
+    "macOS": {
+      "entitlements": "entitlements.plist"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "requireSignedVersion": true,
+      "pubkey": ""
+    }
   }
 }

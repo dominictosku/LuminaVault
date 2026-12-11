@@ -1,6 +1,6 @@
 {
   "name": "lumina-vault",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
   "scripts": {
     "ng": "ng",
@@ -16,7 +16,9 @@
     "lint": "eslint src",
     "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
     "format": "prettier --write \"src/**/*.{ts,html,css}\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "desktop:prepare": "node ../scripts/desktop/prepare.mjs",
+    "desktop:release": "node ../scripts/desktop/release.mjs"
   },
   "prettier": {
     "printWidth": 100,

@@ -45,3 +45,7 @@ site/
 artifacts/
 LuminaVault-Frontend/playwright-report/
 LuminaVault-Frontend/test-results/
+
+# Generated native sidecars and their runtime resources
+LuminaVault-Frontend/src-tauri/binaries/
+LuminaVault-Frontend/src-tauri/resources/backend/

@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError, tap } from 'rxjs';
 import { ToastService } from '../shared/toast/toast.service';
-import { getConfiguredServerUrl, isTauriEnvironment } from './api-base';
+import { getConfiguredServerUrl, isTauriEnvironment, localTransportHeaders } from './api-base';
 import { AuthService } from './auth.service';
 
 const PUBLIC_AUTH_PATHS = [
@@ -41,6 +41,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authReq = req.clone({
     withCredentials: !isTauriEnvironment(),
     setHeaders: {
+      ...localTransportHeaders(req.url),
       'X-Lumina-Client': isTauriEnvironment() ? 'desktop' : 'web',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },

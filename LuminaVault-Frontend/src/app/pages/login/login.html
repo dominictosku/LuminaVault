@@ -185,12 +185,15 @@
           class="btn btn-ghost py-1 px-2 text-xs shrink-0 text-violet-300 hover:text-violet-200"
           (click)="toggleServerConfig()"
         >
-          <i class="pi pi-cog"></i>
+          <i class="pi pi-cog" aria-hidden="true"></i>
           {{ showServerConfig() ? 'Close' : 'Change' }}
         </button>
       </div>
 
-      @if (showServerConfig()) {
+      @if (showServerConfig() && isDesktop) {
+        <app-desktop-control />
+      }
+      @if (showServerConfig() && !isDesktop) {
         <div class="mt-3 pt-3 border-t border-slate-800 space-y-3">
           <div>
             <label class="block text-slate-400 mb-1 text-[11px]"

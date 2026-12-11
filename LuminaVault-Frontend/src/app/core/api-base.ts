@@ -1,5 +1,33 @@
 import { signal } from '@angular/core';
 
+export interface DesktopConnectionIdentity {
+  baseUrl: string;
+  credentialId: string;
+  transportSecret: string;
+  mode: string;
+}
+let desktopConnection: DesktopConnectionIdentity | null = null;
+export function setDesktopConnection(connection: DesktopConnectionIdentity | null): void {
+  desktopConnection = connection;
+  serverUrlSignal.set(connection?.baseUrl ?? getConfiguredServerUrl());
+}
+export function isLocalVault(): boolean {
+  return desktopConnection?.mode === 'local';
+}
+export function credentialIdentity(server = getConfiguredServerUrl()): string {
+  return desktopConnection?.baseUrl === server ? desktopConnection.credentialId : server;
+}
+export function localTransportHeaders(
+  url = `${getConfiguredServerUrl()}/api/`,
+): Record<string, string> {
+  const connection = desktopConnection;
+  return connection?.mode === 'local' &&
+    connection.transportSecret &&
+    url.startsWith(`${connection.baseUrl}/api/`)
+    ? { 'X-Lumina-Local-Secret': connection.transportSecret }
+    : {};
+}
+
 // Stored server URL key in localStorage.
 export const SERVER_URL_STORAGE_KEY = 'luminavault_server_url';
 
@@ -19,6 +47,7 @@ export function isTauriEnvironment(): boolean {
  * - In web/browser mode without an override, returns '' (empty string for same-origin proxy).
  */
 export function getConfiguredServerUrl(): string {
+  if (desktopConnection) return desktopConnection.baseUrl;
   if (typeof window === 'undefined') return '';
   const stored = localStorage.getItem(SERVER_URL_STORAGE_KEY);
   if (stored && stored.trim()) {
@@ -79,7 +108,10 @@ export async function testServerConnection(url?: string): Promise<{
   try {
     const res = await fetch(`${baseUrl}/api/auth/status`, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...localTransportHeaders(`${baseUrl}/api/auth/status`),
+      },
       signal: controller.signal,
     });
     clearTimeout(timeoutId);

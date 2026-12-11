@@ -6,6 +6,9 @@ import { AuthApi } from './data-access/auth-api';
 import { AuthResponse } from './models';
 import {
   configuredServerUrl,
+  credentialIdentity,
+  isLocalVault,
+  localTransportHeaders,
   getConfiguredServerUrl,
   isTauriEnvironment,
   resolveApiUrl,
@@ -61,9 +64,16 @@ export class AuthService {
   register(username: string, password: string, setupSecret?: string) {
     const server = getConfiguredServerUrl(),
       generation = this.generation;
-    return this.api
-      .register(username, password, setupSecret)
-      .pipe(concatMap((r) => from(this.accept(r, server, generation)).pipe(map(() => r))));
+    const request = isLocalVault()
+      ? from(
+          import('@tauri-apps/api/core').then(({ invoke }) =>
+            invoke<AuthResponse>('desktop_register', { username, password }),
+          ),
+        )
+      : this.api.register(username, password, setupSecret);
+    return request.pipe(
+      concatMap((r) => from(this.accept(r, server, generation)).pipe(map(() => r))),
+    );
   }
   changePassword(currentPassword: string, newPassword: string) {
     const server = getConfiguredServerUrl(),
@@ -147,10 +157,14 @@ export class AuthService {
   }
 
   private clientHeaders() {
-    return { 'X-Lumina-Client': isTauriEnvironment() ? 'desktop' : 'web' };
+    return {
+      ...localTransportHeaders(),
+      'X-Lumina-Client': isTauriEnvironment() ? 'desktop' : 'web',
+    };
   }
   private async keyring(command: string, server: string, secret?: string): Promise<string | null> {
+    const identity = credentialIdentity(server);
     const { invoke } = await import('@tauri-apps/api/core');
-    return invoke<string | null>(command, { server, secret });
+    return invoke<string | null>(command, { server: identity, secret });
   }
 }

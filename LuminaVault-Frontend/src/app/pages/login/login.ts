@@ -1,3 +1,5 @@
+import { isLocalVault } from '../../core/api-base';
+import { DesktopControlComponent } from '../../shared/desktop-control/desktop-control';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,7 +16,7 @@ import { AuthApi } from '../../core/data-access/auth-api';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [DesktopControlComponent, FormsModule],
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -62,7 +64,7 @@ export class LoginComponent {
       next: (s) => {
         this.serverConnected.set(true);
         this.mode.set(s.hasUser ? 'login' : 'register');
-        this.requiresSetupSecret.set(s.requiresSetupSecret);
+        this.requiresSetupSecret.set(s.requiresSetupSecret && !isLocalVault());
         if (this.error()?.startsWith('Cannot reach the server')) {
           this.error.set(null);
         }
@@ -160,7 +162,8 @@ export class LoginComponent {
       return;
     }
     this.error.set(
-      e?.error?.error ?? (e.status === 401 ? 'Invalid credentials.' : 'Something went wrong.'),
+      (typeof e === 'string' ? e : e?.error?.error) ??
+        (e.status === 401 ? 'Invalid credentials.' : 'Something went wrong.'),
     );
   }
 }

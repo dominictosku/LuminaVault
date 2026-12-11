@@ -164,6 +164,13 @@ export interface ContainerInput {
   description?: string | null;
 }
 
+export interface DesktopCompatibility {
+  apiVersion: number;
+  version: string;
+  minimumClientApi: number;
+  maximumClientApi: number;
+}
+
 export interface DeviceSessionDto {
   id: string;
   device: string;
