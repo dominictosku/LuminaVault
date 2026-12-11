@@ -1,0 +1,360 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing version tag to publish (for example v1.2.3)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+  DOCKERHUB_NAMESPACE: ${{ secrets.DOCKERHUB_USERNAME }}
+  API_IMAGE: luminavault-backend
+  FRONTEND_IMAGE: luminavault-web
+
+jobs:
+  prepare:
+    name: Source and licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      targets: ${{ steps.plan.outputs.targets }}
+      updates: ${{ steps.plan.outputs.updates }}
+    steps:
+      - name: Validate version tag
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+      - name: Checkout release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Plan native releases and validate versions
+        id: plan
+        env:
+          LUMINA_RELEASE_MACOS: ${{ vars.LUMINA_RELEASE_MACOS }}
+          LUMINA_UPDATE_URL: ${{ vars.LUMINA_UPDATE_URL || format('{0}/{1}/releases/latest/download/latest.json', github.server_url, github.repository) }}
+          LUMINA_UPDATE_PUBLIC_KEY: ${{ vars.LUMINA_UPDATE_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: node scripts/desktop/plan-release.mjs
+
+      - name: Archive exact source and licenses
+        id: source
+        env:
+          SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          SOURCE_REVISION="$(git rev-parse HEAD)"
+          echo "revision=$SOURCE_REVISION" >> "$GITHUB_OUTPUT"
+          mkdir -p artifacts/release
+          git archive --format=tar.gz --prefix="LuminaVault-${RELEASE_TAG}/" --output="artifacts/release/LuminaVault-${RELEASE_TAG}-source.tar.gz" "$SOURCE_REVISION"
+          tar -czf "artifacts/release/LuminaVault-${RELEASE_TAG}-licenses.tar.gz" LICENSE THIRD_PARTY_NOTICES.md licenses LuminaVault-Backend/THIRD_PARTY_NOTICES.txt LuminaVault-Backend/licenses LuminaVault-Frontend/public/THIRD_PARTY_NOTICES.txt
+          printf 'LuminaVault %s\nSource revision: %s\nRepository: %s\nLicense: MIT\n' "$RELEASE_TAG" "$SOURCE_REVISION" "$SOURCE_REPOSITORY" > artifacts/release/SOURCE.txt
+
+      - name: Upload source and licenses
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-source
+          path: artifacts/release/*
+          if-no-files-found: error
+
+  verify:
+    name: Verify tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: prepare
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: LuminaVault-Frontend/package-lock.json
+
+      - name: Build and test backend
+        run: bash scripts/ci/backend.sh
+
+      - name: Lint, test and build frontend
+        run: bash scripts/ci/frontend.sh
+
+      - name: Verify licenses and release scripts
+        run: |
+          python3 scripts/update-license-notices.py --check
+          node --test scripts/desktop/*.test.mjs
+
+      - name: Browser smoke tests
+        working-directory: LuminaVault-Frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Smoke test hardened containers
+        run: bash scripts/ci/container-smoke.sh
+
+  dockerhub:
+    name: Docker Hub Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [prepare, verify]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: API Metadata
+        id: api_meta
+        uses: docker/metadata-action@v5
+        with:
+          images: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/${{ env.API_IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
+            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
+            type=raw,value=sha-${{ needs.prepare.outputs.revision }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: Frontend Metadata
+        id: frontend_meta
+        uses: docker/metadata-action@v5
+        with:
+          images: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/${{ env.FRONTEND_IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }}
+            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
+            type=raw,value=sha-${{ needs.prepare.outputs.revision }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.revision }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+
+      - name: Build and Push API
+        uses: docker/build-push-action@v6
+        with:
+          context: LuminaVault-Backend
+          file: LuminaVault-Backend/Dockerfile
+          push: true
+          tags: ${{ steps.api_meta.outputs.tags }}
+          labels: ${{ steps.api_meta.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and Push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: LuminaVault-Frontend
+          file: LuminaVault-Frontend/Dockerfile
+          push: true
+          tags: ${{ steps.frontend_meta.outputs.tags }}
+          labels: ${{ steps.frontend_meta.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  desktop:
+    name: ${{ matrix.name }}
+    needs: [prepare, verify]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      LUMINA_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+      LUMINA_BUILD_TARGET: ${{ matrix.target }}
+      LUMINA_ALLOW_UNSIGNED: 'true'
+      LUMINA_UPDATE_URL: ${{ vars.LUMINA_UPDATE_URL || format('{0}/{1}/releases/latest/download/latest.json', github.server_url, github.repository) }}
+      LUMINA_UPDATE_PUBLIC_KEY: ${{ vars.LUMINA_UPDATE_PUBLIC_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: LuminaVault-Frontend/package-lock.json
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+          cache: false
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.100.0 --profile minimal && rustup default 1.100.0
+
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libdbus-1-dev libicu-dev libfuse2t64 rpm
+
+      - name: Import Windows signing certificate
+        if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE != ''
+        shell: pwsh
+        run: |
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'lumina-signing.pfx'
+          [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          try {
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $certificate = Import-PfxCertificate -FilePath $certificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            "LUMINA_WINDOWS_CERTIFICATE_THUMBPRINT=$($certificate.Thumbprint)" >> $env:GITHUB_ENV
+          } finally { Remove-Item $certificatePath -Force }
+
+      - name: Install dependencies
+        run: npm ci --prefix LuminaVault-Frontend
+
+      - name: Build desktop installers
+        run: node scripts/desktop/release.mjs
+
+      - name: Test published backend and native host guards
+        shell: bash
+        run: |
+          python scripts/desktop/smoke.py LuminaVault-Frontend/src-tauri/binaries/luminavault-backend-${{ matrix.target }}${{ matrix.suffix }} LuminaVault-Frontend/src-tauri/resources/backend
+          cargo test --manifest-path LuminaVault-Frontend/src-tauri/Cargo.toml --locked --lib
+
+      - name: Verify notarized macOS bundle
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict LuminaVault-Frontend/src-tauri/target/release/bundle/macos/LuminaVault.app
+          xcrun stapler validate LuminaVault-Frontend/src-tauri/target/release/bundle/macos/LuminaVault.app
+          python3 scripts/desktop/smoke.py LuminaVault-Frontend/src-tauri/target/release/bundle/macos/LuminaVault.app/Contents/MacOS/luminavault-backend LuminaVault-Frontend/src-tauri/target/release/bundle/macos/LuminaVault.app/Contents/Resources/resources/backend
+
+      - name: Upload desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-${{ matrix.target }}
+          path: LuminaVault-Frontend/src-tauri/target/release/bundle/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove imported Windows certificate
+        if: always() && runner.os == 'Windows' && env.LUMINA_WINDOWS_CERTIFICATE_THUMBPRINT != ''
+        shell: pwsh
+        run: Remove-Item "Cert:\CurrentUser\My\$env:LUMINA_WINDOWS_CERTIFICATE_THUMBPRINT" -Force
+
+  release:
+    name: Publish GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [prepare, dockerhub, desktop]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Download release files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: artifacts/downloaded
+
+      - name: Assemble installers, update feed and checksums
+        env:
+          RELEASE_TARGETS: ${{ needs.prepare.outputs.targets }}
+          RELEASE_UPDATES: ${{ needs.prepare.outputs.updates }}
+          RELEASE_DOWNLOAD_BASE: ${{ github.server_url }}/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}
+        run: node scripts/desktop/assemble-release.mjs artifacts/downloaded artifacts/release
+
+      - name: Refuse an existing published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A failed draft can be inspected/deleted before retrying; published assets stay immutable.
+          STATUS="$(gh api "repos/${GH_REPO}/releases/tags/${RELEASE_TAG}" --jq '.draft' 2>artifacts/release-lookup-error.txt)" && {
+            echo "Release ${RELEASE_TAG} already exists (draft=${STATUS}). Inspect it before retrying." >&2
+            exit 1
+          }
+          if ! grep -q 'HTTP 404' artifacts/release-lookup-error.txt; then
+            cat artifacts/release-lookup-error.txt >&2
+            exit 1
+          fi
+
+      - name: Upload GitHub release as draft
+        id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ needs.prepare.outputs.revision }}
+          name: LuminaVault ${{ env.RELEASE_TAG }}
+          files: artifacts/release/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          overwrite_files: false
+          draft: true
+
+      - name: Publish GitHub release after all uploads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: gh api --method PATCH "repos/${GH_REPO}/releases/${RELEASE_ID}" -F draft=false

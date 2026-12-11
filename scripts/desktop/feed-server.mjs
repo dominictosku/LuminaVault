@@ -16,7 +16,10 @@ async function load() {
   const text = await result.text();
   if (text.length > 256 * 1024) throw new Error('Oversized feed');
   const manifest = JSON.parse(text);
-  if (`v${manifest.version}` !== release.tag_name || Object.keys(manifest.platforms ?? {}).length !== 4) throw new Error('Incomplete release feed');
+  const platforms = Object.keys(manifest.platforms ?? {});
+  const complete = platforms.includes('linux-x86_64') && platforms.includes('windows-x86_64') &&
+    (platforms.length === 2 || (platforms.length === 4 && platforms.includes('darwin-aarch64') && platforms.includes('darwin-x86_64')));
+  if (`v${manifest.version}` !== release.tag_name || !complete) throw new Error('Incomplete release feed');
   cached = text; expires = Date.now() + 60000;
   return cached;
 }

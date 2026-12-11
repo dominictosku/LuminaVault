@@ -1,7 +1,7 @@
 name: Desktop lifecycle verification
 on:
   pull_request:
-    paths: ['LuminaVault-Backend/**', 'LuminaVault-Frontend/**', 'scripts/desktop/**', '.github/workflows/desktop-*.yml']
+    paths: ['LuminaVault-Backend/**', 'LuminaVault-Frontend/**', 'scripts/desktop/**', '.github/workflows/desktop-*.yml', '.github/workflows/publish.yml']
   workflow_dispatch:
 permissions:
   contents: read
